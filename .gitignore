@@ -1,0 +1,15 @@
+# Build artifacts
+bin/
+obj/
+*.dll
+*.exe
+*.pdb
+*.user
+
+# IDE
+.vs/
+.vscode/
+
+# 部署运行时：密钥与数据目录不入库
+deploy/.env
+deploy/data/
