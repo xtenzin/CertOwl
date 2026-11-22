@@ -1,0 +1,85 @@
+@page
+
+<h2 data-i18n="dash.title">仪表盘</h2>
+
+<div class="row mb-3">
+    <div class="col-md-3">
+        <div class="card"><div class="card-body text-center">
+            <h3 id="statDomains">-</h3>
+            <p class="text-muted" data-i18n="dash.statDomains">域名总数</p>
+        </div></div>
+    </div>
+    <div class="col-md-3">
+        <div class="card"><div class="card-body text-center">
+            <h3 class="text-success" id="statIssued">-</h3>
+            <p class="text-muted" data-i18n="dash.statIssued">已签发证书</p>
+        </div></div>
+    </div>
+    <div class="col-md-3">
+        <div class="card"><div class="card-body text-center">
+            <h3 class="text-warning" id="statPending">-</h3>
+            <p class="text-muted" data-i18n="dash.statPending">待处理证书</p>
+        </div></div>
+    </div>
+    <div class="col-md-3">
+        <div class="card"><div class="card-body text-center">
+            <h3 id="statLogs">-</h3>
+            <p class="text-muted" data-i18n="dash.statLogs">操作日志</p>
+        </div></div>
+    </div>
+</div>
+
+<h4 data-i18n="dash.recentLogs">最近操作日志</h4>
+<table class="table table-sm table-striped">
+    <thead>
+        <tr>
+            <th data-i18n="dash.colTime">时间</th>
+            <th data-i18n="dash.colAction">操作类型</th>
+            <th data-i18n="dash.colResult">结果</th>
+            <th data-i18n="dash.colDetail">详情</th>
+        </tr>
+    </thead>
+    <tbody id="logRows"><tr><td colspan="4" class="text-muted" data-i18n="dash.loading">加载中…</td></tr></tbody>
+</table>
+
+@section Scripts {
+<script>
+CertOwl.addMsgs({
+    'page.title': { zh: '仪表盘', en: 'Dashboard' },
+    'dash.title': { zh: '仪表盘', en: 'Dashboard' },
+    'dash.statDomains': { zh: '域名总数', en: 'Domains' },
+    'dash.statIssued': { zh: '已签发证书', en: 'Issued certificates' },
+    'dash.statPending': { zh: '待处理证书', en: 'Pending certificates' },
+    'dash.statLogs': { zh: '操作日志', en: 'Activity log entries' },
+    'dash.recentLogs': { zh: '最近操作日志', en: 'Recent activity' },
+    'dash.colTime': { zh: '时间', en: 'Time' },
+    'dash.colAction': { zh: '操作类型', en: 'Action' },
+    'dash.colResult': { zh: '结果', en: 'Result' },
+    'dash.colDetail': { zh: '详情', en: 'Details' },
+    'dash.loading': { zh: '加载中…', en: 'Loading…' },
+    'dash.empty': { zh: '暂无记录', en: 'No entries yet' }
+});
+(function () {
+    'use strict';
+    var C = CertOwl;
+    document.addEventListener('DOMContentLoaded', async function () {
+        try {
+            var stats = (await C.get('/dashboard')).data;
+            document.getElementById('statDomains').textContent = stats.totalDomains;
+            document.getElementById('statIssued').textContent = stats.issuedCerts;
+            document.getElementById('statPending').textContent = stats.pendingCerts;
+            document.getElementById('statLogs').textContent = stats.totalLogs;
+        } catch (err) { /* stats failure doesn't affect the log table */ }
+
+        var tbody = document.getElementById('logRows');
+        try {
+            var logs = (await C.get('/activitylogs?page_size=10')).data.items;
+            tbody.innerHTML = logs.length ? logs.map(function (l) {
+                return '<tr><td>' + C.h(C.fmt(l.createdAt)) + '</td><td>' + C.h(l.actionType) + '</td><td>'
+                    + C.resultBadge(l.result) + '</td><td>' + C.h(l.errorMessage || '-') + '</td></tr>';
+            }).join('') : '<tr><td colspan="4" class="text-muted">' + C.t('dash.empty') + '</td></tr>';
+        } catch (err) { C.tableError(tbody, 4, err); }
+    });
+})();
+</script>
+}

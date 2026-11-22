@@ -1,0 +1,171 @@
+@page
+
+<h2 data-i18n="certs.title">证书管理</h2>
+
+<div id="certMessage"></div>
+
+<table class="table table-striped">
+    <thead>
+        <tr>
+            <th>ID</th>
+            <th data-i18n="certs.colDomain">域名</th>
+            <th data-i18n="certs.colType">类型</th>
+            <th data-i18n="certs.colIssuer">签发机构</th>
+            <th data-i18n="certs.colIssuedAt">签发日期</th>
+            <th data-i18n="certs.colExpiresAt">过期日期</th>
+            <th data-i18n="certs.colStatus">状态</th>
+            <th data-i18n="certs.colRenewals">续签次数</th>
+            <th data-i18n="certs.colActions">操作</th>
+        </tr>
+    </thead>
+    <tbody id="certRows"><tr><td colspan="9" class="text-muted" data-i18n="certs.loading">加载中…</td></tr></tbody>
+</table>
+
+@* view modal: on open, fetches GET /v1/api/certificates/{id} to populate *@
+<div class="modal fade" id="certModal" tabindex="-1" aria-labelledby="certModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="certModalLabel" data-i18n="certs.detail">证书详情</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="关闭" data-i18n-aria-label="certs.close"></button>
+            </div>
+            <div class="modal-body">
+                <div id="certModalError"></div>
+                <dl class="row mb-3" id="certModalInfo"></dl>
+                <div class="mb-3">
+                    <label class="form-label fw-bold" for="certModalFullchain" data-i18n="certs.fullchainLabel">公钥 / 证书链（fullchain.pem）</label>
+                    <textarea class="form-control font-monospace" id="certModalFullchain" rows="8" readonly onclick="this.select()"></textarea>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label fw-bold" for="certModalKey" data-i18n="certs.keyLabel">私钥（key.pem）</label>
+                    <textarea class="form-control font-monospace" id="certModalKey" rows="8" readonly onclick="this.select()"></textarea>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal" data-i18n="certs.close">关闭</button>
+                <button type="button" class="btn btn-primary" id="certModalDownload" data-i18n="certs.downloadBtn">⬇ 下载 ZIP（ssl/域名/ 证书+私钥+nginx 配置，解压到 /etc/nginx 即用）</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+<script>
+CertOwl.addMsgs({
+    'page.title': { zh: '证书管理', en: 'Certificates' },
+    'certs.title': { zh: '证书管理', en: 'Certificates' },
+    'certs.colDomain': { zh: '域名', en: 'Domain' },
+    'certs.colType': { zh: '类型', en: 'Type' },
+    'certs.colIssuer': { zh: '签发机构', en: 'Issuer' },
+    'certs.colIssuedAt': { zh: '签发日期', en: 'Issued' },
+    'certs.colExpiresAt': { zh: '过期日期', en: 'Expires' },
+    'certs.colStatus': { zh: '状态', en: 'Status' },
+    'certs.colRenewals': { zh: '续签次数', en: 'Renewals' },
+    'certs.colActions': { zh: '操作', en: 'Actions' },
+    'certs.loading': { zh: '加载中…', en: 'Loading…' },
+    'certs.empty': { zh: '暂无证书', en: 'No certificates' },
+    'certs.view': { zh: '查看', en: 'View' },
+    'certs.download': { zh: '下载', en: 'Download' },
+    'certs.detail': { zh: '证书详情', en: 'Certificate details' },
+    'certs.close': { zh: '关闭', en: 'Close' },
+    'certs.fullchainLabel': { zh: '公钥 / 证书链（fullchain.pem）', en: 'Public key / certificate chain (fullchain.pem)' },
+    'certs.keyLabel': { zh: '私钥（key.pem）', en: 'Private key (key.pem)' },
+    'certs.downloadBtn': { zh: '⬇ 下载 ZIP（ssl/域名/ 证书+私钥+nginx 配置，解压到 /etc/nginx 即用）', en: '⬇ Download ZIP (cert + key + nginx config under ssl/<domain>/; extract to /etc/nginx and it just works)' },
+    'certs.daysLeft': { zh: '剩余 {days} 天', en: '{days} days left' },
+    'certs.infoType': { zh: '类型', en: 'Type' },
+    'certs.infoIssuer': { zh: '签发机构', en: 'Issuer' },
+    'certs.infoIssuedAt': { zh: '签发日期（UTC）', en: 'Issued (UTC)' },
+    'certs.infoExpiresAt': { zh: '过期日期（UTC）', en: 'Expires (UTC)' },
+    'certs.infoStatus': { zh: '状态', en: 'Status' },
+    'certs.infoRenewals': { zh: '续签次数', en: 'Renewals' },
+    'certs.infoCertPath': { zh: '证书目录', en: 'Cert directory' },
+    'certs.downloading': { zh: '下载中…', en: 'Downloading…' },
+    'certs.downloadFailed': { zh: '下载失败：', en: 'Download failed: ' }
+});
+(function () {
+    var C = CertOwl;
+    var tbody = document.getElementById('certRows');
+    var message = document.getElementById('certMessage');
+    var modalEl = document.getElementById('certModal');
+    var modal = new bootstrap.Modal(modalEl);
+    var currentId = null;
+
+    async function load() {
+        try {
+            var certs = (await C.get('/certificates?page_size=50')).data.items;
+            tbody.innerHTML = certs.length ? certs.map(function (c) {
+                return '<tr><td>' + c.id + '</td><td>' + C.h(c.domainName) + '</td><td>' + C.h(c.type) + '</td><td>'
+                    + C.h(c.issuer) + '</td><td>' + C.h(C.fmtDate(c.issuedAt)) + '</td><td>' + C.h(C.fmtDate(c.expiresAt)) + '</td><td>'
+                    + C.statusBadge(c.status) + '</td><td>' + c.renewalCount + '</td><td>'
+                    + '<button type="button" class="btn btn-sm btn-outline-secondary" data-action="view" data-id="' + c.id + '">' + C.t('certs.view') + '</button> '
+                    + '<button type="button" class="btn btn-sm btn-outline-primary ms-1" data-action="download" data-id="' + c.id + '">' + C.t('certs.download') + '</button>'
+                    + '</td></tr>';
+            }).join('') : '<tr><td colspan="9" class="text-muted">' + C.t('certs.empty') + '</td></tr>';
+        } catch (err) { C.tableError(tbody, 9, err); }
+    }
+
+    function infoRow(label, valueHtml) {
+        return '<dt class="col-sm-3">' + label + '</dt><dd class="col-sm-9">' + valueHtml + '</dd>';
+    }
+
+    async function view(id) {
+        currentId = id;
+        var info = document.getElementById('certModalInfo');
+        var errorBox = document.getElementById('certModalError');
+        errorBox.innerHTML = '';
+        info.innerHTML = '<dd class="text-muted">' + C.t('certs.loading') + '</dd>';
+        document.getElementById('certModalFullchain').value = '';
+        document.getElementById('certModalKey').value = '';
+        document.getElementById('certModalLabel').textContent = C.t('certs.detail');
+        modal.show();
+        try {
+            var c = (await C.get('/certificates/' + id)).data;
+            var expires = C.parseUtc(c.expiresAt);
+            var now = new Date();
+            var expiry = expires <= now
+                ? ' <span class="badge bg-danger ms-1">' + C.t('badge.Expired') + '</span>'
+                : ' <span class="badge bg-success ms-1">' + C.t('certs.daysLeft').replace('{days}', String(Math.floor((expires - now) / 86400000))) + '</span>';
+            document.getElementById('certModalLabel').textContent = C.t('certs.detail') + C.t('dns.colon') + c.domainName;
+            info.innerHTML = infoRow(C.t('certs.infoType'), C.h(c.type))
+                + infoRow(C.t('certs.infoIssuer'), C.h(c.issuer))
+                + infoRow(C.t('certs.infoIssuedAt'), C.h(C.fmt(c.issuedAt, true)))
+                + infoRow(C.t('certs.infoExpiresAt'), C.h(C.fmt(c.expiresAt, true)) + expiry)
+                + infoRow(C.t('certs.infoStatus'), C.statusBadge(c.status))
+                + infoRow(C.t('certs.infoRenewals'), String(c.renewalCount))
+                + infoRow(C.t('certs.infoCertPath'), '<code>' + C.h(c.certPath) + '</code>');
+            document.getElementById('certModalFullchain').value = c.fullchainPem || '';
+            document.getElementById('certModalKey').value = c.keyPem || '';
+        } catch (err) {
+            info.innerHTML = '';
+            C.showAlert(errorBox, 'danger', C.t('common.tableLoadFailed') + err.message);
+        }
+    }
+
+    async function download(id, button) {
+        await C.withBusy(button, C.t('certs.downloading'), async function () {
+            try { await C.download('/certificates/' + id + '/download'); }
+            catch (err) { C.showAlert(message, 'danger', C.t('certs.downloadFailed') + err.message); }
+        });
+    }
+
+    tbody.addEventListener('click', function (e) {
+        var btn = e.target.closest('button[data-action]');
+        if (!btn) return;
+        var id = btn.getAttribute('data-id');
+        if (btn.getAttribute('data-action') === 'view') view(id);
+        else download(id, btn);
+    });
+    document.getElementById('certModalDownload').addEventListener('click', function () {
+        if (currentId) download(currentId, this);
+    });
+    // clear the PEMs when the modal closes so the private key never stays on the page
+    modalEl.addEventListener('hidden.bs.modal', function () {
+        document.getElementById('certModalFullchain').value = '';
+        document.getElementById('certModalKey').value = '';
+        currentId = null;
+    });
+
+    load();
+})();
+</script>
+}
