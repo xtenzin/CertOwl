@@ -1,0 +1,77 @@
+using CertOwl.Data;
+using CertOwl.Middleware;
+using CertOwl.Services;
+using Microsoft.EntityFrameworkCore;
+
+public class Program
+{
+    public static void Main(string[] args)
+    {
+        var builder = WebApplication.CreateBuilder(args);
+        builder.Logging.AddConsole();
+        builder.Services.AddEndpointsApiExplorer();
+        builder.Services.AddSwaggerGen();
+        ConsoleBanner.Print();
+        Console.WriteLine($"Configuration: Database connection string = {builder.Configuration.GetSection("Database")["ConnectionString"]}");
+
+        // Database connection string comes from configuration (CI04-003: defaults to /data/certowl.db); create the directory and run migrations at startup
+        var dbConn = builder.Configuration["Database:ConnectionString"] ?? "Data Source=/data/certowl.db";
+        var csb = new Microsoft.Data.Sqlite.SqliteConnectionStringBuilder(dbConn);
+        var dataSource = csb.DataSource;
+        var dbDir = Path.GetDirectoryName(Path.GetFullPath(dataSource));
+        if (!string.IsNullOrEmpty(dbDir))
+        {
+            Directory.CreateDirectory(dbDir);
+        }
+        builder.Services.AddDbContext<AppDbContext>(options =>
+            options.UseSqlite(dbConn));
+
+        // Controllers and Razor Pages
+        builder.Services.AddControllersWithViews();
+        builder.Services.AddUnifiedApiErrors();
+        builder.Services.AddRazorPages();
+        builder.Services.AddScoped<CertOwl.Services.IIssuer, CertOwl.Services.CertesIssuer>();
+        builder.Services.AddScoped<CertOwl.Services.IssuanceService>();
+        builder.Services.AddScoped<CertOwl.Services.CertificateService>();
+        builder.Services.AddScoped<CertOwl.Services.IDnsProvider, CertOwl.Services.HuaweiCloudDnsProvider>();
+        builder.Services.AddScoped<CertOwl.Services.DnsCheckService>();
+        builder.Services.AddHostedService<CertOwl.Services.CertRenewalHostedService>();
+
+        var app = builder.Build();
+
+        // Create/migrate the database at startup so the production SQLite schema is in place (migrations had never been run before);
+        // then turn off WAL so committed data does not linger in the -wal file
+        using (var scope = app.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            db.Database.Migrate();
+            SqliteJournalMode.UseRollbackJournal(db.Database);
+        }
+
+        app.UseMiddleware<GlobalExceptionMiddleware>();
+
+        // Redirect the root path to the dashboard (P2-06 1.3)
+        app.MapGet("/", () => Results.Redirect("/ui/Index"));
+
+        // /ui also points to the dashboard (P2-06 1.2)
+        app.MapGet("/ui", () => Results.Redirect("/ui/Index"));
+
+        // Local static assets (wwwroot, referenced in pages as /ui/lib/...); placed before the activity log so loading CSS/JS does not write a log entry each time
+        app.UseStaticFiles(new StaticFileOptions { RequestPath = "/ui" });
+
+        app.UseMiddleware<ActivityLogMiddleware>();
+        app.UseHttpsRedirection();
+
+        // API KEY authentication middleware (handles all authentication)
+        app.UseMiddleware<ApiKeyAuthenticationMiddleware>();
+
+        app.UseSwagger();
+        app.UseSwaggerUI();
+
+        app.UsePathBase("/ui");
+        app.MapRazorPages();
+        app.MapControllers();
+
+        app.Run();
+    }
+}
