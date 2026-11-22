@@ -1,0 +1,25 @@
+@page
+@{
+    ViewData["SecretPlaceholder"] = "";
+}
+
+<h2 data-i18n="dnsconfigs.create.title">新建 DNS 认证配置</h2>
+
+<partial name="_Form" />
+
+@section Scripts {
+<script>
+CertOwl.addMsgs({
+    'page.title': { zh: '新建 DNS 认证配置', en: 'New DNS config' },
+    'dnsconfigs.create.title': { zh: '新建 DNS 认证配置', en: 'New DNS config' },
+    'dnsconfigs.create.loadProvidersFailed': { zh: '加载服务商列表失败：', en: 'Failed to load the provider list: ' }
+});
+(async function () {
+    var C = CertOwl;
+    try {
+        DnsConfigForm.fill((await C.get('/dnsproviders')).data.items, null);
+    } catch (err) { C.showAlert(document.getElementById('formError'), 'danger', C.t('dnsconfigs.create.loadProvidersFailed') + err.message); }
+    DnsConfigForm.bind(true, function (d) { return C.post('/dnsauthconfigs', d); });
+})();
+</script>
+}

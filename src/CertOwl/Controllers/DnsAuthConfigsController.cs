@@ -1,0 +1,156 @@
+using System.Linq;
+using System.Threading.Tasks;
+using CertOwl.Data;
+using CertOwl.Models;
+using CertOwl.Services;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+
+namespace CertOwl.Controllers;
+
+[ApiController]
+[Route("v1/api/[controller]")]
+public class DnsAuthConfigsController : ControllerBase
+{
+    private readonly AppDbContext _db;
+    private readonly ILogger<DnsAuthConfigsController> _logger;
+
+    public DnsAuthConfigsController(AppDbContext db, ILogger<DnsAuthConfigsController> logger)
+    {
+        _db = db;
+        _logger = logger;
+    }
+
+    // POST /v1/api/DnsAuthConfigs
+    [HttpPost]
+    public async Task<IActionResult> Create([FromBody] CreateOrUpdateDnsAuthConfigRequest dto)
+    {
+        if (string.IsNullOrWhiteSpace(dto.ProviderType))
+            return BadRequest(new { code = 400, message = Rcodes.Msg(Rcodes.FieldRequired, "provider_type is required."), data = new { field = "providerType" } });
+        if (string.IsNullOrWhiteSpace(dto.AccessKeyId))
+            return BadRequest(new { code = 400, message = Rcodes.Msg(Rcodes.FieldRequired, "access_key_id is required."), data = new { field = "accessKeyId" } });
+        if (string.IsNullOrWhiteSpace(dto.AccessKeySecret))
+            return BadRequest(new { code = 400, message = Rcodes.Msg(Rcodes.FieldRequired, "access_key_secret is required."), data = new { field = "accessKeySecret" } });
+        if (dto.ProviderType.Trim().Equals("huaweicloud", System.StringComparison.OrdinalIgnoreCase) && string.IsNullOrWhiteSpace(dto.Region))
+            return BadRequest(new { code = 400, message = Rcodes.Msg(Rcodes.RegionRequiredHuawei, "region is required for huaweicloud."), data = new { field = "region" } });
+        if (string.IsNullOrWhiteSpace(dto.Name))
+            return BadRequest(new { code = 400, message = Rcodes.Msg(Rcodes.FieldRequired, "name is required."), data = new { field = "name" } });
+
+        var entity = new DnsAuthConfig
+        {
+            ProviderType = dto.ProviderType.Trim(),
+            AccessKeyId = dto.AccessKeyId.Trim(),
+            // AccessKeySecret is currently stored in the database in plaintext; production should switch to encrypted storage (e.g. DPAPI or a key management service).
+            AccessKeySecret = dto.AccessKeySecret,
+            Name = dto.Name.Trim(),
+            Region = (dto.Region ?? string.Empty).Trim(),
+            CreatedAt = DateTime.UtcNow,
+            UpdatedAt = DateTime.UtcNow
+        };
+        _db.DnsAuthConfigs.Add(entity);
+        await _db.SaveChangesAsync();
+        _logger.LogInformation("Created DnsAuthConfig id={Id}", entity.Id);
+        return CreatedAtAction(nameof(GetById), new { id = entity.Id }, new { code = "SUCCESS", message = "ok", data = MapToResponse(entity) });
+    }
+
+    // PUT /v1/api/DnsAuthConfigs/{id}
+    [HttpPut("{id}")]
+    public async Task<IActionResult> Update(int id, [FromBody] CreateOrUpdateDnsAuthConfigRequest dto)
+    {
+        var entity = await _db.DnsAuthConfigs.FindAsync(id);
+        if (entity == null)
+            return NotFound(new { code = 404, message = Rcodes.Msg(Rcodes.ConfigNotFound, "dns auth config not found."), data = (object)null });
+
+        if (string.IsNullOrWhiteSpace(dto.ProviderType))
+            return BadRequest(new { code = 400, message = Rcodes.Msg(Rcodes.FieldRequired, "provider_type is required."), data = new { field = "providerType" } });
+        if (dto.ProviderType.Trim().Equals("huaweicloud", System.StringComparison.OrdinalIgnoreCase) && string.IsNullOrWhiteSpace(dto.Region))
+            return BadRequest(new { code = 400, message = Rcodes.Msg(Rcodes.RegionRequiredHuawei, "region is required for huaweicloud."), data = new { field = "region" } });
+        if (string.IsNullOrWhiteSpace(dto.Name))
+            return BadRequest(new { code = 400, message = Rcodes.Msg(Rcodes.FieldRequired, "name is required."), data = new { field = "name" } });
+
+        entity.ProviderType = dto.ProviderType.Trim();
+        entity.AccessKeyId = dto.AccessKeyId.Trim();
+        if (!string.IsNullOrWhiteSpace(dto.AccessKeySecret) && !dto.AccessKeySecret.Contains("****"))
+            entity.AccessKeySecret = dto.AccessKeySecret;
+        entity.Name = dto.Name.Trim();
+        entity.Region = (dto.Region ?? string.Empty).Trim();
+        entity.UpdatedAt = DateTime.UtcNow;
+        await _db.SaveChangesAsync();
+        _logger.LogInformation("Updated DnsAuthConfig id={Id}", id);
+        return Ok(new { code = "SUCCESS", message = "ok", data = MapToResponse(entity) });
+    }
+
+    // GET /v1/api/DnsAuthConfigs
+    [HttpGet]
+    public async Task<IActionResult> List([FromQuery] int page = 1, [FromQuery] int page_size = 20)
+    {
+        if (page < 1) page = 1;
+        if (page_size < 1 || page_size > 100) page_size = 20;
+        var skip = (page - 1) * page_size;
+        var total = await _db.DnsAuthConfigs.CountAsync();
+        var items = await _db.DnsAuthConfigs
+            .OrderByDescending(x => x.Id)
+            .Skip(skip)
+            .Take(page_size)
+            .ToListAsync();
+        return Ok(new { code = "SUCCESS", message = "ok", data = new { items = items.Select(MapToResponse), total, page, page_size } });
+    }
+
+    // GET /v1/api/DnsAuthConfigs/{id}
+    [HttpGet("{id}")]
+    public async Task<IActionResult> GetById(int id)
+    {
+        var entity = await _db.DnsAuthConfigs.FindAsync(id);
+        if (entity == null)
+            return NotFound(new { code = 404, message = Rcodes.Msg(Rcodes.ConfigNotFound, "dns auth config not found."), data = (object)null });
+        return Ok(new { code = "SUCCESS", message = "ok", data = MapToResponse(entity) });
+    }
+
+    // DELETE /v1/api/DnsAuthConfigs/{id}
+    [HttpDelete("{id}")]
+    public async Task<IActionResult> Delete(int id)
+    {
+        var entity = await _db.DnsAuthConfigs.FindAsync(id);
+        if (entity == null)
+            return NotFound(new { code = 404, message = Rcodes.Msg(Rcodes.ConfigNotFound, "dns auth config not found."), data = (object)null });
+        _db.DnsAuthConfigs.Remove(entity);
+        await _db.SaveChangesAsync();
+        _logger.LogInformation("Deleted DnsAuthConfig id={Id}", id);
+        return Ok(new { code = "SUCCESS", message = "ok", data = (object)null });
+    }
+
+    // POST /v1/api/DnsAuthConfigs/{id}/test
+    /// <summary>Tests the AK identity of the DNS credential config, returning the provider's call results step by step.</summary>
+    [HttpPost("{id}/test")]
+    public async Task<IActionResult> Test(int id, [FromServices] DnsCheckService checker)
+    {
+        var config = await _db.DnsAuthConfigs.FindAsync(id);
+        if (config == null)
+            return NotFound(new { code = 404, message = Rcodes.Msg(Rcodes.ConfigNotFound, "dns auth config not found."), data = (object)null });
+        var report = await checker.CheckCredentialAsync(config, HttpContext.RequestAborted);
+        return Ok(new { code = "SUCCESS", message = "ok", data = DnsCheckReportResponse.From(report) });
+    }
+
+    private static dynamic MapToResponse(DnsAuthConfig e)
+    {
+        return new
+        {
+            e.Id,
+            e.ProviderType,
+            e.Name,
+            e.AccessKeyId,
+            AccessKeySecret = CertOwl.Services.DataMask.MaskSecret(e.AccessKeySecret),
+            e.Region,
+            e.CreatedAt,
+            e.UpdatedAt
+        };
+    }
+}
+
+public record CreateOrUpdateDnsAuthConfigRequest(
+    string ProviderType,
+    string AccessKeyId,
+    string AccessKeySecret,
+    string? Name = null,
+    string? Region = null
+);

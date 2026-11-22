@@ -1,0 +1,76 @@
+@page
+
+<h2 data-i18n="dnsconfigs.index.title">DNS 认证配置</h2>
+
+<p><a href="/ui/DnsAuthConfigs/Create" class="btn btn-primary" data-i18n="dnsconfigs.index.create">新建配置</a></p>
+
+<div id="checkReport"></div>
+
+<table class="table table-striped">
+    <thead>
+        <tr>
+            <th data-i18n="dnsconfigs.index.colName">名称</th>
+            <th data-i18n="dnsconfigs.index.colProvider">服务商类型</th>
+            <th data-i18n="dnsconfigs.index.colRegion">区域</th>
+            <th data-i18n="dnsconfigs.index.colAccessKeyId">Access Key ID</th>
+            <th data-i18n="dnsconfigs.index.colUpdated">更新时间</th>
+            <th data-i18n="dnsconfigs.index.colActions">操作</th>
+        </tr>
+    </thead>
+    <tbody id="configRows"><tr><td colspan="6" class="text-muted" data-i18n="dnsconfigs.index.loading">加载中…</td></tr></tbody>
+</table>
+
+@section Scripts {
+<script>
+CertOwl.addMsgs({
+    'page.title': { zh: 'DNS 认证配置', en: 'DNS Configs' },
+    'dnsconfigs.index.title': { zh: 'DNS 认证配置', en: 'DNS Configs' },
+    'dnsconfigs.index.create': { zh: '新建配置', en: 'New config' },
+    'dnsconfigs.index.colName': { zh: '名称', en: 'Name' },
+    'dnsconfigs.index.colProvider': { zh: '服务商类型', en: 'Provider type' },
+    'dnsconfigs.index.colRegion': { zh: '区域', en: 'Region' },
+    'dnsconfigs.index.colAccessKeyId': { zh: 'Access Key ID', en: 'Access Key ID' },
+    'dnsconfigs.index.colUpdated': { zh: '更新时间', en: 'Updated' },
+    'dnsconfigs.index.colActions': { zh: '操作', en: 'Actions' },
+    'dnsconfigs.index.loading': { zh: '加载中…', en: 'Loading…' },
+    'dnsconfigs.index.empty': { zh: '暂无配置', en: 'No configs yet' },
+    'dnsconfigs.index.test': { zh: '测试', en: 'Test' },
+    'dnsconfigs.index.edit': { zh: '编辑', en: 'Edit' },
+    'dnsconfigs.index.delete': { zh: '删除', en: 'Delete' },
+    'dnsconfigs.index.testing': { zh: '测试中…', en: 'Testing…' },
+    'dnsconfigs.index.testFailed': { zh: '测试失败：', en: 'Test failed: ' }
+});
+(async function () {
+    var C = CertOwl;
+    var tbody = document.getElementById('configRows');
+    var reportBox = document.getElementById('checkReport');
+
+    try {
+        var results = await Promise.all([C.get('/dnsproviders'), C.get('/dnsauthconfigs?page_size=50')]);
+        var providerNames = {};
+        results[0].data.items.forEach(function (p) { providerNames[p.name] = C.providerLabel(p.name) || p.displayName; });
+        var configs = results[1].data.items;
+        tbody.innerHTML = configs.length ? configs.map(function (c) {
+            return '<tr><td>' + C.h(c.name || '-') + '</td><td>' + C.h(providerNames[c.providerType] || c.providerType) + '</td><td>'
+                + C.h(c.region || '-') + '</td><td>' + C.h(C.maskKey(c.accessKeyId)) + '</td><td>' + C.h(C.fmt(c.updatedAt)) + '</td><td>'
+                + '<button type="button" class="btn btn-sm btn-outline-success" data-action="test" data-id="' + c.id + '">' + C.t('dnsconfigs.index.test') + '</button> '
+                + '<a href="/ui/DnsAuthConfigs/Edit?id=' + c.id + '" class="btn btn-sm btn-outline-primary">' + C.t('dnsconfigs.index.edit') + '</a> '
+                + '<a href="/ui/DnsAuthConfigs/Delete?id=' + c.id + '" class="btn btn-sm btn-outline-danger">' + C.t('dnsconfigs.index.delete') + '</a>'
+                + '</td></tr>';
+        }).join('') : '<tr><td colspan="6" class="text-muted">' + C.t('dnsconfigs.index.empty') + '</td></tr>';
+    } catch (err) { C.tableError(tbody, 6, err); }
+
+    // The test calls the cloud provider API and may take a few seconds; disable the button while running to avoid double clicks
+    tbody.addEventListener('click', async function (e) {
+        var btn = e.target.closest('button[data-action="test"]');
+        if (!btn) return;
+        await C.withBusy(btn, C.t('dnsconfigs.index.testing'), async function () {
+            try {
+                var report = (await C.post('/dnsauthconfigs/' + btn.getAttribute('data-id') + '/test')).data;
+                reportBox.innerHTML = C.renderDnsCheckReport(report);
+            } catch (err) { C.showAlert(reportBox, 'danger', C.t('dnsconfigs.index.testFailed') + err.message); }
+        });
+    });
+})();
+</script>
+}
