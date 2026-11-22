@@ -1,0 +1,163 @@
+using System.Linq;
+using System.Threading.Tasks;
+using CertOwl.Data;
+using CertOwl.Models;
+using CertOwl.Services;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+
+namespace CertOwl.Controllers;
+
+[ApiController]
+[Route("v1/api/[controller]")]
+public class DomainsController : ControllerBase
+{
+    private readonly AppDbContext _db;
+    private readonly ILogger<DomainsController> _logger;
+    private readonly CertificateService _certService;
+
+    public DomainsController(AppDbContext db, ILogger<DomainsController> logger, CertificateService certService)
+    {
+        _db = db;
+        _logger = logger;
+        _certService = certService;
+    }
+
+    // POST /v1/api/Domains
+    [HttpPost]
+    public async Task<IActionResult> Create([FromBody] CreateOrUpdateDomainRequest dto)
+    {
+        if (string.IsNullOrWhiteSpace(dto.Name))
+            return BadRequest(new { code = 400, message = Rcodes.Msg(Rcodes.FieldRequired, "name is required."), data = new { field = "name" } });
+        if (string.IsNullOrWhiteSpace(dto.Type))
+            return BadRequest(new { code = 400, message = Rcodes.Msg(Rcodes.FieldRequired, "type is required."), data = new { field = "type" } });
+        if (dto.DnsAuthConfigId <= 0)
+            return BadRequest(new { code = 400, message = Rcodes.Msg(Rcodes.FieldRequired, "dns_auth_config_id is required."), data = new { field = "dnsAuthConfigId" } });
+
+        var dnsConfig = await _db.DnsAuthConfigs.FindAsync(dto.DnsAuthConfigId);
+        if (dnsConfig == null)
+            return BadRequest(new { code = 400, message = Rcodes.Msg(Rcodes.DnsConfigNotFound, "dns auth config not found."), data = new { field = "dnsAuthConfigId" } });
+
+        var entity = new Domain
+        {
+            Name = dto.Name.Trim(),
+            Type = dto.Type.Trim(),
+            DnsAuthConfigId = dto.DnsAuthConfigId,
+            ContactEmail = string.IsNullOrWhiteSpace(dto.ContactEmail) ? null : dto.ContactEmail.Trim(),
+            Status = "Pending",
+            CreatedAt = DateTime.UtcNow,
+            UpdatedAt = DateTime.UtcNow
+        };
+        _db.Domains.Add(entity);
+        await _db.SaveChangesAsync();
+        _logger.LogInformation("Created Domain id={Id} name={Name}", entity.Id, entity.Name);
+        return CreatedAtAction(nameof(GetById), new { id = entity.Id }, new { code = "SUCCESS", message = "ok", data = MapToResponse(entity) });
+    }
+
+    // PUT /v1/api/Domains/{id}
+    [HttpPut("{id}")]
+    public async Task<IActionResult> Update(int id, [FromBody] CreateOrUpdateDomainRequest dto)
+    {
+        var entity = await _db.Domains.FindAsync(id);
+        if (entity == null)
+            return NotFound(new { code = 404, message = Rcodes.Msg(Rcodes.DomainNotFound, "domain not found."), data = (object)null });
+
+        if (string.IsNullOrWhiteSpace(dto.Name))
+            return BadRequest(new { code = 400, message = Rcodes.Msg(Rcodes.FieldRequired, "name is required."), data = new { field = "name" } });
+        if (string.IsNullOrWhiteSpace(dto.Type))
+            return BadRequest(new { code = 400, message = Rcodes.Msg(Rcodes.FieldRequired, "type is required."), data = new { field = "type" } });
+        if (dto.DnsAuthConfigId <= 0)
+            return BadRequest(new { code = 400, message = Rcodes.Msg(Rcodes.FieldRequired, "dns_auth_config_id is required."), data = new { field = "dnsAuthConfigId" } });
+
+        var dnsConfig = await _db.DnsAuthConfigs.FindAsync(dto.DnsAuthConfigId);
+        if (dnsConfig == null)
+            return BadRequest(new { code = 400, message = Rcodes.Msg(Rcodes.DnsConfigNotFound, "dns auth config not found."), data = new { field = "dnsAuthConfigId" } });
+
+        entity.Name = dto.Name.Trim();
+        entity.Type = dto.Type.Trim();
+        entity.DnsAuthConfigId = dto.DnsAuthConfigId;
+        entity.ContactEmail = string.IsNullOrWhiteSpace(dto.ContactEmail) ? null : dto.ContactEmail.Trim();
+        entity.UpdatedAt = DateTime.UtcNow;
+        await _db.SaveChangesAsync();
+        _logger.LogInformation("Updated Domain id={Id}", id);
+        return Ok(new { code = "SUCCESS", message = "ok", data = MapToResponse(entity) });
+    }
+
+    // GET /v1/api/Domains
+    [HttpGet]
+    public async Task<IActionResult> List([FromQuery] int page = 1, [FromQuery] int page_size = 20)
+    {
+        if (page < 1) page = 1;
+        if (page_size < 1 || page_size > 100) page_size = 20;
+        var skip = (page - 1) * page_size;
+        var total = await _db.Domains.CountAsync();
+        var items = await _db.Domains
+            .OrderByDescending(x => x.Id)
+            .Skip(skip)
+            .Take(page_size)
+            .ToListAsync();
+        return Ok(new { code = "SUCCESS", message = "ok", data = new { items = items.Select(MapToResponse), total, page, page_size } });
+    }
+
+    // GET /v1/api/Domains/{id}
+    [HttpGet("{id}")]
+    public async Task<IActionResult> GetById(int id)
+    {
+        var entity = await _db.Domains.FindAsync(id);
+        if (entity == null)
+            return NotFound(new { code = 404, message = Rcodes.Msg(Rcodes.DomainNotFound, "domain not found."), data = (object)null });
+        return Ok(new { code = "SUCCESS", message = "ok", data = MapToResponse(entity) });
+    }
+
+    // DELETE /v1/api/Domains/{id}
+    [HttpDelete("{id}")]
+    public async Task<IActionResult> Delete(int id)
+    {
+        var entity = await _db.Domains.FindAsync(id);
+        if (entity == null)
+            return NotFound(new { code = 404, message = Rcodes.Msg(Rcodes.DomainNotFound, "domain not found."), data = (object)null });
+        _db.Domains.Remove(entity);
+        await _db.SaveChangesAsync();
+        _logger.LogInformation("Deleted Domain id={Id}", id);
+        return Ok(new { code = "SUCCESS", message = "ok", data = (object)null });
+    }
+
+    // POST /v1/api/domains/{id}/issue
+    [HttpPost("{id}/issue")]
+    public async Task<IActionResult> Issue(int id)
+    {
+        var domain = await _db.Domains.FindAsync(id);
+        if (domain == null)
+            return NotFound(new { code = 404, message = Rcodes.Msg(Rcodes.DomainNotFound, "domain not found."), data = (object)null });
+
+        var result = await _certService.IssueCertificateAsync(id);
+        if (result.Success)
+            return Ok(new { code = "SUCCESS", message = "ok", data = new { domainId = id, result = "success", message = result.Message } });
+        else
+            return Ok(new { code = "FAILURE", message = result.Message, data = new { domainId = id, result = "failure", message = result.Message } });
+    }
+
+    // POST /v1/api/domains/{id}/test
+    /// <summary>Tests DNS operation permissions for a domain: locate the zone, read records, add and remove a test TXT record, returning results step by step.</summary>
+    [HttpPost("{id}/test")]
+    public async Task<IActionResult> Test(int id, [FromServices] DnsCheckService checker)
+    {
+        var domain = await _db.Domains.Include(d => d.DnsAuthConfig).FirstOrDefaultAsync(d => d.Id == id);
+        if (domain == null)
+            return NotFound(new { code = 404, message = Rcodes.Msg(Rcodes.DomainNotFound, "domain not found."), data = (object)null });
+        var report = await checker.CheckDomainAsync(domain, HttpContext.RequestAborted);
+        return Ok(new { code = "SUCCESS", message = "ok", data = DnsCheckReportResponse.From(report) });
+    }
+
+    private static dynamic MapToResponse(Domain e)
+    {
+        return new { e.Id, e.Name, e.Type, e.DnsAuthConfigId, e.ContactEmail, e.Status, e.CreatedAt, e.UpdatedAt };
+    }
+}
+
+public record CreateOrUpdateDomainRequest(
+    string Name,
+    string Type,
+    int DnsAuthConfigId,
+    string? ContactEmail = null
+);

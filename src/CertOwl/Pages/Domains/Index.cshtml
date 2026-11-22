@@ -1,0 +1,168 @@
+@page
+
+<h2 data-i18n="domains.index.title">域名管理</h2>
+
+<p><a href="/ui/Domains/Create" class="btn btn-primary" data-i18n="domains.index.createBtn">新建域名</a></p>
+
+<div id="checkReport"></div>
+<div id="issueMessage"></div>
+
+<table class="table table-striped">
+    <thead>
+        <tr>
+            <th data-i18n="domains.index.colId">ID</th>
+            <th data-i18n="domains.index.colDomain">域名</th>
+            <th data-i18n="domains.index.colType">类型</th>
+            <th data-i18n="domains.index.colDns">DNS 配置</th>
+            <th data-i18n="domains.index.colStatus">状态</th>
+            <th data-i18n="domains.index.colCreated">创建时间</th>
+            <th data-i18n="domains.index.colActions">操作</th>
+        </tr>
+    </thead>
+    <tbody id="domainRows"><tr><td colspan="7" class="text-muted" data-i18n="domains.index.loading">加载中…</td></tr></tbody>
+</table>
+
+@* Re-issuance confirmation modal shown when a certificate already exists, displaying the expiry time *@
+<div class="modal fade" id="issueModal" tabindex="-1" aria-labelledby="issueModalLabel" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="issueModalLabel"></h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="关闭" data-i18n-aria-label="domains.index.closeAria"></button>
+            </div>
+            <div class="modal-body">
+                <p id="issueModalText"></p>
+                <p data-i18n="domains.index.reissueConfirm">是否要重新签发？</p>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal" data-i18n="domains.index.cancel">取消</button>
+                <button type="button" class="btn btn-primary" id="issueModalConfirm" data-i18n="domains.index.reissue">重新签发</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+<script>
+CertOwl.addMsgs({
+    'page.title': { zh: '域名管理', en: 'Domains' },
+    'domains.index.title': { zh: '域名管理', en: 'Domains' },
+    'domains.index.createBtn': { zh: '新建域名', en: 'New domain' },
+    'domains.index.colId': { zh: 'ID', en: 'ID' },
+    'domains.index.colDomain': { zh: '域名', en: 'Domain' },
+    'domains.index.colType': { zh: '类型', en: 'Type' },
+    'domains.index.colDns': { zh: 'DNS 配置', en: 'DNS config' },
+    'domains.index.colStatus': { zh: '状态', en: 'Status' },
+    'domains.index.colCreated': { zh: '创建时间', en: 'Created' },
+    'domains.index.colActions': { zh: '操作', en: 'Actions' },
+    'domains.index.loading': { zh: '加载中…', en: 'Loading…' },
+    'domains.index.empty': { zh: '暂无域名', en: 'No domains yet' },
+    'domains.index.issue': { zh: '签发', en: 'Issue' },
+    'domains.index.test': { zh: '测试', en: 'Test' },
+    'domains.index.edit': { zh: '编辑', en: 'Edit' },
+    'domains.index.delete': { zh: '删除', en: 'Delete' },
+    'domains.index.issuing': { zh: '签发中…', en: 'Issuing…' },
+    'domains.index.issueOk': { zh: '签发/续签成功：', en: 'Issued/renewed successfully: ' },
+    'domains.index.issueFailed': { zh: '签发/续签失败：', en: 'Issue/renew failed: ' },
+    'domains.index.testing': { zh: '测试中…', en: 'Testing…' },
+    'domains.index.testFailed': { zh: '测试失败：', en: 'Test failed: ' },
+    'domains.index.certExpiredTitle': { zh: '证书已到期', en: 'Certificate expired' },
+    'domains.index.certValidTitle': { zh: '证书未到期', en: 'Certificate not expired' },
+    'domains.index.certExpiredText': { zh: '域名 <strong>{name}</strong> 的证书已于 <strong>{expires}</strong>（UTC）到期。', en: 'The certificate for domain <strong>{name}</strong> expired on <strong>{expires}</strong> (UTC).' },
+    'domains.index.certValidText': { zh: '域名 <strong>{name}</strong> 已有证书，截止时间：<strong>{expires}</strong>（UTC），尚未到期。', en: 'Domain <strong>{name}</strong> already has a certificate, expiring at <strong>{expires}</strong> (UTC), not expired yet.' },
+    'domains.index.reissueConfirm': { zh: '是否要重新签发？', en: 'Reissue the certificate?' },
+    'domains.index.cancel': { zh: '取消', en: 'Cancel' },
+    'domains.index.reissue': { zh: '重新签发', en: 'Reissue' },
+    'domains.index.closeAria': { zh: '关闭', en: 'Close' }
+});
+(function () {
+    var C = CertOwl;
+    var tbody = document.getElementById('domainRows');
+    var reportBox = document.getElementById('checkReport');
+    var issueBox = document.getElementById('issueMessage');
+    var modal = new bootstrap.Modal(document.getElementById('issueModal'));
+    var domains = {}, latestCerts = {}, pendingIssue = null;
+
+    async function load() {
+        try {
+            var results = await Promise.all([
+                C.get('/dnsproviders'),
+                C.get('/dnsauthconfigs?page_size=100'),
+                C.get('/domains?page_size=50'),
+                C.get('/certificates?page_size=100')
+            ]);
+            var providerNames = {}, configs = {};
+            results[0].data.items.forEach(function (p) { providerNames[p.name] = C.providerLabel(p.name) || p.displayName; });
+            results[1].data.items.forEach(function (c) { configs[c.id] = c; });
+            // For each domain, the certificate with the largest id is the latest one
+            latestCerts = {};
+            results[3].data.items.forEach(function (c) {
+                if (!latestCerts[c.domainId] || c.id > latestCerts[c.domainId].id) latestCerts[c.domainId] = c;
+            });
+            domains = {};
+            var list = results[2].data.items;
+            tbody.innerHTML = list.length ? list.map(function (d) {
+                domains[d.id] = d;
+                var cfg = configs[d.dnsAuthConfigId];
+                return '<tr><td>' + d.id + '</td><td>' + C.h(d.name) + '</td><td>' + C.h(d.type) + '</td><td>'
+                    + C.h(cfg ? (providerNames[cfg.providerType] || cfg.providerType) : '-') + '</td><td>'
+                    + C.statusBadge(d.status) + '</td><td>' + C.h(C.fmt(d.createdAt)) + '</td><td>'
+                    + '<button type="button" class="btn btn-sm btn-outline-primary" data-action="issue" data-id="' + d.id + '">' + C.t('domains.index.issue') + '</button> '
+                    + '<button type="button" class="btn btn-sm btn-outline-success" data-action="test" data-id="' + d.id + '">' + C.t('domains.index.test') + '</button> '
+                    + '<a href="/ui/Domains/Edit?id=' + d.id + '" class="btn btn-sm btn-outline-secondary">' + C.t('domains.index.edit') + '</a> '
+                    + '<a href="/ui/Domains/Delete?id=' + d.id + '" class="btn btn-sm btn-outline-danger">' + C.t('domains.index.delete') + '</a>'
+                    + '</td></tr>';
+            }).join('') : '<tr><td colspan="7" class="text-muted">' + C.t('domains.index.empty') + '</td></tr>';
+        } catch (err) { C.tableError(tbody, 7, err); }
+    }
+
+    // With an existing certificate call the renew endpoint; without one call the issue endpoint
+    async function issue(domainId, button) {
+        var cert = latestCerts[domainId];
+        await C.withBusy(button, C.t('domains.index.issuing'), async function () {
+            try {
+                var resp = cert
+                    ? await C.post('/certificates/' + cert.id + '/renew')
+                    : await C.post('/domains/' + domainId + '/issue');
+                var ok = resp.code === 'SUCCESS';
+                C.showAlert(issueBox, ok ? 'success' : 'danger', (ok ? C.t('domains.index.issueOk') : C.t('domains.index.issueFailed')) + C.localizeErrorText(resp.data && resp.data.message));
+            } catch (err) { C.showAlert(issueBox, 'danger', C.t('domains.index.issueFailed') + err.message); }
+        });
+        await load();
+    }
+
+    tbody.addEventListener('click', async function (e) {
+        var btn = e.target.closest('button[data-action]');
+        if (!btn) return;
+        var id = parseInt(btn.getAttribute('data-id'), 10);
+        if (btn.getAttribute('data-action') === 'test') {
+            // The test calls the cloud provider API and may take a few seconds; disable the button while running to avoid double clicks
+            await C.withBusy(btn, C.t('domains.index.testing'), async function () {
+                try { reportBox.innerHTML = C.renderDnsCheckReport((await C.post('/domains/' + id + '/test')).data); }
+                catch (err) { C.showAlert(reportBox, 'danger', C.t('domains.index.testFailed') + err.message); }
+            });
+            return;
+        }
+        var cert = latestCerts[id];
+        if (!cert) { issue(id, btn); return; }
+        // Certificate already exists: show the confirmation modal first
+        var expired = C.parseUtc(cert.expiresAt) <= new Date();
+        var name = domains[id].name;
+        document.getElementById('issueModalLabel').textContent = expired ? C.t('domains.index.certExpiredTitle') : C.t('domains.index.certValidTitle');
+        // {expires} is replaced before {name} so text coming from the API is never rescanned as a placeholder
+        document.getElementById('issueModalText').innerHTML = C.t(expired ? 'domains.index.certExpiredText' : 'domains.index.certValidText')
+            .replace('{expires}', '<strong>' + C.h(C.fmt(cert.expiresAt)) + '</strong>')
+            .replace('{name}', '<strong>' + C.h(name) + '</strong>');
+        pendingIssue = { id: id, button: btn };
+        modal.show();
+    });
+
+    document.getElementById('issueModalConfirm').addEventListener('click', function () {
+        modal.hide();
+        if (pendingIssue) { issue(pendingIssue.id, pendingIssue.button); pendingIssue = null; }
+    });
+
+    load();
+})();
+</script>
+}

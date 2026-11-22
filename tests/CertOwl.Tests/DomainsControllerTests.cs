@@ -1,0 +1,246 @@
+using System;
+using System.Net;
+using System.Net.Sockets;
+using System.Text;
+using System.Text.Json;
+using System.Threading;
+using System.Threading.Tasks;
+using CertOwl.Data;
+using CertOwl.Middleware;
+using CertOwl.Models;
+using CertOwl.Services;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Http;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.InMemory;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
+using Xunit;
+
+namespace CertOwl.Tests;
+
+public class DomainsControllerTests : IDisposable
+{
+    private readonly TestSqliteDatabase _sqlite = new();
+    private readonly WebApplication _app;
+    private readonly HttpClient _client;
+    private readonly string _baseUrl;
+
+    public DomainsControllerTests()
+    {
+        var port = FindAvailablePort();
+        var builder = WebApplication.CreateBuilder(new WebApplicationOptions
+        {
+            Args = new string[] { },
+            ContentRootPath = AppContext.BaseDirectory,
+            ApplicationName = "CertOwl"
+        });
+
+        // Configure API key for tests
+        builder.Configuration.AddInMemoryCollection(new Dictionary<string, string>
+        {
+            ["ApiKey:Keys"] = "your-api-key-here"
+        });
+
+        // SQLite database for tests
+        builder.Services.AddDbContext<AppDbContext>(options =>
+            options.UseSqlite(_sqlite.ConnString));
+
+        // Controllers and Razor Pages
+        builder.Services.AddControllers();
+        builder.Services.AddUnifiedApiErrors();
+        builder.Services.AddRazorPages();
+
+        // API KEY authentication middleware
+        builder.Services.AddSingleton<ILogger<ApiKeyAuthenticationMiddleware>, NullLogger<ApiKeyAuthenticationMiddleware>>();
+        builder.Services.AddScoped<CertOwl.Services.IIssuer, CertOwl.Services.CertesIssuer>();
+        builder.Services.AddScoped<CertOwl.Services.IssuanceService>();
+        builder.Services.AddScoped<CertOwl.Services.CertificateService>();
+
+        var app = builder.Build();
+
+        // Migrate and create the database on startup
+        using (var scope = app.Services.CreateScope())
+        {
+            var dbContext = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            dbContext.Database.Migrate();
+        }
+
+        app.UseMiddleware<ApiKeyAuthenticationMiddleware>();
+
+        app.MapGet("/", () => "Hello World!");
+
+        app.MapRazorPages();
+        app.MapControllers();
+
+        _app = app;
+        _baseUrl = $"http://localhost:{port}/";
+        app.Urls.Add(_baseUrl);
+        app.StartAsync(CancellationToken.None).GetAwaiter().GetResult();
+
+        // Seed a DnsAuthConfig so domain CRUD tests have a valid reference
+        using (var scope = _app.Services.CreateScope())
+        {
+            var seedDb = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            if (!seedDb.DnsAuthConfigs.Any())
+            {
+                seedDb.DnsAuthConfigs.Add(new DnsAuthConfig
+                {
+                    ProviderType = "HuaweiCloud",
+                    AccessKeyId = "test-access-key",
+                    AccessKeySecret = "test-secret",
+                    Name = "测试配置",
+                    CreatedAt = DateTime.UtcNow,
+                    UpdatedAt = DateTime.UtcNow
+                });
+                seedDb.SaveChanges();
+            }
+        }
+
+        _client = new HttpClient { BaseAddress = new Uri(_baseUrl) };
+    }
+
+    private static int FindAvailablePort()
+    {
+        var sock = new Socket(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp);
+        try
+        {
+            sock.Bind(new IPEndPoint(System.Net.IPAddress.Loopback, 0));
+            return ((IPEndPoint)sock.LocalEndPoint).Port;
+        }
+        finally { sock.Close(); }
+    }
+
+    private HttpClient CreateClient(string apiKey = "your-api-key-here")
+    {
+        var client = new HttpClient { BaseAddress = new Uri(_baseUrl) };
+        client.DefaultRequestHeaders.Add("X-API-Key", apiKey);
+        return client;
+    }
+
+    public void Dispose()
+    {
+        _sqlite.Dispose();
+        _client?.Dispose();
+        try { _app?.StopAsync(CancellationToken.None).GetAwaiter().GetResult(); } catch { }
+    }
+
+    [Fact]
+    public async Task POST_CreateValid_Returns201()
+    {
+        // First create a DNS auth config so domain creation has a valid reference
+        var dnsJson = """{"providerType":"HuaweiCloud","accessKeyId":"AK123","accessKeySecret":"SK456","region":"cn-north-4","name":"测试配置"}""";
+        var dnsResp = await CreateClient("your-api-key-here").PostAsync("/v1/api/DnsAuthConfigs", new StringContent(dnsJson, Encoding.UTF8, "application/json"));
+        var dnsBody = await dnsResp.Content.ReadAsStringAsync();
+        var dnsDoc = JsonDocument.Parse(dnsBody);
+        var dnsData = dnsDoc.RootElement.GetProperty("data");
+        var dnsId = dnsData.TryGetProperty("Id", out var d1) ? d1.GetInt32() : dnsData.TryGetProperty("id", out var d2) ? d2.GetInt32() : 0;
+
+        var json = $$"""{"name":"example.com","type":"Single","dnsAuthConfigId":{{dnsId}}}""";
+        var response = await CreateClient("your-api-key-here").PostAsync("/v1/api/Domains", new StringContent(json, System.Text.Encoding.UTF8, "application/json"));
+        Assert.True(response.StatusCode == HttpStatusCode.Created || response.StatusCode == HttpStatusCode.OK);
+    }
+
+    [Fact]
+    public async Task POST_CreateMissingField_Returns400()
+    {
+        // Creating with a missing required field returns 400
+        var json = """{"name":"","type":"","dnsAuthConfigId":0}""";
+        var response = await CreateClient("your-api-key-here").PostAsync("/v1/api/Domains", new StringContent(json, System.Text.Encoding.UTF8, "application/json"));
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task POST_CreateEmptyBody_ReturnsUnifiedFieldRequired()
+    {
+        // Properties absent from the body fail [ApiController] implicit-required binding; the
+        // unified error convention must convert that into the P1-08 shape with data.field
+        var response = await CreateClient("your-api-key-here").PostAsync("/v1/api/Domains", new StringContent("{}", Encoding.UTF8, "application/json"));
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        var doc = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        Assert.Equal(400, doc.RootElement.GetProperty("code").GetInt32());
+        Assert.StartsWith("[RCODE:FIELD_REQUIRED]", doc.RootElement.GetProperty("message").GetString());
+        var field = doc.RootElement.GetProperty("data").GetProperty("field").GetString();
+        Assert.Contains(field, new[] { "name", "type", "dnsAuthConfigId" });
+    }
+
+    [Fact]
+    public async Task POST_CreateMalformedBody_ReturnsUnifiedBodyMalformed()
+    {
+        var response = await CreateClient("your-api-key-here").PostAsync("/v1/api/Domains", new StringContent("not-json{{{", Encoding.UTF8, "application/json"));
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        var doc = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        Assert.Equal(400, doc.RootElement.GetProperty("code").GetInt32());
+        Assert.StartsWith("[RCODE:BODY_MALFORMED]", doc.RootElement.GetProperty("message").GetString());
+    }
+
+    [Fact]
+    public async Task GET_List_Returns200()
+    {
+        // Fetching the list returns 200
+        var response = await CreateClient("your-api-key-here").GetAsync("/v1/api/Domains");
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task GET_GetById_NotFound_Returns404()
+    {
+        var response = await CreateClient("your-api-key-here").GetAsync("/v1/api/Domains/99999");
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task PUT_Update_Returns200()
+    {
+        // First create a DNS auth config
+        var dnsJson = """{"providerType":"Aliyun","accessKeyId":"AK999","accessKeySecret":"SK999","name":"测试配置"}""";
+        var dnsResp = await CreateClient("your-api-key-here").PostAsync("/v1/api/DnsAuthConfigs", new StringContent(dnsJson, Encoding.UTF8, "application/json"));
+        var dnsBody = await dnsResp.Content.ReadAsStringAsync();
+        var dnsDoc = JsonDocument.Parse(dnsBody);
+        var dnsData = dnsDoc.RootElement.GetProperty("data");
+        var dnsId = dnsData.TryGetProperty("Id", out var dd1) ? dd1.GetInt32() : dnsData.TryGetProperty("id", out var dd2) ? dd2.GetInt32() : 0;
+
+        // Then create a domain with that dnsAuthConfigId
+        var createJson = $$"""{"name":"test.com","type":"Single","dnsAuthConfigId":{{dnsId}}}""";
+        var createResp = await CreateClient("your-api-key-here").PostAsync("/v1/api/Domains", new StringContent(createJson, Encoding.UTF8, "application/json"));
+        var createBody = await createResp.Content.ReadAsStringAsync();
+        var createDoc = JsonDocument.Parse(createBody);
+        var data = createDoc.RootElement.GetProperty("data");
+        var id = data.TryGetProperty("Id", out var idProp) ? idProp.GetInt32() : data.TryGetProperty("id", out var idLower) ? idLower.GetInt32() : 0;
+        if (id == 0) throw new Exception($"Create response body: {createBody}");
+
+        // Then update
+        var updateJson = $$"""{"name":"updated.com","type":"Wildcard","dnsAuthConfigId":{{dnsId}}}""";
+        var updateResp = await CreateClient("your-api-key-here").PutAsync($"/v1/api/Domains/{id}", new StringContent(updateJson, Encoding.UTF8, "application/json"));
+        Assert.Equal(HttpStatusCode.OK, updateResp.StatusCode);
+    }
+
+    [Fact]
+    public async Task DELETE_Delete_Returns200()
+    {
+        // First create a DNS auth config
+        var dnsJson = """{"providerType":"TencentCloud","accessKeyId":"AK888","accessKeySecret":"SK888","name":"测试配置"}""";
+        var dnsResp = await CreateClient("your-api-key-here").PostAsync("/v1/api/DnsAuthConfigs", new StringContent(dnsJson, Encoding.UTF8, "application/json"));
+        var dnsBody = await dnsResp.Content.ReadAsStringAsync();
+        var dnsDoc = JsonDocument.Parse(dnsBody);
+        var dnsData = dnsDoc.RootElement.GetProperty("data");
+        var dnsId = dnsData.TryGetProperty("Id", out var dd3) ? dd3.GetInt32() : dnsData.TryGetProperty("id", out var dd4) ? dd4.GetInt32() : 0;
+
+        // Then create a domain with that dnsAuthConfigId
+        var createJson = $$"""{"name":"delete-me.com","type":"Single","dnsAuthConfigId":{{dnsId}}}""";
+        var createResp = await CreateClient("your-api-key-here").PostAsync("/v1/api/Domains", new StringContent(createJson, Encoding.UTF8, "application/json"));
+        var createBody = await createResp.Content.ReadAsStringAsync();
+        var createDoc = JsonDocument.Parse(createBody);
+        var data = createDoc.RootElement.GetProperty("data");
+        var id = data.TryGetProperty("Id", out var idProp2) ? idProp2.GetInt32() : data.TryGetProperty("id", out var idLower2) ? idLower2.GetInt32() : 0;
+        if (id == 0) throw new Exception($"Create response body: {createBody}");
+
+        // Then delete
+        var deleteResp = await CreateClient("your-api-key-here").DeleteAsync($"/v1/api/Domains/{id}");
+        Assert.Equal(HttpStatusCode.OK, deleteResp.StatusCode);
+    }
+}

@@ -1,0 +1,47 @@
+@page
+
+<h2 data-i18n="domains.delete.title">删除域名</h2>
+
+<div id="deleteError"></div>
+
+<p><span data-i18n="domains.delete.confirmPre">确认要删除域名 </span><strong id="domainName">-</strong><span data-i18n="domains.delete.confirmPost"> 吗？</span></p>
+<button type="button" class="btn btn-danger" id="confirmDelete" disabled data-i18n="domains.delete.confirm">确认删除</button>
+<a href="/ui/Domains" class="btn btn-secondary" data-i18n="domains.delete.cancel">取消</a>
+
+@section Scripts {
+<script>
+CertOwl.addMsgs({
+    'page.title': { zh: '删除域名', en: 'Delete domain' },
+    'domains.delete.title': { zh: '删除域名', en: 'Delete domain' },
+    'domains.delete.confirmPre': { zh: '确认要删除域名 ', en: 'Delete domain ' },
+    'domains.delete.confirmPost': { zh: ' 吗？', en: '?' },
+    'domains.delete.confirm': { zh: '确认删除', en: 'Confirm delete' },
+    'domains.delete.cancel': { zh: '取消', en: 'Cancel' },
+    'domains.delete.loadFailed': { zh: '加载失败：', en: 'Load failed: ' },
+    'domains.delete.deleting': { zh: '删除中…', en: 'Deleting…' },
+    'domains.delete.deleteFailed': { zh: '删除失败：', en: 'Delete failed: ' }
+});
+(async function () {
+    var C = CertOwl;
+    var id = new URLSearchParams(location.search).get('id');
+    var errorBox = document.getElementById('deleteError');
+    var button = document.getElementById('confirmDelete');
+    try {
+        document.getElementById('domainName').textContent = (await C.get('/domains/' + encodeURIComponent(id))).data.name;
+        button.disabled = false;
+    } catch (err) {
+        if (err.status === 404) { location.replace('/ui/Domains'); return; }
+        C.showAlert(errorBox, 'danger', C.t('domains.delete.loadFailed') + err.message);
+        return;
+    }
+    button.addEventListener('click', async function () {
+        await C.withBusy(button, C.t('domains.delete.deleting'), async function () {
+            try {
+                await C.del('/domains/' + encodeURIComponent(id));
+                location.href = '/ui/Domains';
+            } catch (err) { C.showAlert(errorBox, 'danger', C.t('domains.delete.deleteFailed') + err.message); }
+        });
+    });
+})();
+</script>
+}

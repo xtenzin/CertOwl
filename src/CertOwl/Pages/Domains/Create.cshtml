@@ -1,0 +1,23 @@
+@page
+
+<h2 data-i18n="domains.create.title">新建域名</h2>
+
+<partial name="_Form" />
+
+@section Scripts {
+<script>
+CertOwl.addMsgs({
+    'page.title': { zh: '新建域名', en: 'New domain' },
+    'domains.create.title': { zh: '新建域名', en: 'New domain' },
+    'domains.create.loadFailed': { zh: '加载 DNS 配置失败：', en: 'Failed to load DNS configs: ' }
+});
+(async function () {
+    var C = CertOwl;
+    try {
+        var results = await Promise.all([C.get('/dnsproviders'), C.get('/dnsauthconfigs?page_size=100')]);
+        DomainForm.fill(results[0].data.items, results[1].data.items, null);
+    } catch (err) { C.showAlert(document.getElementById('formError'), 'danger', C.t('domains.create.loadFailed') + err.message); }
+    DomainForm.bind(function (d) { return C.post('/domains', d); });
+})();
+</script>
+}

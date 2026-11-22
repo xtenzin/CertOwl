@@ -1,0 +1,32 @@
+@page
+
+<h2 data-i18n="domains.edit.title">编辑域名</h2>
+
+<partial name="_Form" />
+
+@section Scripts {
+<script>
+CertOwl.addMsgs({
+    'page.title': { zh: '编辑域名', en: 'Edit domain' },
+    'domains.edit.title': { zh: '编辑域名', en: 'Edit domain' },
+    'domains.edit.loadFailed': { zh: '加载失败：', en: 'Load failed: ' }
+});
+(async function () {
+    var C = CertOwl;
+    var id = new URLSearchParams(location.search).get('id');
+    try {
+        var results = await Promise.all([
+            C.get('/dnsproviders'),
+            C.get('/dnsauthconfigs?page_size=100'),
+            C.get('/domains/' + encodeURIComponent(id))
+        ]);
+        DomainForm.fill(results[0].data.items, results[1].data.items, results[2].data);
+    } catch (err) {
+        if (err.status === 404) { location.replace('/ui/Domains'); return; }
+        C.showAlert(document.getElementById('formError'), 'danger', C.t('domains.edit.loadFailed') + err.message);
+        return;
+    }
+    DomainForm.bind(function (d) { return C.put('/domains/' + encodeURIComponent(id), d); });
+})();
+</script>
+}
