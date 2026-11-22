@@ -1,0 +1,73 @@
+[English](DEPLOYMENT.md) | [简体中文](DEPLOYMENT_zh-CN.md)
+
+# CertOwl deployment guide
+
+Only Docker images are published (P2-02 rule 18). Deployment assets live in the repository's `deploy/` directory.
+
+## Requirements
+
+- Docker and Docker Compose V2 (the compose file uses the version-key-less format)
+- At least 512 MB memory and 1 GB disk
+
+## Layout
+
+```
+deploy/
+├── Dockerfile          # multi-stage build (.NET 10 SDK build → aspnet runtime)
+├── docker-compose.yml  # service definition: restart policy, log rotation, healthcheck, relative-path bind mounts
+├── .env.example        # environment variable template (copy to .env and fill in real values)
+├── .env                # real secrets, never committed
+└── data/               # runtime data, bind-mounted to /data in the container, never committed
+```
+
+`data/` holds: the SQLite database `certowl.db`, the issuance authority account key `issuance-account.key`, and the certificate directory `certs/`.
+Backing up or migrating is a whole-directory copy.
+
+## Deploying
+
+```bash
+cd deploy
+cp .env.example .env        # edit .env; CERTOWL_API_KEY is required
+docker compose up -d --build
+```
+
+Then open `http://<host>:18090/ui` and log in with the `CERTOWL_API_KEY` from `.env`.
+
+## Configuration (.env / environment variables)
+
+| Variable | Purpose | Default |
+| --- | --- | --- |
+| `CERTOWL_API_KEY` | Required. API/UI login key(s); comma-separated for several. compose fails with an error when unset | none |
+| `STAGING_CA` | `true` uses the Let's Encrypt staging authority (certs not trusted by browsers, no production quota consumed); `false` issues real production certificates. The example defaults to `true`; production deployments must explicitly set `false` | `false` (compose fallback) |
+| `DNS_PROPAGATION_SECONDS` | Seconds to wait after the DNS TXT record is written | `20` |
+| `CONTAINER_NAME` | Container name; on shared servers include an account tag for parallel deployments | `certowl` |
+| `HOST_PORT` | Host port published by the container (the container itself always listens on 80) | `18090` |
+| `BUILD_HTTP_PROXY` | Only when the build machine cannot reach NuGet/Docker Hub directly; applies to the image build stage only, never to runtime | empty |
+
+Fixed inside the container: `Database__ConnectionString=Data Source=/data/certowl.db`,
+`Issuance__AccountKeyPath=/data/issuance-account.key`, `Issuance__CertDirRoot=/data/certs`.
+Change the port through `HOST_PORT` in `.env`; to change mount paths, edit `docker-compose.yml` directly.
+
+## Ports and data
+
+- Port mapping `${HOST_PORT}:80`: the host port is configured via `.env`, default 18090; the container listens on 80.
+- Data uses a relative-path bind mount `./data:/data`, saved with the whole `deploy/` directory; no named volumes.
+- Restart policy `unless-stopped`; logging via the `local` driver with `max-file=3` and `max-size=10m`.
+- Healthcheck: every 30 seconds the container `curl`s the anonymous page `/ui/Index` (authentication covers `/v1/api` only),
+  with a 20-second start period; `curl` is installed by the Dockerfile runtime layer (the aspnet base image does not ship it).
+
+## Backup
+
+Stop writes and archive the whole `deploy/data/` directory (SQLite runs in rollback-journal mode, no WAL leftovers):
+
+```bash
+tar czf certowl-data-backup.tar.gz -C deploy data
+```
+
+## Shared test servers
+
+On shared/staging servers, give each deployment its own directory
+`/data/docker/services/{account}/certowl/{task-tag}/` with its own compose file and `.env`.
+In `.env`, set `CONTAINER_NAME` to a name tagged with the account and `HOST_PORT` to a free port, and check
+port usage before starting. Keep `STAGING_CA=true` on test servers: only the staging authority is used, so no
+Let's Encrypt production quota is consumed. Never put secrets in the repository or in command-line arguments.

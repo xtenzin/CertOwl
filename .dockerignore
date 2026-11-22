@@ -1,0 +1,13 @@
+**/.git
+**/obj
+**/bin
+**/*.user
+**/*.suo
+node_modules/
+*.md
+docs/
+tasks/
+agents/
+# 运行时数据与密钥不进入构建上下文
+deploy/data/
+deploy/.env
