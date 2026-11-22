@@ -1,0 +1,46 @@
+@page
+
+<h2 data-i18n="logs.title">操作日志</h2>
+
+<table class="table table-sm table-striped">
+    <thead>
+        <tr>
+            <th data-i18n="logs.colTime">时间</th>
+            <th data-i18n="logs.colAction">操作</th>
+            <th data-i18n="logs.colResult">结果</th>
+            <th>IP</th>
+            <th data-i18n="logs.colKey">密钥</th>
+            <th data-i18n="logs.colDetail">详情</th>
+        </tr>
+    </thead>
+    <tbody id="logRows"><tr><td colspan="6" class="text-muted" data-i18n="logs.loading">加载中…</td></tr></tbody>
+</table>
+
+@section Scripts {
+<script>
+CertOwl.addMsgs({
+    'page.title': { zh: '操作日志', en: 'Activity log' },
+    'logs.title': { zh: '操作日志', en: 'Activity log' },
+    'logs.colTime': { zh: '时间', en: 'Time' },
+    'logs.colAction': { zh: '操作', en: 'Action' },
+    'logs.colResult': { zh: '结果', en: 'Result' },
+    'logs.colKey': { zh: '密钥', en: 'API key' },
+    'logs.colDetail': { zh: '详情', en: 'Details' },
+    'logs.loading': { zh: '加载中…', en: 'Loading…' },
+    'logs.empty': { zh: '暂无记录', en: 'No entries yet' }
+});
+(async function () {
+    var C = CertOwl;
+    var tbody = document.getElementById('logRows');
+    try {
+        var logs = (await C.get('/activitylogs?page_size=100')).data.items;
+        tbody.innerHTML = logs.length ? logs.map(function (l) {
+            return '<tr><td>' + C.h(C.fmt(l.createdAt, true)) + '</td><td>' + C.h(l.actionType) + '</td><td>'
+                + C.resultBadge(l.result) + '</td><td>' + C.h(l.ipAddress || '-') + '</td><td>'
+                + C.h(l.apiKeyMask || '-') + '</td><td>'
+                + C.h(l.errorMessage || '-') + '</td></tr>';
+        }).join('') : '<tr><td colspan="6" class="text-muted">' + C.t('logs.empty') + '</td></tr>';
+    } catch (err) { C.tableError(tbody, 6, err); }
+})();
+</script>
+}
