@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>CertOwl</title>
+    <link href="@Url.Content("~/lib/bootstrap/css/bootstrap.min.css")" rel="stylesheet" />
+    <link href="@Url.Content("~/css/site.css")" rel="stylesheet" />
+    <script src="@Url.Content("~/js/api.js")"></script>
+    <style>
+        body { background-color: #f8f9fa; padding-top: 10vh; }
+        /* current language in the switch (api.js toggles .active on #langBtnZh/#langBtnEn) */
+        .lang-btn.active { font-weight: 700; text-decoration: underline; }
+    </style>
+</head>
+<body>
+    <div class="row justify-content-center">
+        <div class="col-md-4">
+            <div class="d-flex justify-content-end mb-2">
+                @* language switch: saved to localStorage and applied by reloading (api.js setLang) *@
+                <div class="btn-group btn-group-sm" role="group" aria-label="Language">
+                    <button type="button" id="langBtnZh" class="lang-btn btn btn-outline-secondary" onclick="CertOwl.setLang('zh')">中文</button>
+                    <button type="button" id="langBtnEn" class="lang-btn btn btn-outline-secondary" onclick="CertOwl.setLang('en')">EN</button>
+                </div>
+            </div>
+            <div class="text-center mb-3">
+                <img src="~/img/logo.svg" width="88" height="88" alt="CertOwl logo" />
+            </div>
+            <div class="card shadow-sm">
+                <div class="card-header bg-primary text-white">
+                    <h4 class="mb-0 text-center" data-i18n="auth.cardTitle">CertOwl 登录</h4>
+                </div>
+                <div class="card-body">
+                    <div id="loginError"></div>
+                    <form id="loginForm">
+                        <div class="mb-3">
+                            <label for="apiKey" class="form-label">API KEY</label>
+                            <input type="password" class="form-control" id="apiKey" required autofocus autocomplete="off" />
+                        </div>
+                        <button type="submit" class="btn btn-primary w-100" data-i18n="auth.signIn">登录</button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+    <script>
+    CertOwl.addMsgs({
+        'page.title': { zh: '登录', en: 'Sign in' },
+        'auth.cardTitle': { zh: 'CertOwl 登录', en: 'CertOwl sign-in' },
+        'auth.signIn': { zh: '登录', en: 'Sign in' },
+        'auth.busy': { zh: '验证中…', en: 'Verifying…' },
+        'auth.needKey': { zh: '请输入 API KEY。', en: 'Please enter the API key.' },
+        'auth.badKey': { zh: 'API KEY 无效，请检查后重试。', en: 'API key is invalid; check it and try again.' }
+    });
+    (function () {
+        'use strict';
+        // 进入登录页即视为退出：清掉旧的 API KEY
+        CertOwl.clearKey();
+
+        var form = document.getElementById('loginForm');
+        var input = document.getElementById('apiKey');
+        var errorBox = document.getElementById('loginError');
+
+        form.addEventListener('submit', async function (e) {
+            e.preventDefault();
+            var key = input.value.trim();
+            if (!key) {
+                CertOwl.showAlert(errorBox, 'danger', CertOwl.t('auth.needKey'));
+                return;
+            }
+            var button = form.querySelector('button');
+            await CertOwl.withBusy(button, CertOwl.t('auth.busy'), async function () {
+                try {
+                    // 用这把 KEY 调一次 API，能通过认证才算登录成功
+                    await CertOwl.request('GET', '/dashboard', undefined, { key: key, noRedirect: true });
+                    CertOwl.setKey(key);
+                    location.replace('/ui/Index');
+                } catch (err) {
+                    CertOwl.showAlert(errorBox, 'danger', err.status === 401 ? CertOwl.t('auth.badKey') : err.message);
+                }
+            });
+        });
+    })();
+    </script>
+</body>
+</html>
