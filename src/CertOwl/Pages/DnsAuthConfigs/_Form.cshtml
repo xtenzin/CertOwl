@@ -1,0 +1,101 @@
+@* DNS auth config form shared by the Create and Edit pages. Submitting calls the API from the page script. *@
+@{
+    // Only the Edit page sets a non-empty secret placeholder (「留空则不变更」), so the i18n attribute for it
+    // is emitted on Edit only; Create keeps the empty placeholder untouched.
+    var secretKeepBlank = !string.IsNullOrEmpty((string)ViewData["SecretPlaceholder"]);
+}
+<div id="formError"></div>
+<form id="configForm" novalidate>
+    <div class="mb-3">
+        <label for="ProviderType" class="form-label" data-i18n="dnsconfigs.form.provider">DNS 服务商</label>
+        <select id="ProviderType" class="form-control"></select>
+    </div>
+    <div class="mb-3">
+        <label for="Name" class="form-label" data-i18n="dnsconfigs.form.name">名称</label>
+        <input id="Name" class="form-control" placeholder="用于在多把 AK 间区分，如 生产主域-华为" data-i18n-placeholder="dnsconfigs.form.namePlaceholder" />
+    </div>
+    <div class="mb-3">
+        <label for="InputRegion" class="form-label" data-i18n="dnsconfigs.form.region">区域</label>
+        <input id="InputRegion" class="form-control" placeholder="例如 cn-north-4，华为云必填" data-i18n-placeholder="dnsconfigs.form.regionPlaceholder" />
+    </div>
+    <div class="mb-3">
+        <label for="AccessKeyId" class="form-label" data-i18n="dnsconfigs.form.accessKeyId">Access Key ID</label>
+        <input id="AccessKeyId" class="form-control" autocomplete="off" />
+    </div>
+    <div class="mb-3">
+        <label for="AccessKeySecret" class="form-label" data-i18n="dnsconfigs.form.accessKeySecret">Access Key Secret</label>
+        <input id="AccessKeySecret" class="form-control" type="password" autocomplete="new-password" placeholder="@ViewData["SecretPlaceholder"]"@(secretKeepBlank ? Html.Raw(" data-i18n-placeholder=\"dnsconfigs.form.secretKeepBlank\"") : Html.Raw("")) />
+    </div>
+    <button type="submit" class="btn btn-primary" data-i18n="dnsconfigs.form.save">保存</button>
+    <a href="/ui/DnsAuthConfigs" class="btn btn-secondary" data-i18n="dnsconfigs.form.cancel">取消</a>
+</form>
+<script>
+// form read/write and client-side validation; rules match the API, which still re-validates
+window.DnsConfigForm = {
+    fill: function (providers, c) {
+        var sel = document.getElementById('ProviderType');
+        sel.innerHTML = providers.map(function (p) {
+            return '<option value="' + CertOwl.h(p.name) + '">' + CertOwl.h(CertOwl.providerLabel(p.name) || p.displayName) + '</option>';
+        }).join('');
+        if (c) {
+            sel.value = c.providerType;
+            document.getElementById('Name').value = c.name || '';
+            document.getElementById('InputRegion').value = c.region || '';
+            document.getElementById('AccessKeyId').value = c.accessKeyId || '';
+        }
+    },
+    read: function () {
+        return {
+            providerType: document.getElementById('ProviderType').value.trim(),
+            name: document.getElementById('Name').value.trim(),
+            region: document.getElementById('InputRegion').value.trim(),
+            accessKeyId: document.getElementById('AccessKeyId').value.trim(),
+            accessKeySecret: document.getElementById('AccessKeySecret').value
+        };
+    },
+    validate: function (d, secretRequired) {
+        if (!d.providerType || !d.accessKeyId || !d.name || (secretRequired && !d.accessKeySecret))
+            return secretRequired ? CertOwl.t('dnsconfigs.form.validateAllRequired') : CertOwl.t('dnsconfigs.form.validateRequired');
+        if (d.providerType.toLowerCase() === 'huaweicloud' && !d.region)
+            return CertOwl.t('dnsconfigs.form.validateRegionRequired');
+        return null;
+    },
+    bind: function (secretRequired, save) {
+        var form = document.getElementById('configForm');
+        var errorBox = document.getElementById('formError');
+        form.addEventListener('submit', async function (e) {
+            e.preventDefault();
+            var d = DnsConfigForm.read();
+            var problem = DnsConfigForm.validate(d, secretRequired);
+            if (problem) { CertOwl.showAlert(errorBox, 'danger', problem); return; }
+            await CertOwl.withBusy(form.querySelector('button[type="submit"]'), CertOwl.t('dnsconfigs.form.saving'), async function () {
+                try {
+                    await save(d);
+                    location.href = '/ui/DnsAuthConfigs';
+                } catch (err) { CertOwl.showAlert(errorBox, 'danger', CertOwl.t('dnsconfigs.form.saveFailed') + err.message); }
+            });
+        });
+    }
+};
+</script>
+<script>
+// Self-registered wording: this partial is inlined into Create/Edit, so its script runs inline,
+// before those pages' Scripts sections and before applyI18n fires.
+CertOwl.addMsgs({
+    'dnsconfigs.form.provider': { zh: 'DNS 服务商', en: 'DNS provider' },
+    'dnsconfigs.form.name': { zh: '名称', en: 'Name' },
+    'dnsconfigs.form.namePlaceholder': { zh: '用于在多把 AK 间区分，如 生产主域-华为', en: 'To tell multiple AKs apart, e.g. prod-main-huawei' },
+    'dnsconfigs.form.region': { zh: '区域', en: 'Region' },
+    'dnsconfigs.form.regionPlaceholder': { zh: '例如 cn-north-4，华为云必填', en: 'e.g. cn-north-4; required for Huawei Cloud' },
+    'dnsconfigs.form.accessKeyId': { zh: 'Access Key ID', en: 'Access Key ID' },
+    'dnsconfigs.form.accessKeySecret': { zh: 'Access Key Secret', en: 'Access Key Secret' },
+    'dnsconfigs.form.secretKeepBlank': { zh: '留空则不变更', en: 'Leave blank to keep unchanged' },
+    'dnsconfigs.form.save': { zh: '保存', en: 'Save' },
+    'dnsconfigs.form.cancel': { zh: '取消', en: 'Cancel' },
+    'dnsconfigs.form.validateAllRequired': { zh: '所有字段均为必填。', en: 'All fields are required.' },
+    'dnsconfigs.form.validateRequired': { zh: '服务商、Access Key ID 和名称为必填。', en: 'Provider, Access Key ID and name are required.' },
+    'dnsconfigs.form.validateRegionRequired': { zh: '华为云 DNS 认证必须填写区域。', en: 'Huawei Cloud DNS requires a region.' },
+    'dnsconfigs.form.saving': { zh: '保存中…', en: 'Saving…' },
+    'dnsconfigs.form.saveFailed': { zh: '保存失败：', en: 'Save failed: ' }
+});
+</script>

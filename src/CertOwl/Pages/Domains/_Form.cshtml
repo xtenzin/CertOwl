@@ -1,0 +1,99 @@
+@* domain form shared by the Create and Edit pages. Submitting calls the API from the page script. *@
+<div id="formError"></div>
+<form id="domainForm" novalidate>
+    <div class="mb-3">
+        <label for="Name" class="form-label" data-i18n="domains.form.labelName">域名</label>
+        <input id="Name" class="form-control" placeholder="如 example.com 或 *.example.com" data-i18n-placeholder="domains.form.namePlaceholder" />
+    </div>
+    <div class="mb-3">
+        <label for="Type" class="form-label" data-i18n="domains.form.labelType">类型</label>
+        <select id="Type" class="form-select">
+            <option value="" data-i18n="domains.form.selectPrompt">请选择</option>
+            <option value="Single" data-i18n="domains.form.typeSingle">单域名</option>
+            <option value="Wildcard" data-i18n="domains.form.typeWildcard">通配符</option>
+        </select>
+    </div>
+    <div class="mb-3">
+        <label for="DnsAuthConfigId" class="form-label" data-i18n="domains.form.labelDns">DNS 认证配置</label>
+        <select id="DnsAuthConfigId" class="form-select"><option value="" data-i18n="domains.form.loading">加载中…</option></select>
+    </div>
+    <div class="mb-3">
+        <label for="ContactEmail" class="form-label"><span data-i18n="domains.form.labelContact">证书联系邮箱</span><span class="text-muted small ms-1" data-i18n="domains.form.optional">（可选）</span></label>
+        <input id="ContactEmail" class="form-control" placeholder="可选，留空则自动生成 certowl 邮箱" data-i18n-placeholder="domains.form.contactPlaceholder" />
+        <div class="form-text text-muted" id="contactEmailHint"></div>
+    </div>
+    <button type="submit" class="btn btn-primary" data-i18n="domains.form.save">保存</button>
+    <a href="/ui/Domains" class="btn btn-secondary" data-i18n="domains.form.cancel">取消</a>
+</form>
+<script>
+window.DomainForm = {
+    // dropdown shows "name (masked AK)", never the raw AK
+    fill: function (providers, configs, d) {
+        var names = {};
+        providers.forEach(function (p) { names[p.name] = CertOwl.providerLabel(p.name) || p.displayName; });
+        var sel = document.getElementById('DnsAuthConfigId');
+        sel.innerHTML = '<option value="">' + CertOwl.t('domains.form.selectPrompt') + '</option>' + configs.map(function (c) {
+            var label = (c.name || names[c.providerType] || c.providerType) + ' (' + CertOwl.maskKey(c.accessKeyId) + ')';
+            return '<option value="' + c.id + '">' + CertOwl.h(label) + '</option>';
+        }).join('');
+        if (d) {
+            document.getElementById('Name').value = d.name || '';
+            document.getElementById('Type').value = d.type || '';
+            sel.value = String(d.dnsAuthConfigId);
+            document.getElementById('ContactEmail').value = d.contactEmail || '';
+        }
+        DomainForm.updateHint();
+    },
+    updateHint: function () {
+        var base = document.getElementById('Name').value.trim().replace(/^\*\./, '');
+        document.getElementById('contactEmailHint').textContent = base ? CertOwl.t('domains.form.emailHint') + 'certowl@@' + base : '';
+    },
+    bind: function (save) {
+        var form = document.getElementById('domainForm');
+        var errorBox = document.getElementById('formError');
+        document.getElementById('Name').addEventListener('input', DomainForm.updateHint);
+        form.addEventListener('submit', async function (e) {
+            e.preventDefault();
+            var d = {
+                name: document.getElementById('Name').value.trim(),
+                type: document.getElementById('Type').value,
+                dnsAuthConfigId: parseInt(document.getElementById('DnsAuthConfigId').value, 10) || 0,
+                contactEmail: document.getElementById('ContactEmail').value.trim() || null
+            };
+            if (!d.name || !d.type || d.dnsAuthConfigId <= 0) {
+                CertOwl.showAlert(errorBox, 'danger', CertOwl.t('domains.form.required'));
+                return;
+            }
+            await CertOwl.withBusy(form.querySelector('button[type="submit"]'), CertOwl.t('domains.form.saving'), async function () {
+                try {
+                    await save(d);
+                    location.href = '/ui/Domains';
+                } catch (err) { CertOwl.showAlert(errorBox, 'danger', CertOwl.t('domains.form.saveFailed') + err.message); }
+            });
+        });
+    }
+};
+</script>
+@* Self-registered messages: _Form is inlined into Create/Edit, this script runs before their Scripts sections,
+   so the domains.form.* keys are in the table before applyI18n and before any page script uses them. *@
+<script>
+CertOwl.addMsgs({
+    'domains.form.labelName': { zh: '域名', en: 'Domain' },
+    'domains.form.namePlaceholder': { zh: '如 example.com 或 *.example.com', en: 'e.g. example.com or *.example.com' },
+    'domains.form.labelType': { zh: '类型', en: 'Type' },
+    'domains.form.selectPrompt': { zh: '请选择', en: 'Select…' },
+    'domains.form.typeSingle': { zh: '单域名', en: 'Single domain' },
+    'domains.form.typeWildcard': { zh: '通配符', en: 'Wildcard' },
+    'domains.form.labelDns': { zh: 'DNS 认证配置', en: 'DNS auth config' },
+    'domains.form.loading': { zh: '加载中…', en: 'Loading…' },
+    'domains.form.labelContact': { zh: '证书联系邮箱', en: 'Certificate contact email' },
+    'domains.form.optional': { zh: '（可选）', en: '(optional)' },
+    'domains.form.contactPlaceholder': { zh: '可选，留空则自动生成 certowl 邮箱', en: 'Optional; leave empty to auto-generate a certowl email' },
+    'domains.form.save': { zh: '保存', en: 'Save' },
+    'domains.form.cancel': { zh: '取消', en: 'Cancel' },
+    'domains.form.emailHint': { zh: '留空时将使用：', en: 'Will use: ' },
+    'domains.form.required': { zh: '所有字段均为必填。', en: 'All fields are required.' },
+    'domains.form.saving': { zh: '保存中…', en: 'Saving…' },
+    'domains.form.saveFailed': { zh: '保存失败：', en: 'Save failed: ' }
+});
+</script>
