@@ -1,0 +1,83 @@
+English | [简体中文](README_zh-CN.md)
+
+<p align="center">
+  <img src="assets/logo/certowl-logo.png" width="128" height="128" alt="CertOwl logo" />
+</p>
+
+# CertOwl
+
+CertOwl is a self-hosted tool for issuing and managing TLS certificates. It
+automates the whole ACME (RFC 8555) DNS-01 flow: you register your domains and
+cloud DNS credentials once, and CertOwl writes the validation TXT records,
+obtains the certificate from Let's Encrypt, stores it on disk, and renews it
+before it expires — through a web UI and a REST API, with no command-line runs.
+
+## Status
+
+Implemented and running in the maintainers' own environment. A first public
+versioned release has not been tagged yet; `main` is the stable branch and
+`dev` the integration branch. Do not treat either branch as a release artifact.
+
+## Features
+
+- Domain management for single-domain and wildcard certificates.
+- DNS-01 validation through cloud DNS APIs. **Currently implemented: Huawei
+  Cloud DNS.** Aliyun and Tencent Cloud are declared in the provider registry
+  but not implemented yet.
+- Issuance through Let's Encrypt, with a configurable staging/production
+  switch (staging validates the full flow without consuming production quota).
+- Scheduled automatic renewal with retry handling.
+- Web UI served at `/ui`, REST API under `/v1/api`. All data endpoints require
+  an API key (`X-API-Key` header or `Authorization: Bearer`).
+- Activity logging of API calls with API-key masking in logs and UI.
+- SQLite storage; the whole runtime state lives in one data directory that can
+  be backed up by copying it.
+- Docker-only distribution: multi-stage image, restart policy, log rotation,
+  container healthcheck, configurable host port.
+
+## Requirements
+
+- Deployment: Docker and Docker Compose V2.
+- Development: .NET 10 SDK.
+
+## Quick start
+
+```bash
+cd deploy
+cp .env.example .env      # edit .env, at minimum set CERTOWL_API_KEY
+docker compose up -d --build
+```
+
+Open `http://<host>:18090/ui` and sign in with the API key from `.env`.
+Configuration reference: `deploy/.env.example` and `docs/DEPLOYMENT.md`
+(currently Chinese only; an English deployment guide is planned).
+
+## Limitations you should know
+
+- Only Huawei Cloud DNS is implemented today; other providers will fail at
+  validation time.
+- The web UI is Simplified-Chinese only. A bilingual (zh/en) UI is planned.
+- CertOwl serves plain HTTP. Put it behind a reverse proxy with TLS, or keep
+  it on a trusted network. The API key grants full control of the instance.
+- Single instance, SQLite backend, one issuance account key. Do not run
+  multiple instances against one data directory.
+
+## Documentation
+
+- `docs/README.md` — documentation map and file conventions.
+- `docs/DEPLOYMENT.md` — deployment, backup, and shared-server notes.
+- `docs/en-US/`, `docs/zh-CN/` — the P1 repository and API standards.
+
+## Contributing, security, support
+
+- Read [CONTRIBUTING.md](CONTRIBUTING.md) before opening a pull request.
+- Report vulnerabilities privately — see [SECURITY.md](SECURITY.md). Do not
+  open a public issue for an unfixed vulnerability.
+- Support channels and their limits: [SUPPORT.md](SUPPORT.md).
+- Community conduct: [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md).
+
+## License
+
+CertOwl is licensed under the [Apache License 2.0](LICENSE). The `NOTICE` file
+must be preserved. The "CertOwl" name and Xtenzin marks are not licensed for
+reuse.
