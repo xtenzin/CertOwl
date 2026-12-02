@@ -1,0 +1,45 @@
+name: certowl
+
+services:
+  certowl:
+    build:
+      # 上下文是仓库根目录（本文件在 deploy/ 下），Dockerfile 中 COPY 路径据此相对根目录
+      context: ..
+      dockerfile: deploy/Dockerfile
+      # 构建期代理：默认空（直连环境无需设置）；服务器需翻墙构建时在 .env 填 BUILD_HTTP_PROXY
+      args:
+        HTTP_PROXY: "${BUILD_HTTP_PROXY:-}"
+        HTTPS_PROXY: "${BUILD_HTTP_PROXY:-}"
+        NO_PROXY: "${BUILD_NO_PROXY:-localhost,127.0.0.1,::1}"
+    image: certowl:latest
+    # 容器名可经 .env 的 CONTAINER_NAME 覆盖：共享服务器上并行部署时带上账号标识
+    container_name: ${CONTAINER_NAME:-certowl}
+    # 容器随策略重启；日志用 local 驱动本地轮转，避免无限增长
+    restart: unless-stopped
+    logging:
+      driver: "local"
+      options:
+        max-file: "3"
+        max-size: "10m"
+    ports:
+      # 宿主端口经 .env 的 HOST_PORT 配置，默认 18090；容器内监听 80
+      - "${HOST_PORT:-18090}:80"
+    # 健康探测：认证只覆盖 /v1/api，/ui/Index 匿名可访问；curl 随 Dockerfile 运行层安装
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://127.0.0.1/ui/Index"]
+      interval: 30s
+      timeout: 5s
+      start_period: 20s
+      retries: 3
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      Database__ConnectionString: "Data Source=/data/certowl.db"
+      # API 密钥从 deploy/.env 注入，不进仓库
+      ApiKey__Keys: "${CERTOWL_API_KEY:?请先在 deploy/.env 设置 CERTOWL_API_KEY}"
+      Issuance__AccountKeyPath: "/data/issuance-account.key"
+      Issuance__CertDirRoot: "/data/certs"
+      Issuance__Staging: "${STAGING_CA:-false}"
+      Issuance__DnsPropagationSeconds: "${DNS_PROPAGATION_SECONDS:-20}"
+    volumes:
+      # 相对本 compose 文件所在目录挂载，数据落在 ./data
+      - ./data:/data

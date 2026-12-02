@@ -1,0 +1,25 @@
+# 部署与配置类文本统一 LF：防止 Windows 下 CRLF 让 .env 值尾带 \r、脚本无法执行
+*.yml    text eol=lf
+*.yaml   text eol=lf
+*.json   text eol=lf
+*.sh     text eol=lf
+*.env.example text eol=lf
+.gitignore text eol=lf
+.gitattributes text eol=lf
+.dockerignore text eol=lf
+Dockerfile text eol=lf
+# Source files follow .editorconfig (LF); without this, core.autocrlf=true on
+# Windows checkouts reintroduces CRLF and dotnet format fails with ENDOFLINE.
+*.cs     text eol=lf
+*.cshtml text eol=lf
+*.js     text eol=lf
+*.css    text eol=lf
+*.csproj text eol=lf
+*.slnx   text eol=lf
+*.md     text eol=lf
+# 二进制
+*.png binary
+*.jpg binary
+*.ico binary
+*.woff2 binary
+*.pdf binary
