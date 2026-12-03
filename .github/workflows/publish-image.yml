@@ -1,0 +1,107 @@
+# Publishes the CertOwl container image to ghcr.io (P2-02 rule 18: the image is the
+# only release artifact).
+#
+# Triggers:
+#   - push a tag:        git tag v1.0.0 && git push origin v1.0.0
+#   - manual dispatch:   Actions -> publish-image -> Run workflow -> version
+#
+# No personal secrets are involved: the built-in GITHUB_TOKEN with `packages: write`
+# can push ghcr.io/<owner>/<repo>, so anyone with write access can publish a release.
+#
+# The smoke job runs the built image the way deploy/docker-compose.yml does (port 80,
+# /data inside the container) and checks the anonymous dashboard and the 401 API
+# boundary before anything is pushed; a broken image never reaches the registry.
+name: publish-image
+
+on:
+  push:
+    tags: ['v[0-9]*']
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version tag to publish (e.g. v1.0.0)'
+        required: true
+        type: string
+
+jobs:
+  image:
+    name: Build, smoke and push the container image
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v7
+
+      # ghcr.io requires lowercase names; the tag without the leading "v" is the
+      # image version (v1.0.0 -> 1.0.0).
+      - name: Resolve image name and version
+        id: meta
+        run: |
+          version="${{ inputs.version || github.ref_name }}"
+          echo "image=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_OUTPUT"
+          echo "version=${version#v}" >> "$GITHUB_OUTPUT"
+
+      - name: Build
+        run: |
+          set -euo pipefail
+          image="${{ steps.meta.outputs.image }}"
+          version="${{ steps.meta.outputs.version }}"
+          docker build -f deploy/Dockerfile -t "$image:$version" -t "$image:latest" .
+
+      - name: Smoke test
+        run: |
+          set -euo pipefail
+          image="${{ steps.meta.outputs.image }}:${{ steps.meta.outputs.version }}"
+          docker run -d --name smoke -e ApiKey__Keys=ci-smoke-only "$image"
+          ok=0
+          for _ in $(seq 1 15); do
+            if docker exec smoke curl -fsS -o /dev/null http://127.0.0.1/ui/Index; then
+              ok=1
+              break
+            fi
+            sleep 2
+          done
+          if [ "$ok" != 1 ]; then
+            echo "::error::the dashboard never answered; container log follows"
+            docker logs smoke
+            exit 1
+          fi
+          # /v1/api is the only authenticated surface: without a key it must 401.
+          code=$(docker exec smoke curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1/v1/api/domains)
+          if [ "$code" != "401" ]; then
+            echo "::error::unauthenticated /v1/api/domains returned $code, expected 401"
+            docker logs smoke
+            exit 1
+          fi
+          docker rm -f smoke
+
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Push
+        run: |
+          set -euo pipefail
+          image="${{ steps.meta.outputs.image }}"
+          version="${{ steps.meta.outputs.version }}"
+          for tag in "$version" latest; do
+            docker push "$image:$tag"
+          done
+          echo "Published $image:$version and $image:latest"
+
+  release:
+    name: Publish GitHub Release
+    # Manual dispatch only re-publishes the image for an existing tag; the release
+    # itself is created once, by the tag push.
+    if: github.event_name == 'push'
+    needs: image
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true

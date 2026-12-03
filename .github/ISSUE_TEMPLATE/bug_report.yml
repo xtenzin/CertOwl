@@ -1,0 +1,64 @@
+name: Bug report
+description: Report something that does not work as documented
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: >
+        Before filing: check the README deployment section and the CHANGELOG.
+        Never include API keys, DNS credentials, certificate private keys or
+        `.env` contents in any field below — redact them if they appear in logs.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened
+      description: Describe the observed behavior.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: >
+        Exact steps from a clean install where possible. Include the API request
+        (method, path, body with secrets redacted) and the JSON response if the
+        problem involves the API — the `[RCODE:...]` value in `message` helps a lot.
+    validations:
+      required: true
+  - type: dropdown
+    id: install
+    attributes:
+      label: How are you running CertOwl
+      options:
+        - Docker image (ghcr.io)
+        - Built from source (dotnet run)
+        - Other
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version or commit
+      description: Image tag, or output of `git rev-parse --short HEAD` for source builds.
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Environment
+      description: OS and architecture (e.g. Ubuntu 24.04 x86_64, Windows 11).
+  - type: textarea
+    id: logs
+    attributes:
+      label: Relevant logs
+      description: >
+        Container or console logs around the failure. Redact secrets first —
+        CertOwl masks API keys in its activity log, but raw logs may still
+        contain them.
+      render: text

@@ -1,0 +1,9 @@
+# Issue chooser for CertOwl.
+# The link must point at this repository's private vulnerability report page.
+blank_issues_enabled: false
+contact_links:
+  - name: Security vulnerability
+    url: https://github.com/xtenzin/CertOwl/security/advisories/new
+    about: >
+      Report vulnerabilities privately (see SECURITY.md). Do not open a public
+      issue for anything security-related.

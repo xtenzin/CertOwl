@@ -1,0 +1,44 @@
+# Continuous integration for CertOwl: the same three checks the acceptance rule runs
+# locally (docs/P1-01): restore/build, format verification and the test suite, on
+# Linux with the .NET 10 SDK. A failing check blocks the merge (P1-02: protected
+# branch + status checks).
+name: CI
+
+on:
+  push:
+    branches: [dev, main]
+  pull_request:
+    branches: [dev, main]
+
+# A newer push to the same branch cancels the run still going for the older one.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-test:
+    name: Build, format and test (.NET 10)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Build
+        run: dotnet build --configuration Release
+
+      # Success is decided by the presence of real ": error" diagnostics: the xUnit1031
+      # analyzer has no code fix and only prints "Cannot fix xUnit1031" without one,
+      # which matches the local acceptance rule (0 ": error" lines passes).
+      - name: Check formatting
+        run: |
+          dotnet format --verify-no-changes 2>&1 | tee format.log || true
+          if grep -q ": error" format.log; then
+            echo "::error::dotnet format reported violations"
+            exit 1
+          fi
+
+      - name: Test
+        run: dotnet test --configuration Release --no-build

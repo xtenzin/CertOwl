@@ -1,0 +1,37 @@
+name: Feature request
+description: Suggest an improvement or new capability
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: >
+        CertOwl is deliberately small: an ACME DNS-01 certificate issuer with a
+        web UI and a REST API. Requests that fit that scope move fastest.
+  - type: textarea
+    id: problem
+    attributes:
+      label: The problem you want solved
+      description: What are you trying to do, and what gets in the way today?
+    validations:
+      required: true
+  - type: textarea
+    id: solution
+    attributes:
+      label: Your proposed solution
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+      description: Workarounds you use now, or designs you rejected and why.
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Issuance / ACME
+        - DNS provider support
+        - Web UI
+        - API
+        - Deployment / Docker
+        - Documentation
+        - Other
