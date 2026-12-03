@@ -1,0 +1,26 @@
+/* Brand palette derived from the repository logo (assets/logo/certowl-logo.svg):
+   the owl navy #2E5079 replaces Bootstrap's default blue as the primary color,
+   the badge navy #1F3A5C serves for hovers/active states, and the amber
+   #E8A33D stays the accent identity of the eyes and beak.
+   Bootstrap here is the vendored compiled CSS (not rebuilt from Sass), so the
+   theme is applied by overriding the CSS custom properties after it loads. */
+:root {
+    --bs-primary: #2e5079;
+    --bs-primary-rgb: 46, 80, 121;
+    --bs-link-color: #2e5079;
+    --bs-link-color-rgb: 46, 80, 121;
+    --bs-link-hover-color: #1f3a5c;
+    --bs-link-hover-color-rgb: 31, 58, 92;
+}
+
+.btn-primary {
+    --bs-btn-bg: #2e5079;
+    --bs-btn-border-color: #2e5079;
+    --bs-btn-hover-bg: #274567;
+    --bs-btn-hover-border-color: #213c5a;
+    --bs-btn-active-bg: #213c5a;
+    --bs-btn-active-border-color: #1f3a5c;
+    --bs-btn-disabled-bg: #2e5079;
+    --bs-btn-disabled-border-color: #2e5079;
+    --bs-btn-focus-shadow-rgb: 46, 80, 121;
+}

@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- badge -->
+  <rect x="16" y="16" width="480" height="480" rx="112" fill="#1F3A5C"/>
+  <!-- ear tufts (curved owl horns fused into the head) -->
+  <path d="M178 192 Q146 100 154 78 Q176 92 246 152 Z" fill="#2E5079"/>
+  <path d="M334 192 Q366 100 358 78 Q336 92 266 152 Z" fill="#2E5079"/>
+  <!-- head/body capsule -->
+  <rect x="88" y="150" width="336" height="288" rx="144" fill="#2E5079"/>
+  <!-- facial disc -->
+  <ellipse cx="256" cy="244" rx="152" ry="110" fill="#365980"/>
+  <!-- eyes -->
+  <circle cx="184" cy="232" r="66" fill="#F7EDD8"/>
+  <circle cx="328" cy="232" r="66" fill="#F7EDD8"/>
+  <circle cx="184" cy="232" r="30" fill="#E8A33D"/>
+  <circle cx="328" cy="232" r="30" fill="#E8A33D"/>
+  <circle cx="184" cy="232" r="14" fill="#1F3A5C"/>
+  <circle cx="328" cy="232" r="14" fill="#1F3A5C"/>
+  <!-- beak -->
+  <path d="M238 296 L274 296 L256 336 Z" fill="#E8A33D"/>
+  <!-- keyhole seal: certificate custody motif -->
+  <circle cx="256" cy="378" r="26" fill="#F7EDD8"/>
+  <path d="M246 396 L266 396 L276 432 L236 432 Z" fill="#F7EDD8"/>
+</svg>
