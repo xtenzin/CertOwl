@@ -38,14 +38,16 @@ public interface IScmClient
 /// Huawei Cloud SCM (certificate hosting) client over signed REST. Signing reuses the official
 /// SDK core used by the DNS provider: BasicCredentials + Signer produce the X-Sdk-Date and
 /// Authorization headers; the request is then sent with HttpClient. Endpoints follow
-/// scm.&lt;region&gt;.myhuaweicloud.com; APIs are v3 (/v3/scm/certificates).
+/// scm.&lt;region&gt;.myhuaweicloud.com. The hosting APIs (verified against cn-north-4) are NOT
+/// project-scoped: list GET /v3/scm/certificates?primary_only=false (limit/offset are rejected),
+/// import POST /v3/scm/certificates/import (the certificate field carries the FULL chain, chain
+/// stays empty; the response returns certificate_id), delete DELETE /v3/scm/certificates/{id}.
 /// SCM has no "update" call, so a sync imports the new version and deletes the old one.
 /// Errors surface as ServiceResponseException so the shared DescribeError mapping applies.
 /// </summary>
 public class HuaweiCloudScmClient : IScmClient
 {
     private static readonly HttpClient Http = new() { Timeout = TimeSpan.FromSeconds(60) };
-    private static readonly JsonSerializerOptions JsonOpts = new() { PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower };
 
     /// <summary>SCM endpoint for a region.</summary>
     /// <param name="region">Region id, e.g. cn-north-4.</param>
@@ -56,7 +58,7 @@ public class HuaweiCloudScmClient : IScmClient
     /// <inheritdoc />
     public async Task<IReadOnlyList<(string Id, string Name)>> ListAsync(DnsAuthConfig credential, CancellationToken ct = default)
     {
-        var json = await SendAsync(credential, "GET", "/v3/scm/certificates?limit=100&offset=0", null, ct);
+        var json = await SendAsync(credential, "GET", "/v3/scm/certificates?primary_only=false", null, ct);
         using var doc = JsonDocument.Parse(json);
         var list = new List<(string, string)>();
         if (doc.RootElement.TryGetProperty("certificates", out var certs))
@@ -75,16 +77,18 @@ public class HuaweiCloudScmClient : IScmClient
     /// <inheritdoc />
     public async Task<string> ImportAsync(DnsAuthConfig credential, string name, string certPem, string keyPem, string chainPem, CancellationToken ct = default)
     {
+        // the hosting import wants the full chain (leaf + intermediates) in "certificate"; a leaf-only
+        // certificate is rejected with SCM.0109 ("cert chain length must be more than 1")
         var payload = JsonSerializer.Serialize(new Dictionary<string, string>
         {
             ["name"] = name,
-            ["certificate"] = certPem,
+            ["certificate"] = certPem + (chainPem ?? string.Empty),
             ["private_key"] = keyPem,
-            ["chain"] = chainPem ?? string.Empty,
+            ["chain"] = string.Empty,
         });
-        var json = await SendAsync(credential, "POST", "/v3/scm/certificates", payload, ct);
+        var json = await SendAsync(credential, "POST", "/v3/scm/certificates/import", payload, ct);
         using var doc = JsonDocument.Parse(json);
-        if (!doc.RootElement.TryGetProperty("id", out var idEl) || string.IsNullOrEmpty(idEl.GetString()))
+        if (!doc.RootElement.TryGetProperty("certificate_id", out var idEl) || string.IsNullOrEmpty(idEl.GetString()))
             throw new InvalidOperationException("SCM import returned no certificate id.");
         return idEl.GetString()!;
     }
@@ -93,6 +97,21 @@ public class HuaweiCloudScmClient : IScmClient
     public async Task DeleteAsync(DnsAuthConfig credential, string id, CancellationToken ct = default)
     {
         await SendAsync(credential, "DELETE", $"/v3/scm/certificates/{id}", null, ct);
+    }
+
+    /// <summary>
+    /// SCM APIs are project-scoped (/v3/{project_id}/scm/...): after ProcessAuthParams the SDK
+    /// exposes the resolved project id through GetPathParamDictionary (the mechanism the SDK's
+    /// own clients use to fill {project_id} in URL templates). Low-frequency calls, no cache.
+    /// </summary>
+    internal static string ResolveProjectId(DnsAuthConfig credential)
+    {
+        var http = new SdkHttpClient("scm", HttpConfig.GetDefaultConfig(), null, false, Microsoft.Extensions.Logging.LogLevel.Warning);
+        var basic = new BasicCredentials(credential.AccessKeyId, credential.AccessKeySecret);
+        basic.ProcessAuthParams(http, credential.Region.Trim());
+        if (!basic.GetPathParamDictionary().TryGetValue("project_id", out var projectId) || string.IsNullOrEmpty(projectId))
+            throw new InvalidOperationException($"IAM returned no project id for region {credential.Region} (check the region and the AK's IAM permissions).");
+        return projectId;
     }
 
     /// <summary>Signs and sends one SCM call; non-2xx becomes a ServiceResponseException for the shared error mapping.</summary>
