@@ -1,9 +1,10 @@
-using System.Text.Json;
 using CertOwl.Models;
 using HuaweiCloud.SDK.Cdn.V1;
 using HuaweiCloud.SDK.Cdn.V1.Model;
 using HuaweiCloud.SDK.Core;
 using HuaweiCloud.SDK.Core.Auth;
+using CdnClientV2 = HuaweiCloud.SDK.Cdn.V2.CdnClient;
+using CdnV2 = HuaweiCloud.SDK.Cdn.V2.Model;
 
 namespace CertOwl.Services;
 
@@ -14,33 +15,37 @@ namespace CertOwl.Services;
 public interface ICdnClient
 {
     /// <summary>
-    /// Lists every CDN accelerated domain with HTTPS enabled, with its current binding
-    /// (hosted certificate name — empty for self-managed certificates — and certificate type).
-    /// Which of them belong to a certificate is decided by the caller on domain coverage:
-    /// matching by certificate name alone cannot see domains that carry a self-managed
-    /// certificate, which is exactly the first takeover CertOwl must perform.
+    /// Lists every CDN accelerated domain — not only the HTTPS-enabled ones — with its run
+    /// status (running / configuring / stopped / ...) and HTTPS switch (0 off, 1 on, 2 being
+    /// configured, 3 configure failed, 4 being disabled, 5 disable failed). The caller picks
+    /// the ones covered by a certificate's domain entity: domains with HTTPS off are enabled
+    /// and bound by the update call, so a CDN domain never needs the console switch first.
     /// </summary>
     /// <param name="credential">AK/SK + region.</param>
     /// <param name="ct">Cancellation token.</param>
-    Task<IReadOnlyList<(string Domain, string CertName, int CertType)>> QueryHttpsHostsAsync(DnsAuthConfig credential, CancellationToken ct = default);
+    Task<IReadOnlyList<(string Domain, string Status, int HttpsSwitch)>> QueryDomainsAsync(DnsAuthConfig credential, CancellationToken ct = default);
 
     /// <summary>Binds the hosted certificate to the given domains' HTTPS configuration; returns per-domain (domain, status, reason).</summary>
     /// <param name="credential">AK/SK + region.</param>
     /// <param name="hosts">Accelerated domain names.</param>
     /// <param name="certName">Hosting certificate name.</param>
+    /// <param name="scmCertId">SCM certificate id — CDN rejects a hosted binding without it (CDN.0001, live-verified).</param>
     /// <param name="ct">Cancellation token.</param>
-    Task<IReadOnlyList<(string Domain, string Status, string Reason)>> UpdateHttpsCertificateAsync(DnsAuthConfig credential, IReadOnlyList<string> hosts, string certName, CancellationToken ct = default);
+    Task<IReadOnlyList<(string Domain, string Status, string Reason)>> UpdateHttpsCertificateAsync(DnsAuthConfig credential, IReadOnlyList<string> hosts, string certName, string scmCertId, CancellationToken ct = default);
 }
 
 /// <summary>
 /// Huawei Cloud CDN client on the official SDK (HuaweiCloud.SDK.Cdn 3.1.216).
-/// Both calls are SDK-native: ShowCertificatesHttpsInfo (GET /v1.0/cdn/domains/https-certificate-info,
-/// grant cdn:configuration:queryDomainList) lists every domain with an HTTPS certificate and its
-/// current binding; the orchestrator keeps the ones covered by the certificate's domain entity,
-/// which covers self-managed certificates (first takeover) as well as hosted ones (renewal);
-/// UpdateDomainMultiCertificates (PUT /v1.0/cdn/domains/config-https-info, grant
-/// cdn:configuration:batchModifyHttpsConf, one domain per call) binds certificate_type=2
-/// (SCM-hosted) by name.
+/// Both calls are SDK-native: ListDomains (GET /v1.0/cdn/domains, grant
+/// cdn:configuration:queryDomainList) lists every accelerated domain with run status and HTTPS
+/// switch — HTTPS-enabled-only APIs are blind to domains with the switch off, so discovery must
+/// come from here; the orchestrator keeps the running ones covered by the certificate's domain
+/// entity. UpdateDomainMultiCertificates (PUT /v1.1/cdn/domains/config-https-info, grant
+/// cdn:configuration:batchModifyHttpsConf, one domain per call) sets https_switch=1 and binds
+/// certificate_type=2 (SCM-hosted) by cert_name + scm_certificate_id — cert_name alone is rejected
+/// with CDN.0001 — which enables HTTPS, takes over self-managed certificates and renews hosted
+/// ones in a single call. Only the SDK's V2 request model carries scm_certificate_id (the V1
+/// model predates it), and V2's response Result is a public model, so the V1 path is not used.
 /// CDN is a GLOBAL service, independent of the DNS credential's region: the SDK's China region
 /// (cn-north-1, the only China entry in its catalog) maps to the single endpoint
 /// https://cdn.myhuaweicloud.com — verified working end to end. The v1.0 APIs take
@@ -58,22 +63,30 @@ public class HuaweiCloudCdnClient : ICdnClient
             .WithHttpConfig(HttpConfig.GetDefaultConfig())
             .Build();
 
+    // the V2 client serves the V2 model set (scm_certificate_id, public Result); same endpoint and credentials
+    private static CdnClientV2 BuildClientV2(DnsAuthConfig credential) =>
+        CdnClientV2.NewBuilder()
+            .WithCredential(new GlobalCredentials(credential.AccessKeyId, credential.AccessKeySecret))
+            .WithRegion(CdnRegion.ValueOf(CdnServiceRegion))
+            .WithHttpConfig(HttpConfig.GetDefaultConfig())
+            .Build();
+
     /// <inheritdoc />
-    public async Task<IReadOnlyList<(string Domain, string CertName, int CertType)>> QueryHttpsHostsAsync(DnsAuthConfig credential, CancellationToken ct = default)
+    public async Task<IReadOnlyList<(string Domain, string Status, int HttpsSwitch)>> QueryDomainsAsync(DnsAuthConfig credential, CancellationToken ct = default)
     {
         var client = BuildClient(credential);
         var hosts = new List<(string, string, int)>();
         var pageNumber = 1;
-        const int pageSize = 10000;
+        const int pageSize = 100;
         while (true)
         {
-            var req = new ShowCertificatesHttpsInfoRequest { PageSize = pageSize, PageNumber = pageNumber };
-            var resp = await Task.Run(() => client.ShowCertificatesHttpsInfo(req), ct);
-            foreach (var d in resp.Https ?? new List<HttpsDetail>())
+            var req = new ListDomainsRequest { PageSize = pageSize, PageNumber = pageNumber };
+            var resp = await Task.Run(() => client.ListDomains(req), ct);
+            foreach (var d in resp.Domains ?? new List<Domains>())
                 if (!string.IsNullOrEmpty(d.DomainName))
-                    hosts.Add((d.DomainName!, d.CertName ?? string.Empty, d.CertificateType ?? -1));
+                    hosts.Add((d.DomainName!, d.DomainStatus ?? string.Empty, d.HttpsStatus ?? -1));
             var total = resp.Total ?? 0;
-            if ((long)pageNumber * pageSize >= total || (resp.Https?.Count ?? 0) == 0)
+            if ((long)pageNumber * pageSize >= total || (resp.Domains?.Count ?? 0) == 0)
                 break;
             pageNumber++;
         }
@@ -81,51 +94,33 @@ public class HuaweiCloudCdnClient : ICdnClient
     }
 
     /// <inheritdoc />
-    public async Task<IReadOnlyList<(string Domain, string Status, string Reason)>> UpdateHttpsCertificateAsync(DnsAuthConfig credential, IReadOnlyList<string> hosts, string certName, CancellationToken ct = default)
+    public async Task<IReadOnlyList<(string Domain, string Status, string Reason)>> UpdateHttpsCertificateAsync(DnsAuthConfig credential, IReadOnlyList<string> hosts, string certName, string scmCertId, CancellationToken ct = default)
     {
-        var client = BuildClient(credential);
-        // this SDK version's request body carries a single domain, so bind one domain per call
+        var client = BuildClientV2(credential);
+        // one domain per call (the request body carries a single domain)
         var results = new List<(string Domain, string Status, string Reason)>();
         foreach (var host in hosts)
         {
-            var req = new UpdateDomainMultiCertificatesRequest
+            var req = new CdnV2.UpdateDomainMultiCertificatesRequest
             {
-                Body = new UpdateDomainMultiCertificatesRequestBody
+                Body = new CdnV2.UpdateDomainMultiCertificatesRequestBody
                 {
-                    // https_switch=1 on; certificate_type=2 means a cloud-hosted (SCM) certificate bound by name
-                    Https = new UpdateDomainMultiCertificatesRequestBodyContent
+                    // https_switch=1 on; certificate_type=2 means a cloud-hosted (SCM) certificate.
+                    // cert_name alone is rejected with CDN.0001: scm_certificate_id is required too (live-verified).
+                    Https = new CdnV2.UpdateDomainMultiCertificatesRequestBodyContent
                     {
                         DomainName = host,
                         HttpsSwitch = 1,
                         CertificateType = 2,
                         CertName = certName,
+                        ScmCertificateId = scmCertId,
                     },
                 },
             };
             var resp = await Task.Run(() => client.UpdateDomainMultiCertificates(req), ct);
-            // the typed Result list is unusable (its element model is internal in SDK 3.1.216),
-            // so read the per-domain outcomes from the raw JSON body: result: [{domain_name, status, reason}]
-            var parsed = false;
-            try
-            {
-                using var doc = JsonDocument.Parse(resp.HttpBody ?? "{}");
-                if (doc.RootElement.TryGetProperty("result", out var arr) && arr.ValueKind == JsonValueKind.Array)
-                {
-                    foreach (var r in arr.EnumerateArray())
-                    {
-                        results.Add((
-                            r.TryGetProperty("domain_name", out var dn) ? dn.GetString() ?? host : host,
-                            r.TryGetProperty("status", out var st) ? st.GetString() ?? string.Empty : string.Empty,
-                            r.TryGetProperty("reason", out var rs) ? rs.GetString() ?? string.Empty : string.Empty));
-                        parsed = true;
-                    }
-                }
-            }
-            catch (JsonException)
-            {
-                // fall through to the treated-as-success branch below
-            }
-            if (!parsed)
+            foreach (var r in resp.Result ?? new List<CdnV2.UpdateDomainMultiCertificatesResponseBodyResult>())
+                results.Add((r.DomainName ?? host, r.Status ?? string.Empty, r.Reason ?? string.Empty));
+            if (resp.Result == null || resp.Result.Count == 0)
                 results.Add((host, "success", string.Empty));
         }
         return results;

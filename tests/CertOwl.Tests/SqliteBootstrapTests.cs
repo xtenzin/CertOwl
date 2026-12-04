@@ -171,7 +171,7 @@ public class SqliteBootstrapTests : System.IDisposable
         app.MapRazorPages();
 
         app.Urls.Add($"http://localhost:{port}/");
-        app.StartAsync(CancellationToken.None).GetAwaiter().GetResult();
+        await app.StartAsync(CancellationToken.None);
 
         var client = new HttpClient { BaseAddress = new Uri($"http://localhost:{port}/") };
         client.DefaultRequestHeaders.Add("X-API-Key", "your-api-key-here");

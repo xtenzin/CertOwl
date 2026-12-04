@@ -6,14 +6,15 @@ namespace CertOwl.Services;
 /// <summary>
 /// Updates the HTTPS certificate of CDN accelerated domains for one issued certificate.
 /// Flow: ensure the certificate is in hosting (full hosting sync first — CDN binds hosted
-/// certificates by name), then list CDN domains with HTTPS enabled and keep the ones covered
-/// by the domain entity (wildcard scope is exact: a wildcard cert covers the apex and
-/// single-level subdomains only), then bind the hosted certificate to them. Coverage-based
-/// matching is deliberate: it takes over domains running a self-managed certificate (the
-/// first-time case) and renews domains already on the hosted certificate (the renewal case).
-/// No matched host is a reportable outcome, not an error to hide: reason no-https-domain when
-/// the CDN has no HTTPS-enabled domain at all, no-coverage when HTTPS domains exist but the
-/// wildcard scope filter excludes every one of them.
+/// certificates by name), then list ALL CDN accelerated domains and keep the running ones
+/// covered by the domain entity (wildcard scope is exact: a wildcard cert covers the apex
+/// and single-level subdomains only), then bind the hosted certificate — a single update
+/// call enables HTTPS where it was off, takes over self-managed certificates (the
+/// first-time case) and renews hosted ones. Discovering via HTTPS-only APIs would miss
+/// domains with the switch off, so it is not used.
+/// Nothing to bind is a reportable outcome, not an error to hide: reason no-cdn-domain when
+/// no accelerated domain falls under the coverage, not-running when covered domains exist
+/// but none are in running state.
 /// </summary>
 public class CertificateCdnService
 {
@@ -48,7 +49,9 @@ public class CertificateCdnService
         };
         var steps = new List<DnsCheckStep>();
 
-        // 1-6. hosting must succeed first: CDN binds hosted certificates by name
+        // 1-6. hosting must succeed first: CDN binds hosted certificates by name, and the binding
+        // call also requires the SCM certificate id (CDN.0001 without it, live-verified) — the
+        // import step of a successful sync always reports it as newId
         var hosting = await _sync.SyncToHostingAsync(cert, domain, ct);
         steps.AddRange(hosting.Steps);
         if (!hosting.Success)
@@ -57,28 +60,42 @@ public class CertificateCdnService
             steps.Add(new DnsCheckStep(SyncCodes.StepCdnHttps, DnsCheckStatus.Skipped));
             return new DnsCheckReport(SyncCodes.SyncCdn, steps, args);
         }
+        var scmCertId = hosting.Steps
+            .FirstOrDefault(s => s.Code == SyncCodes.StepScmImport && s.Status == DnsCheckStatus.Passed)?
+            .Args is { } importArgs && importArgs.TryGetValue("newId", out var nid) ? nid : string.Empty;
 
-        // 7. which CDN accelerated domains (HTTPS enabled, any current binding) fall under this
-        // certificate's domain coverage — self-managed bindings are taken over, hosted ones renewed
+        // 7. which running CDN accelerated domains fall under this certificate's domain coverage —
+        // discovery uses the full domain list so HTTPS-off domains are found too (the update call
+        // enables HTTPS and binds the hosted certificate in one shot)
         IReadOnlyList<string> matched;
         try
         {
-            var raw = await _cdn.QueryHttpsHostsAsync(domain.DnsAuthConfig!, ct);
-            matched = raw.Where(h => HostCoveredBy(domain.Name, h.Domain)).Select(h => h.Domain).ToList();
+            var raw = await _cdn.QueryDomainsAsync(domain.DnsAuthConfig!, ct);
+            var covered = raw.Where(h => HostCoveredBy(domain.Name, h.Domain)).ToList();
             var matchArgs = new Dictionary<string, string> { ["certName"] = certName, ["domain"] = domain.Name, ["total"] = raw.Count.ToString() };
-            if (matched.Count == 0)
+            if (covered.Count == 0)
             {
-                // two honest outcomes: the CDN has no HTTPS-enabled domain at all, versus HTTPS
-                // domains exist but none fall under this domain entity's coverage (wildcard scope)
-                matchArgs["reason"] = raw.Count == 0 ? "no-https-domain" : "no-coverage";
-                if (raw.Count > 0)
-                    matchArgs["cdnHosts"] = string.Join(", ", raw.Take(5).Select(h => h.Domain)) + (raw.Count > 5 ? $" … ({raw.Count})" : string.Empty);
+                matchArgs["reason"] = "no-cdn-domain";
+                matchArgs["cdnHosts"] = string.Join(", ", raw.Take(5).Select(h => $"{h.Domain}({h.Status})")) + (raw.Count > 5 ? $" … ({raw.Count})" : string.Empty);
                 steps.Add(new DnsCheckStep(SyncCodes.StepCdnMatch, DnsCheckStatus.Failed, matchArgs));
                 steps.Add(new DnsCheckStep(SyncCodes.StepCdnHttps, DnsCheckStatus.Skipped));
                 return new DnsCheckReport(SyncCodes.SyncCdn, steps, args);
             }
+            // bindable = the domain serves traffic: v1.0 reports running domains as online
+            // (live-verified), running appears in other CDN APIs; configuring/offline/etc are not
+            var running = covered.Where(h => IsServingStatus(h.Status)).ToList();
+            if (running.Count == 0)
+            {
+                matchArgs["reason"] = "not-running";
+                matchArgs["cdnHosts"] = string.Join(", ", covered.Select(h => $"{h.Domain}({h.Status})"));
+                steps.Add(new DnsCheckStep(SyncCodes.StepCdnMatch, DnsCheckStatus.Failed, matchArgs));
+                steps.Add(new DnsCheckStep(SyncCodes.StepCdnHttps, DnsCheckStatus.Skipped));
+                return new DnsCheckReport(SyncCodes.SyncCdn, steps, args);
+            }
+            // binding uses the plain host names; the report marks HTTPS-off hosts with *
+            matched = running.Select(h => h.Domain).ToList();
             matchArgs["matched"] = matched.Count.ToString();
-            matchArgs["hosts"] = string.Join(", ", matched);
+            matchArgs["hosts"] = string.Join(", ", running.Select(h => h.Domain + (h.HttpsSwitch == 1 ? string.Empty : "*")));
             steps.Add(new DnsCheckStep(SyncCodes.StepCdnMatch, DnsCheckStatus.Passed, matchArgs));
         }
         catch (Exception e)
@@ -92,7 +109,7 @@ public class CertificateCdnService
         // 8. bind the hosted certificate to the matched domains
         try
         {
-            var results = await _cdn.UpdateHttpsCertificateAsync(domain.DnsAuthConfig!, matched, certName, ct);
+            var results = await _cdn.UpdateHttpsCertificateAsync(domain.DnsAuthConfig!, matched, certName, scmCertId, ct);
             var failures = results.Where(r => !string.Equals(r.Status, "success", StringComparison.OrdinalIgnoreCase)).ToList();
             if (failures.Count == 0)
             {
@@ -120,6 +137,17 @@ public class CertificateCdnService
         }
         return new DnsCheckReport(SyncCodes.SyncCdn, steps, args);
     }
+
+    /// <summary>
+    /// True when a CDN domain in this status serves traffic and can carry a certificate.
+    /// Observed live: ListDomains reports serving domains as online; running is the spelling
+    /// used by other CDN status APIs. configuring/offline/deleted and friends are not bindable.
+    /// </summary>
+    /// <param name="status">CDN domain status string.</param>
+    /// <returns>True when the domain accepts HTTPS configuration.</returns>
+    public static bool IsServingStatus(string status) =>
+        string.Equals(status, "online", StringComparison.OrdinalIgnoreCase) ||
+        string.Equals(status, "running", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
     /// True when the CDN host is covered by the domain entity's certificate. Exact for single

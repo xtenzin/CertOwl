@@ -414,38 +414,38 @@
         'SYNC.CDN': {
             zh: {
                 title: 'CDN 证书更新（{domain}）',
-                note: '先把最新证书同步到云托管（CDN 按证书名绑定托管证书），再把 CDN 上已启用 HTTPS、且落在本域名覆盖范围内的加速域名更新为该托管证书——当前绑自有证书的域名会被接管，已绑托管证书的域名会被续期。华为云 CDN 需要的授权：cdn:configuration:queryDomainList（查询）与 cdn:configuration:batchModifyHttpsConf（更新）。CDN API 是全局端点（cdn.myhuaweicloud.com），与 DNS 区域无关；网络不通时请在服务器出网防火墙放通报告列出的域名。没有可更新的域名是正常结果：CDN 未启用 HTTPS，或加速域名不在证书覆盖范围内。'
+                note: '先把最新证书同步到云托管（CDN 按证书名绑定托管证书），再把 CDN 上落在本域名覆盖范围内、处于启用状态的加速域名更新为该托管证书：HTTPS 未启用的域名会自动启用 HTTPS，绑自有证书的域名被接管，已绑托管证书的域名被续期，全程无需去 CDN 控制台手工操作。华为云 CDN 需要的授权：cdn:configuration:queryDomainList（查询）与 cdn:configuration:batchModifyHttpsConf（更新）。CDN API 是全局端点（cdn.myhuaweicloud.com），与 DNS 区域无关；网络不通时请在服务器出网防火墙放通报告列出的域名。没有可更新的域名是正常结果：加速域名不在证书覆盖范围内，或域名不在启用状态。'
             },
             en: {
                 title: 'CDN certificate update ({domain})',
-                note: 'First the latest certificate is synced to hosting (CDN binds hosted certificates by name), then CDN domains with HTTPS enabled that fall within this domain\'s coverage are updated to it — domains running a self-managed certificate are taken over, domains on the hosted certificate are renewed. Huawei Cloud CDN grants needed: cdn:configuration:queryDomainList (query) and cdn:configuration:batchModifyHttpsConf (update). The CDN API is a global endpoint (cdn.myhuaweicloud.com), independent of the DNS region; on network failures, open the listed domains in the server egress firewall. Finding no updatable domain is a normal outcome: HTTPS is not enabled on the CDN, or the accelerated domains fall outside the certificate coverage.'
+                note: 'First the latest certificate is synced to hosting (CDN binds hosted certificates by name), then running CDN accelerated domains within this domain\'s coverage are updated to it: domains with HTTPS off get HTTPS enabled automatically, self-managed certificates are taken over, hosted ones are renewed — no console work needed. Huawei Cloud CDN grants needed: cdn:configuration:queryDomainList (query) and cdn:configuration:batchModifyHttpsConf (update). The CDN API is a global endpoint (cdn.myhuaweicloud.com), independent of the DNS region; on network failures, open the listed domains in the server egress firewall. Finding no updatable domain is a normal outcome: the accelerated domains fall outside the certificate coverage, or are not in running state.'
             }
         },
         'STEP.CDN_MATCH': {
             zh: {
                 label: '匹配 CDN 加速域名',
-                passed: 'CDN 已启用 HTTPS 的加速域名中，{matched} 个落在 {domain} 的覆盖范围：{hosts}。',
+                passed: '{matched} 个 CDN 加速域名落在 {domain} 的覆盖范围：{hosts}。带 * 的域名 HTTPS 尚未启用，将自动启用并绑定托管证书。',
                 failed: 'CDN 上没有可应用本证书的加速域名。',
                 failedReasons: {
-                    'no-https-domain': 'CDN 上还没有任何启用 HTTPS 的加速域名。',
-                    'no-coverage': 'CDN 已启用 HTTPS 的 {total} 个加速域名（{cdnHosts}）都不在 {domain} 的覆盖范围内（通配符只覆盖主域名与单级子域名）。'
+                    'no-cdn-domain': 'CDN 的 {total} 个加速域名（{cdnHosts}）都不在 {domain} 的覆盖范围内（通配符只覆盖主域名与单级子域名）。',
+                    'not-running': '落在 {domain} 覆盖范围内的 CDN 域名当前不是启用状态：{cdnHosts}。'
                 },
                 failedHints: {
-                    'no-https-domain': '请先在 CDN 为域名启用 HTTPS（绑定自有证书也可以），CertOwl 会把它更新为托管证书「{certName}」。',
-                    'no-coverage': '证书只会应用到其覆盖范围内的 CDN 域名；确认加速域名拼写与证书域名一致。'
+                    'no-cdn-domain': '证书只会应用到其覆盖范围内的 CDN 域名；确认加速域名拼写与证书域名一致。',
+                    'not-running': '先在 CDN 控制台启用这些域名（或为它们配置证书后移除本域名的 CDN 更新需求），再重试。'
                 }
             },
             en: {
                 label: 'Match CDN accelerated domains',
-                passed: '{matched} HTTPS-enabled CDN domain(s) fall within the coverage of {domain}: {hosts}.',
+                passed: '{matched} CDN accelerated domain(s) fall within the coverage of {domain}: {hosts}. Domains marked * do not have HTTPS on yet — it will be enabled and the hosted certificate bound.',
                 failed: 'No CDN accelerated domain to apply this certificate to.',
                 failedReasons: {
-                    'no-https-domain': 'No CDN accelerated domain has HTTPS enabled yet.',
-                    'no-coverage': 'None of the {total} HTTPS-enabled CDN domain(s) ({cdnHosts}) fall within the coverage of {domain} (a wildcard covers the apex and single-level subdomains only).'
+                    'no-cdn-domain': 'None of the {total} CDN accelerated domain(s) ({cdnHosts}) fall within the coverage of {domain} (a wildcard covers the apex and single-level subdomains only).',
+                    'not-running': 'The CDN domains within the coverage of {domain} are not in running state: {cdnHosts}.'
                 },
                 failedHints: {
-                    'no-https-domain': 'Enable HTTPS on a CDN domain first (a self-managed certificate is fine); CertOwl will update it to hosted certificate "{certName}".',
-                    'no-coverage': 'The certificate only applies to CDN domains it covers; check that the accelerated domain names match the certificate domain.'
+                    'no-cdn-domain': 'The certificate only applies to CDN domains it covers; check that the accelerated domain names match the certificate domain.',
+                    'not-running': 'Enable these domains in the CDN console first, then retry.'
                 }
             }
         },

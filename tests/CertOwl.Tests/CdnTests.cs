@@ -22,24 +22,26 @@ public class CdnTests
 
     private sealed class FakeCdn : ICdnClient
     {
-        public List<(string Domain, string CertName, int CertType)> Https { get; set; } = new();
+        public List<(string Domain, string Status, int HttpsSwitch)> Domains { get; set; } = new();
         public Exception? MatchThrows { get; set; }
         public Exception? UpdateThrows { get; set; }
         public List<(string Domain, string Status, string Reason)> UpdateResult { get; set; } = new();
         public List<string>? UpdatedHosts { get; private set; }
         public string? UpdatedCertName { get; private set; }
+        public string? UpdatedScmCertId { get; private set; }
 
-        public Task<IReadOnlyList<(string Domain, string CertName, int CertType)>> QueryHttpsHostsAsync(DnsAuthConfig credential, CancellationToken ct = default)
+        public Task<IReadOnlyList<(string Domain, string Status, int HttpsSwitch)>> QueryDomainsAsync(DnsAuthConfig credential, CancellationToken ct = default)
         {
             if (MatchThrows != null) throw MatchThrows;
-            return Task.FromResult((IReadOnlyList<(string Domain, string CertName, int CertType)>)Https);
+            return Task.FromResult((IReadOnlyList<(string Domain, string Status, int HttpsSwitch)>)Domains);
         }
 
-        public Task<IReadOnlyList<(string Domain, string Status, string Reason)>> UpdateHttpsCertificateAsync(DnsAuthConfig credential, IReadOnlyList<string> hosts, string certName, CancellationToken ct = default)
+        public Task<IReadOnlyList<(string Domain, string Status, string Reason)>> UpdateHttpsCertificateAsync(DnsAuthConfig credential, IReadOnlyList<string> hosts, string certName, string scmCertId, CancellationToken ct = default)
         {
             if (UpdateThrows != null) throw UpdateThrows;
             UpdatedHosts = hosts.ToList();
             UpdatedCertName = certName;
+            UpdatedScmCertId = scmCertId;
             return Task.FromResult((IReadOnlyList<(string Domain, string Status, string Reason)>)UpdateResult);
         }
     }
@@ -92,69 +94,81 @@ public class CdnTests
     }
 
     [Fact]
-    public async Task No_https_domain_stops_at_match_step()
+    public async Task Empty_cdn_stops_at_match_step()
     {
         var cdn = new FakeCdn();
         var report = await Svc(cdn).UpdateCdnAsync(Cert(), Domain("example.com"));
         var match = report.Steps.First(s => s.Code == SyncCodes.StepCdnMatch);
         Assert.Equal(DnsCheckStatus.Failed, match.Status);
-        Assert.Equal("no-https-domain", match.Args!["reason"]);
+        Assert.Equal("no-cdn-domain", match.Args!["reason"]);
         Assert.Equal("example.com", match.Args["domain"]);
         Assert.Equal(DnsCheckStatus.Skipped, report.Steps.First(s => s.Code == SyncCodes.StepCdnHttps).Status);
         Assert.Equal(0, cdn.UpdatedHosts?.Count ?? 0);
     }
 
     [Fact]
-    public async Task No_coverage_reports_the_existing_cdn_domains()
+    public async Task No_coverage_reports_the_existing_cdn_domains_with_status()
     {
         var cdn = new FakeCdn
         {
-            Https = new List<(string, string, int)> { ("deep.a.example.com", "", 0), ("other.org", "org-cert", 2) },
+            Domains = new List<(string, string, int)> { ("deep.a.example.com", "running", 0), ("other.org", "running", 1) },
         };
         var report = await Svc(cdn).UpdateCdnAsync(Cert(), Domain("*.example.com"));
         var match = report.Steps.First(s => s.Code == SyncCodes.StepCdnMatch);
         Assert.Equal(DnsCheckStatus.Failed, match.Status);
-        Assert.Equal("no-coverage", match.Args!["reason"]);
+        Assert.Equal("no-cdn-domain", match.Args!["reason"]);
         Assert.Equal("2", match.Args["total"]);
-        Assert.Contains("deep.a.example.com", match.Args["cdnHosts"]);
+        Assert.Contains("deep.a.example.com(running)", match.Args["cdnHosts"]);
         Assert.Equal("*.example.com", match.Args["domain"]);
         Assert.Equal(DnsCheckStatus.Skipped, report.Steps.First(s => s.Code == SyncCodes.StepCdnHttps).Status);
     }
 
     [Fact]
-    public async Task Wildcard_matches_only_covered_hosts_and_binds()
+    public async Task Https_off_domain_is_discovered_enabled_and_bound()
     {
+        // the case the HTTPS-info API could never see: a running domain with the HTTPS switch off
         var cdn = new FakeCdn
         {
-            Https = new List<(string, string, int)> { ("a.example.com", "", 0), ("deep.a.example.com", "", 0), ("other.org", "", 0) },
+            Domains = new List<(string, string, int)> { ("a.example.com", "running", 0), ("deep.a.example.com", "running", 0), ("other.org", "running", 0) },
             UpdateResult = new List<(string, string, string)> { ("a.example.com", "success", "") },
         };
         var report = await Svc(cdn).UpdateCdnAsync(Cert(), Domain("*.example.com"));
         Assert.Equal(new[] { "a.example.com" }, cdn.UpdatedHosts);
         Assert.Equal("certowl-wildcard-example.com", cdn.UpdatedCertName);
-        var https = report.Steps.First(s => s.Code == SyncCodes.StepCdnHttps);
-        Assert.Equal(DnsCheckStatus.Passed, https.Status);
+        var match = report.Steps.First(s => s.Code == SyncCodes.StepCdnMatch);
+        Assert.Contains("a.example.com*", match.Args!["hosts"]); // * marks HTTPS-off in the report
+        Assert.DoesNotContain("*", cdn.UpdatedHosts![0]); // binding uses the plain name
+        Assert.Equal("id-1", cdn.UpdatedScmCertId); // binding must carry the SCM id from the import step
+        Assert.Equal(DnsCheckStatus.Passed, report.Steps.First(s => s.Code == SyncCodes.StepCdnHttps).Status);
         Assert.True(report.Success);
     }
 
     [Fact]
-    public async Task Self_managed_binding_is_taken_over_and_hosted_one_renewed()
+    public async Task Online_is_a_serving_status_and_binds()
     {
+        // live-verified: v1.0 ListDomains reports serving domains as online, not running
         var cdn = new FakeCdn
         {
-            // coverage decides, not the current binding: self-managed (type 0, no cert name) and
-            // already-hosted (type 2, our name) both get the hosted certificate
-            Https = new List<(string, string, int)> { ("example.com", "", 0), ("www.example.com", "certowl-example.com", 2) },
-            UpdateResult = new List<(string, string, string)>
-            {
-                ("example.com", "success", ""),
-                ("www.example.com", "success", ""),
-            },
+            Domains = new List<(string, string, int)> { ("aa.test.q32.top", "online", 0) },
+            UpdateResult = new List<(string, string, string)> { ("aa.test.q32.top", "success", "") },
         };
-        var report = await Svc(cdn).UpdateCdnAsync(Cert(), Domain("example.com"));
-        Assert.Equal(new[] { "example.com" }, cdn.UpdatedHosts); // www.example.com is not covered by a single-domain cert
-        Assert.Equal(DnsCheckStatus.Passed, report.Steps.First(s => s.Code == SyncCodes.StepCdnHttps).Status);
+        var report = await Svc(cdn).UpdateCdnAsync(Cert(), Domain("*.test.q32.top"));
+        Assert.Equal(new[] { "aa.test.q32.top" }, cdn.UpdatedHosts);
+        Assert.Equal("id-1", cdn.UpdatedScmCertId);
+        Assert.Equal(DnsCheckStatus.Passed, report.Steps.First(s => s.Code == SyncCodes.StepCdnMatch).Status);
         Assert.True(report.Success);
+    }
+
+    [Fact]
+    public async Task Covered_domain_not_running_is_reported_and_not_bound()
+    {
+        var cdn = new FakeCdn { Domains = new List<(string, string, int)> { ("example.com", "stopped", 0) } };
+        var report = await Svc(cdn).UpdateCdnAsync(Cert(), Domain("example.com"));
+        var match = report.Steps.First(s => s.Code == SyncCodes.StepCdnMatch);
+        Assert.Equal(DnsCheckStatus.Failed, match.Status);
+        Assert.Equal("not-running", match.Args!["reason"]);
+        Assert.Contains("example.com(stopped)", match.Args["cdnHosts"]);
+        Assert.Equal(0, cdn.UpdatedHosts?.Count ?? 0);
     }
 
     [Fact]
@@ -162,7 +176,7 @@ public class CdnTests
     {
         var cdn = new FakeCdn
         {
-            Https = new List<(string, string, int)> { ("example.com", "", 0) },
+            Domains = new List<(string, string, int)> { ("example.com", "running", 1) },
             UpdateResult = new List<(string, string, string)> { ("example.com", "failed", "cert name not found") },
         };
         var report = await Svc(cdn).UpdateCdnAsync(Cert(), Domain("example.com"));
