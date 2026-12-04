@@ -1,3 +1,4 @@
+@using System.Reflection
 <!DOCTYPE html>
 <html lang="zh-CN">
 <head>
@@ -8,12 +9,16 @@
     <link href="@Url.Content("~/css/site.css")" rel="stylesheet" />
     <script src="@Url.Content("~/js/api.js")"></script>
     <style>
-        body { background-color: #f8f9fa; padding-top: 10vh; }
+        /* soft brand-navy gradient background (tints of #2e5079, the logo palette) */
+        body { background: linear-gradient(165deg, #f3f6fa 0%, #e3eaf3 55%, #d5dfee 100%); padding-top: 10vh; }
         /* current language in the switch (api.js toggles .active on #langBtnZh/#langBtnEn) */
         .lang-btn.active { font-weight: 700; text-decoration: underline; }
     </style>
 </head>
-<body>
+@* sticky footer: full-height flex column, mt-auto on the footer keeps it at the viewport bottom for short content *@
+<body class="d-flex flex-column min-vh-100">
+    @* container absorbs the row's negative gutter margins: a bare .row as body child overflows and adds a horizontal scrollbar *@
+    <div class="container">
     <div class="row justify-content-center">
         <div class="col-md-4">
             <div class="d-flex justify-content-end mb-2">
@@ -27,21 +32,31 @@
                 <img src="~/img/logo.svg" width="88" height="88" alt="CertOwl logo" />
             </div>
             <div class="card shadow-sm">
-                <div class="card-header bg-primary text-white">
+                <div class="card-header bg-primary text-white py-3">
                     <h4 class="mb-0 text-center" data-i18n="auth.cardTitle">CertOwl 登录</h4>
                 </div>
-                <div class="card-body">
+                <div class="card-body py-5 px-4">
                     <div id="loginError"></div>
                     <form id="loginForm">
-                        <div class="mb-3">
+                        <div class="mb-4">
                             <label for="apiKey" class="form-label">API KEY</label>
-                            <input type="password" class="form-control" id="apiKey" required autofocus autocomplete="off" />
+                            <input type="password" class="form-control form-control-lg" id="apiKey" required autofocus autocomplete="off" />
                         </div>
-                        <button type="submit" class="btn btn-primary w-100" data-i18n="auth.signIn">登录</button>
+                        <button type="submit" class="btn btn-primary btn-lg w-100" data-i18n="auth.signIn">登录</button>
                     </form>
                 </div>
             </div>
         </div>
+    </div>
+    </div>
+    @{
+        // footer: 'Powered by' + version + license before sign-in; NOT a © line (a deployment belongs to its deployer; version from csproj <Version>, "+commit" metadata dropped)
+        var ver = Assembly.GetEntryAssembly()?
+            .GetCustomAttribute<AssemblyInformationalVersionAttribute>()?
+            .InformationalVersion?.Split('+')[0] ?? "dev";
+    }
+    <div class="text-center small text-muted mt-auto pt-4 pb-4">
+        Powered by CertOwl v@(ver) · Apache-2.0
     </div>
     <script>
     CertOwl.addMsgs({

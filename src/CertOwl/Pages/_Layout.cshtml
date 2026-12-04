@@ -12,7 +12,8 @@
     <script src="~/js/api.js" asp-append-version="true"></script>
     <script>CertOwl.requireLogin();</script>
 </head>
-<body>
+@* sticky footer: body is a full-height flex column, the content div grows so the footer always sits at the viewport bottom (and flows naturally when content is taller) *@
+<body class="d-flex flex-column min-vh-100">
     @{
         // current request path, used for nav highlighting: a section root and its child pages (e.g. /ui/Domains/Create) all light up the owning item.
         // UsePathBase moves /ui into PathBase, so Request.Path lacks the prefix; rejoin the full path before comparing
@@ -25,6 +26,10 @@
                 : current.StartsWith(href + "/", StringComparison.OrdinalIgnoreCase) || current.Equals(href, StringComparison.OrdinalIgnoreCase);
             return on ? "nav-link active" : "nav-link";
         }
+        // footer version: informational version from csproj <Version>; the SDK appends "+commit" metadata, drop it
+        var ver = Assembly.GetEntryAssembly()?
+            .GetCustomAttribute<AssemblyInformationalVersionAttribute>()?
+            .InformationalVersion?.Split('+')[0] ?? "dev";
     }
     <style>
         /* underline on the active item is more visible than bootstrap's default opacity difference */
@@ -52,9 +57,14 @@
             </div>
         </div>
     </nav>
-    <div class="container-fluid mt-3">
+    <div class="container-fluid mt-3 flex-grow-1">
         @RenderBody()
     </div>
+    @* footer: 'Powered by' + version + software license on every page after sign-in.
+       NOT a © copyright line: a deployment belongs to its deployer, the project's copyright lives in LICENSE *@
+    <footer class="text-center small text-muted border-top mt-4 py-3">
+        Powered by CertOwl v@(ver) · Apache-2.0
+    </footer>
     <script src="~/lib/bootstrap/js/bootstrap.bundle.min.js" asp-append-version="true"></script>
     @RenderSection("Scripts", required: false)
 </body>
