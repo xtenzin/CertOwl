@@ -29,9 +29,20 @@
     <button type="submit" class="btn btn-primary" data-i18n="dnsconfigs.form.save">保存</button>
     <a href="/ui/DnsAuthConfigs" class="btn btn-secondary" data-i18n="dnsconfigs.form.cancel">取消</a>
 </form>
-@* Grant guidance for Huawei Cloud, below the form so the fields come first. Three separate
-   minimum policies with clear feature boundaries: DNS validation (required), SCM hosting sync
-   and CDN certificate update (each needed only by its own feature). Policy JSON is neutral. *@
+@* Grant guidance for Huawei Cloud, below the form so the fields come first. Policies are split
+   by feature boundary: DNS zone listing and record management (both required), SCM hosting sync
+   and CDN certificate update (each needed only by its own feature). Policy JSON is neutral.
+   guide-field: name/description values keep a white background even in dark mode, matching the
+   JSON blocks, so the values to copy stand out from the list text. *@
+<style>
+    #hwGuide .guide-field {
+        background: #fff;
+        color: #212529;
+        border: 1px solid rgba(0, 0, 0, .15);
+        border-radius: .25rem;
+        padding: .1rem .35rem;
+    }
+</style>
 <div id="hwGuide" class="alert alert-info d-none mt-4">
     <strong data-i18n="dnsconfigs.form.guideTitle">华为云授权引导</strong>
     <p class="small mb-3" data-i18n="dnsconfigs.form.guideIntro">授权按功能分立、按需授予：DNS 两条（zone 枚举、记录操作）是必需的；证书托管同步与 CDN 证书更新各自只被对应功能使用。创建自定义权限策略时：粘贴下方 JSON，再把每份模板下方列出的「名称」「描述」抄填到表单对应字段；按需绑定给专用于 CertOwl 的 IAM 子账号，再把该子账号的 AK/SK 填到上方表单。</p>
@@ -52,8 +63,8 @@
 }</pre>
     <p class="small mb-1" data-i18n="dnsconfigs.form.guideZoneNote">用于按域名定位公网 zone。Resource 必须为 *：定位 zone 发生在拿到任何 zone id 之前，无法预先收窄。</p>
     <ul class="small mb-3">
-        <li><strong data-i18n="dnsconfigs.form.guideLabelName">名称</strong>：<code>CertOwl-DNS-zone-list</code></li>
-        <li><strong data-i18n="dnsconfigs.form.guideLabelDesc">描述</strong>：<span data-i18n="dnsconfigs.form.guideDescZone">CertOwl：按域名定位公网 zone</span></li>
+        <li><strong data-i18n="dnsconfigs.form.guideLabelName">名称</strong>：<code class="guide-field">CertOwl-DNS-zone-list</code></li>
+        <li><strong data-i18n="dnsconfigs.form.guideLabelDesc">描述</strong>：<code class="guide-field" data-i18n="dnsconfigs.form.guideDescZone">CertOwl：按域名定位公网 zone</code></li>
     </ul>
 
     <div class="d-flex justify-content-between align-items-center mb-1">
@@ -90,8 +101,8 @@
   ]
 }</pre>
             <ul class="small mb-0">
-                <li><strong data-i18n="dnsconfigs.form.guideLabelName">名称</strong>：<code>CertOwl-DNS-records-all</code></li>
-                <li><strong data-i18n="dnsconfigs.form.guideLabelDesc">描述</strong>：<span data-i18n="dnsconfigs.form.guideDescRecordsAll">CertOwl：TXT 验证记录增删查改，范围＝账号下所有域名</span></li>
+                <li><strong data-i18n="dnsconfigs.form.guideLabelName">名称</strong>：<code class="guide-field">CertOwl-DNS-records-all</code></li>
+                <li><strong data-i18n="dnsconfigs.form.guideLabelDesc">描述</strong>：<code class="guide-field" data-i18n="dnsconfigs.form.guideDescRecordsAll">CertOwl：TXT 验证记录增删查改，范围＝账号下所有域名</code></li>
             </ul>
         </div>
         <div class="tab-pane fade" id="dnsZonePane" role="tabpanel">
@@ -115,8 +126,8 @@
   ]
 }</pre>
             <ul class="small mb-0">
-                <li><strong data-i18n="dnsconfigs.form.guideLabelName">名称</strong>：<code>CertOwl-DNS-records-single</code></li>
-                <li><strong data-i18n="dnsconfigs.form.guideLabelDesc">描述</strong>：<span data-i18n="dnsconfigs.form.guideDescRecordsSingle">CertOwl：TXT 验证记录增删查改，范围＝单个 zone（占位符已替换）</span></li>
+                <li><strong data-i18n="dnsconfigs.form.guideLabelName">名称</strong>：<code class="guide-field">CertOwl-DNS-records-single</code></li>
+                <li><strong data-i18n="dnsconfigs.form.guideLabelDesc">描述</strong>：<code class="guide-field" data-i18n="dnsconfigs.form.guideDescRecordsSingle">CertOwl：TXT 验证记录增删查改，范围＝单个 zone（占位符已替换）</code></li>
             </ul>
         </div>
     </div>
@@ -144,8 +155,8 @@
 }</pre>
     <p class="small mb-1" data-i18n="dnsconfigs.form.guideScmNote">证书页「同步到云托管」需要：查询、导入新版证书并删除被替换的旧版。CDN 按证书名绑定托管证书，所以 CDN 更新也依赖这一步先行。</p>
     <ul class="small mb-3">
-        <li><strong data-i18n="dnsconfigs.form.guideLabelName">名称</strong>：<code>CertOwl-SCM-hosting</code></li>
-        <li><strong data-i18n="dnsconfigs.form.guideLabelDesc">描述</strong>：<span data-i18n="dnsconfigs.form.guideDescScm">CertOwl：证书托管的查询、导入与删除（同步到云托管）</span></li>
+        <li><strong data-i18n="dnsconfigs.form.guideLabelName">名称</strong>：<code class="guide-field">CertOwl-SCM-hosting</code></li>
+        <li><strong data-i18n="dnsconfigs.form.guideLabelDesc">描述</strong>：<code class="guide-field" data-i18n="dnsconfigs.form.guideDescScm">CertOwl：证书托管的查询、导入与删除（同步到云托管）</code></li>
     </ul>
 
     <div class="d-flex justify-content-between align-items-center mb-1">
@@ -167,8 +178,8 @@
 }</pre>
     <p class="small mb-1" data-i18n="dnsconfigs.form.guideCdnNote">证书页「CDN 证书更新」需要：查询绑定到本托管证书的 CDN 加速域名，并更新其 HTTPS 证书配置。CDN 是全局端点 cdn.myhuaweicloud.com，与区域无关。</p>
     <ul class="small mb-3">
-        <li><strong data-i18n="dnsconfigs.form.guideLabelName">名称</strong>：<code>CertOwl-CDN-https</code></li>
-        <li><strong data-i18n="dnsconfigs.form.guideLabelDesc">描述</strong>：<span data-i18n="dnsconfigs.form.guideDescCdn">CertOwl：CDN 加速域名查询与 HTTPS 证书配置更新</span></li>
+        <li><strong data-i18n="dnsconfigs.form.guideLabelName">名称</strong>：<code class="guide-field">CertOwl-CDN-https</code></li>
+        <li><strong data-i18n="dnsconfigs.form.guideLabelDesc">描述</strong>：<code class="guide-field" data-i18n="dnsconfigs.form.guideDescCdn">CertOwl：CDN 加速域名查询与 HTTPS 证书配置更新</code></li>
     </ul>
 
     <p class="small mb-1" data-i18n="dnsconfigs.form.guideEndpoints">端点：dns / iam / scm 走你在「区域」里填的值（如 cn-north-4）；CDN 走全局端点，与区域无关。内网服务器请在出网防火墙放通这些域名。</p>
