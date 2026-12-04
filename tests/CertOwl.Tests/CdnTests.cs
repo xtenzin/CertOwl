@@ -98,9 +98,23 @@ public class CdnTests
         var report = await Svc(cdn).UpdateCdnAsync(Cert(), Domain("example.com"));
         var match = report.Steps.First(s => s.Code == SyncCodes.StepCdnMatch);
         Assert.Equal(DnsCheckStatus.Failed, match.Status);
-        Assert.Equal("no-match", match.Args!["reason"]);
+        Assert.Equal("no-binding", match.Args!["reason"]);
+        Assert.Equal("example.com", match.Args["domain"]);
         Assert.Equal(DnsCheckStatus.Skipped, report.Steps.First(s => s.Code == SyncCodes.StepCdnHttps).Status);
         Assert.Equal(0, cdn.UpdatedHosts?.Count ?? 0);
+    }
+
+    [Fact]
+    public async Task All_matches_filtered_out_reports_no_covered_host_with_count()
+    {
+        var cdn = new FakeCdn { Matched = new List<string> { "deep.a.example.com", "other.org" } };
+        var report = await Svc(cdn).UpdateCdnAsync(Cert(), Domain("*.example.com"));
+        var match = report.Steps.First(s => s.Code == SyncCodes.StepCdnMatch);
+        Assert.Equal(DnsCheckStatus.Failed, match.Status);
+        Assert.Equal("no-covered-host", match.Args!["reason"]);
+        Assert.Equal("2", match.Args["matched"]);
+        Assert.Equal("*.example.com", match.Args["domain"]);
+        Assert.Equal(DnsCheckStatus.Skipped, report.Steps.First(s => s.Code == SyncCodes.StepCdnHttps).Status);
     }
 
     [Fact]

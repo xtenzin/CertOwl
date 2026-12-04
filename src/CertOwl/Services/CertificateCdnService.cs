@@ -9,7 +9,9 @@ namespace CertOwl.Services;
 /// certificates by name), then query CDN for domains matched to that certificate name, keep
 /// only hosts actually covered by the domain entity (wildcard scope is exact: a wildcard cert
 /// covers the apex and single-level subdomains only), then bind the certificate.
-/// No matched host is a reportable outcome (reason no-match), not an error to hide.
+/// No matched host is a reportable outcome, not an error to hide: reason no-binding when no CDN
+/// domain uses the hosted certificate at all, no-covered-host when CDN matches exist but the
+/// wildcard scope filter excludes every one of them.
 /// </summary>
 public class CertificateCdnService
 {
@@ -63,7 +65,10 @@ public class CertificateCdnService
             var matchArgs = new Dictionary<string, string> { ["certName"] = certName, ["matched"] = raw.Count.ToString() };
             if (matched.Count == 0)
             {
-                matchArgs["reason"] = "no-match";
+                // two honest outcomes: no CDN domain uses this hosted cert at all, versus CDN matches
+                // exist but none fall under this domain entity's coverage (wildcard scope)
+                matchArgs["reason"] = raw.Count == 0 ? "no-binding" : "no-covered-host";
+                matchArgs["domain"] = domain.Name;
                 steps.Add(new DnsCheckStep(SyncCodes.StepCdnMatch, DnsCheckStatus.Failed, matchArgs));
                 steps.Add(new DnsCheckStep(SyncCodes.StepCdnHttps, DnsCheckStatus.Skipped));
                 return new DnsCheckReport(SyncCodes.SyncCdn, steps, args);
