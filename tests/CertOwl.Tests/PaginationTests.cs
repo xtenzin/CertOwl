@@ -52,6 +52,8 @@ public class PaginationTests : IDisposable
         builder.Services.AddScoped<IIssuer, CertesIssuer>();
         builder.Services.AddScoped<IssuanceService>();
         builder.Services.AddScoped<CertificateService>();
+        builder.Services.AddScoped<IScmClient, HuaweiCloudScmClient>();
+        builder.Services.AddScoped<CertificateSyncService>();
 
         var app = builder.Build();
         using (var scope = app.Services.CreateScope())
