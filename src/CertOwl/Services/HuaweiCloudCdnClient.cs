@@ -11,7 +11,6 @@ namespace CertOwl.Services;
 /// CDN operations needed to bind a hosted certificate to accelerated domains.
 /// Abstracted so the update orchestration is testable without network.
 /// </summary>
-
 public interface ICdnClient
 {
     /// <summary>Lists CDN accelerated domains currently bound to a hosted certificate name.</summary>
@@ -33,18 +32,24 @@ public interface ICdnClient
 /// update (UpdateDomainMultiCertificates, certificate_type=2 binds a hosted certificate by name,
 /// one domain per call), but the matched-hosts query is not in this SDK version, so it goes over
 /// signed REST with the X-Project-Id header (CDN v1 is project-scoped via that header, not the URL).
+/// CDN is a GLOBAL service: its API lives at cdn.cn-north-1 with that region's project id,
+/// independent of the DNS credential's region (the SDK's own region catalog confirms China =
+/// cn-north-1 only; cdn.myhuaweicloud.com is a content edge, not the API gateway).
 /// </summary>
 public class HuaweiCloudCdnClient : ICdnClient
 {
+    /// <summary>China-wide CDN service region (global CDN; the credential's DNS region is irrelevant here).</summary>
+    public const string CdnServiceRegion = "cn-north-1";
+
     private static readonly HttpClient Http = new() { Timeout = TimeSpan.FromSeconds(60) };
 
     /// <inheritdoc />
     public async Task<IReadOnlyList<string>> QueryMatchedHostsAsync(DnsAuthConfig credential, string certName, CancellationToken ct = default)
     {
-        var url = $"https://cdn.{credential.Region.Trim()}.myhuaweicloud.com/v1/cdn/certificates/matched-hosts?certificate_name={Uri.EscapeDataString(certName)}";
+        var url = $"https://cdn.{CdnServiceRegion}.myhuaweicloud.com/v1/cdn/certificates/matched-hosts?certificate_name={Uri.EscapeDataString(certName)}";
         var request = new HuaweiCloud.SDK.Core.HttpRequest(
             "GET", "application/json", new Uri(url),
-            new System.Net.WebHeaderCollection { { "X-Project-Id", ResolveProjectId(credential) } },
+            new System.Net.WebHeaderCollection { { "X-Project-Id", HuaweiCloudScmClient.ResolveProjectId(credential, CdnServiceRegion) } },
             null, null, SigningAlgorithm.HmacSha256, true);
         var basic = new BasicCredentials(credential.AccessKeyId, credential.AccessKeySecret);
         Signer.GetInstance().Sign(request, basic);
@@ -64,7 +69,7 @@ public class HuaweiCloudCdnClient : ICdnClient
     {
         var client = CdnClient.NewBuilder()
             .WithCredential(new BasicCredentials(credential.AccessKeyId, credential.AccessKeySecret))
-            .WithRegion(CdnRegion.ValueOf(credential.Region.Trim()))
+            .WithRegion(CdnRegion.ValueOf(CdnServiceRegion))
             .WithHttpConfig(HttpConfig.GetDefaultConfig())
             .Build();
         // this SDK version's request body carries a single domain, so bind one domain per call
@@ -113,9 +118,6 @@ public class HuaweiCloudCdnClient : ICdnClient
         }
         return results;
     }
-
-    /// <summary>CDN v1 is project-scoped through X-Project-Id; the SDK resolves it after ProcessAuthParams.</summary>
-    private static string ResolveProjectId(DnsAuthConfig credential) => HuaweiCloudScmClient.ResolveProjectId(credential);
 
     private static ServiceResponseException MapStatus(HttpResponseMessage response, string body)
     {

@@ -73,7 +73,8 @@ public class CertificateCdnService
         }
         catch (Exception e)
         {
-            var (_, errArgs) = HuaweiCloudDnsProvider.DescribeError(e, domain.DnsAuthConfig!.Region, "cdn:configuration:queryCertMatchedDomains");
+            var cdnRegion = HuaweiCloudCdnClient.CdnServiceRegion;
+            var (_, errArgs) = HuaweiCloudDnsProvider.DescribeError(e, cdnRegion, "cdn:configuration:queryCertMatchedDomains", $"cdn.{cdnRegion}.myhuaweicloud.com, iam.{cdnRegion}.myhuaweicloud.com");
             steps.Add(new DnsCheckStep(SyncCodes.StepCdnMatch, DnsCheckStatus.Failed, errArgs));
             steps.Add(new DnsCheckStep(SyncCodes.StepCdnHttps, DnsCheckStatus.Skipped));
             return new DnsCheckReport(SyncCodes.SyncCdn, steps, args);
@@ -105,7 +106,8 @@ public class CertificateCdnService
         }
         catch (Exception e)
         {
-            var (_, errArgs) = HuaweiCloudDnsProvider.DescribeError(e, domain.DnsAuthConfig!.Region, "cdn:configuration:modifyHttpsConf");
+            var cdnRegion = HuaweiCloudCdnClient.CdnServiceRegion;
+            var (_, errArgs) = HuaweiCloudDnsProvider.DescribeError(e, cdnRegion, "cdn:configuration:modifyHttpsConf", $"cdn.{cdnRegion}.myhuaweicloud.com, iam.{cdnRegion}.myhuaweicloud.com");
             steps.Add(new DnsCheckStep(SyncCodes.StepCdnHttps, DnsCheckStatus.Failed, errArgs));
         }
         return new DnsCheckReport(SyncCodes.SyncCdn, steps, args);

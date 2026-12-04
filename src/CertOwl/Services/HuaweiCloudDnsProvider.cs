@@ -418,7 +418,7 @@ public class HuaweiCloudDnsProvider : IDnsProvider
     /// <param name="region">Region (used for the network hint endpoints).</param>
     /// <param name="expectedAction">The grant this step needs; used when the 403 message carries no action.</param>
     /// <returns>Error code and args (the args also carry <c>errorCode</c> so they can be merged into a failed step directly).</returns>
-    public static (string Code, Dictionary<string, string> Args) DescribeError(Exception e, string? region, string? expectedAction)
+    public static (string Code, Dictionary<string, string> Args) DescribeError(Exception e, string? region, string? expectedAction, string? netEndpoints = null)
     {
         region = region?.Trim();
         switch (e)
@@ -454,12 +454,13 @@ public class HuaweiCloudDnsProvider : IDnsProvider
                     args["errorDetail"] = Clip(s.ErrorMsg ?? s.Message);
                     return (DnsCheckCodes.ErrHttp, args);
                 }
-            case RequestTimeoutException or ConnectionException:
+            case RequestTimeoutException or ConnectionException or HttpRequestException or TaskCanceledException:
                 {
                     var args = CommonArgs(DnsCheckCodes.ErrNetwork);
                     args["errorType"] = e.GetType().Name;
                     args["errorDetail"] = Clip(e.Message);
-                    args["endpoints"] = $"dns.{region}.myhuaweicloud.com, iam.{region}.myhuaweicloud.com";
+                    // which hosts to open in the server's egress firewall; callers pass the endpoints they actually call
+                    args["endpoints"] = netEndpoints ?? $"dns.{region}.myhuaweicloud.com, iam.{region}.myhuaweicloud.com";
                     return (DnsCheckCodes.ErrNetwork, args);
                 }
             case SdkException when e.Message.Contains("Incorrect IAM authentication information", StringComparison.OrdinalIgnoreCase)

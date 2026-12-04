@@ -1,3 +1,4 @@
+using System.Net.Http;
 using System.Threading;
 using System.Threading.Tasks;
 using CertOwl.Models;
@@ -131,6 +132,16 @@ public class CdnTests
         Assert.Equal(DnsCheckStatus.Failed, https.Status);
         Assert.Contains("cert name not found", https.Args!["failed"]);
         Assert.False(report.Success);
+    }
+
+    [Fact]
+    public async Task Match_query_network_failure_reports_cdn_endpoints()
+    {
+        var cdn = new FakeCdn { MatchThrows = new HttpRequestException("connect timed out (cdn.cn-north-1.myhuaweicloud.com:443)") };
+        var report = await Svc(cdn).UpdateCdnAsync(Cert(), Domain("example.com"));
+        var match = report.Steps.First(s => s.Code == SyncCodes.StepCdnMatch);
+        Assert.Equal(DnsCheckCodes.ErrNetwork, match.Args!["errorCode"]);
+        Assert.Contains("cdn.cn-north-1.myhuaweicloud.com", match.Args["endpoints"]);
     }
 
     [Fact]

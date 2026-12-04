@@ -114,7 +114,7 @@ public class CertificateSyncService
         }
         catch (Exception e)
         {
-            var (_, listErrArgs) = HuaweiCloudDnsProvider.DescribeError(e, config.Region, "scm:cert:list");
+            var (_, listErrArgs) = HuaweiCloudDnsProvider.DescribeError(e, config.Region, "scm:cert:list", $"scm.{config.Region.Trim()}.myhuaweicloud.com, iam.{config.Region.Trim()}.myhuaweicloud.com");
             steps.Add(new DnsCheckStep(SyncCodes.StepScmList, DnsCheckStatus.Failed, listErrArgs));
             SkipRest(SyncCodes.StepScmImport, SyncCodes.StepScmDeleteOld);
             return new DnsCheckReport(SyncCodes.SyncHosting, steps, args);
@@ -134,7 +134,7 @@ public class CertificateSyncService
         }
         catch (Exception e)
         {
-            var (_, importArgs) = HuaweiCloudDnsProvider.DescribeError(e, config.Region, "scm:cert:import");
+            var (_, importArgs) = HuaweiCloudDnsProvider.DescribeError(e, config.Region, "scm:cert:import", $"scm.{config.Region.Trim()}.myhuaweicloud.com, iam.{config.Region.Trim()}.myhuaweicloud.com");
             steps.Add(new DnsCheckStep(SyncCodes.StepScmImport, DnsCheckStatus.Failed, importArgs));
             SkipRest(SyncCodes.StepScmDeleteOld);
             return new DnsCheckReport(SyncCodes.SyncHosting, steps, args);

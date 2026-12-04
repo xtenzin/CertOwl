@@ -356,11 +356,11 @@
         'SYNC.HOSTING': {
             zh: {
                 title: '证书同步到云托管（{domain}）',
-                note: '同步会导入新版证书并删除被替换的旧版。某步因权限失败时，按提示为 Access Key 补上对应授权后重试；新版已导入而旧版删除失败时不影响使用，可到云控制台按遗留 id 手动清理。'
+                note: '同步会导入新版证书并删除被替换的旧版，华为云需要的证书托管最小授权（自定义策略，资源为全部 *）：scm:cert:get、scm:cert:list、scm:cert:import、scm:cert:upload、scm:cert:delete。某步因权限失败时，按提示补上授权后重试；新版已导入而旧版删除失败时不影响使用，可到云控制台按遗留 id 手动清理。'
             },
             en: {
                 title: 'Sync {domain} to cloud hosting',
-                note: 'A sync imports the new version and deletes the replaced ones. When a step fails on permissions, add the shown grant to the Access Key and retry; if the import succeeded but deleting the old version failed, nothing breaks — clean up the leftover ids in the cloud console.'
+                note: 'A sync imports the new version and deletes the replaced ones. Minimum Huawei Cloud certificate-hosting grants (custom policy, resource *): scm:cert:get, scm:cert:list, scm:cert:import, scm:cert:upload, scm:cert:delete. When a step fails on permissions, add the shown grant and retry; if the import succeeded but deleting the old version failed, nothing breaks — clean up the leftover ids in the cloud console.'
             }
         },
         'STEP.CERT_DATA': {
@@ -414,11 +414,11 @@
         'SYNC.CDN': {
             zh: {
                 title: 'CDN 证书更新（{domain}）',
-                note: '先把最新证书同步到云托管（CDN 按证书名绑定托管证书），再查询绑定到该证书名的 CDN 加速域名并更新其 HTTPS 配置。没有命中的加速域名是正常结果，说明该域名未启用 CDN 加速或未绑定本证书。'
+                note: '先把最新证书同步到云托管（CDN 按证书名绑定托管证书），再查询绑定到该证书名的 CDN 加速域名并更新其 HTTPS 配置。华为云 CDN 需要的授权：cdn:configuration:queryCertMatchedDomains（查询）与 cdn:configuration:modifyHttpsConf（更新）。CDN API 是全局端点（cdn.cn-north-1），与 DNS 区域无关；网络不通时请在服务器出网防火墙放通报告列出的域名。没有命中的加速域名是正常结果，说明该域名未启用 CDN 加速或未绑定本证书。'
             },
             en: {
                 title: 'CDN certificate update ({domain})',
-                note: 'First the latest certificate is synced to hosting (CDN binds hosted certificates by name), then accelerated domains bound to that certificate name are queried and their HTTPS configuration updated. Finding no matched domain is a normal outcome: the domain is not CDN-accelerated, or not bound to this certificate.'
+                note: 'First the latest certificate is synced to hosting (CDN binds hosted certificates by name), then accelerated domains bound to that certificate name are queried and their HTTPS configuration updated. Huawei Cloud CDN grants needed: cdn:configuration:queryCertMatchedDomains (query) and cdn:configuration:modifyHttpsConf (update). The CDN API is a global endpoint (cdn.cn-north-1), independent of the DNS region; on network failures, open the listed domains in the server egress firewall. Finding no matched domain is a normal outcome: the domain is not CDN-accelerated, or not bound to this certificate.'
             }
         },
         'STEP.CDN_MATCH': {

@@ -100,17 +100,18 @@ public class HuaweiCloudScmClient : IScmClient
     }
 
     /// <summary>
-    /// SCM APIs are project-scoped (/v3/{project_id}/scm/...): after ProcessAuthParams the SDK
-    /// exposes the resolved project id through GetPathParamDictionary (the mechanism the SDK's
-    /// own clients use to fill {project_id} in URL templates). Low-frequency calls, no cache.
+    /// Resolves the project id of a region through IAM (after ProcessAuthParams the SDK exposes
+    /// it via GetPathParamDictionary — the mechanism the SDK's own clients use to fill
+    /// {project_id}). Callers pass the SERVICE's region, which for global services (CDN) is not
+    /// the credential's DNS region. Low-frequency calls, no cache.
     /// </summary>
-    internal static string ResolveProjectId(DnsAuthConfig credential)
+    internal static string ResolveProjectId(DnsAuthConfig credential, string region)
     {
         var http = new SdkHttpClient("scm", HttpConfig.GetDefaultConfig(), null, false, Microsoft.Extensions.Logging.LogLevel.Warning);
         var basic = new BasicCredentials(credential.AccessKeyId, credential.AccessKeySecret);
-        basic.ProcessAuthParams(http, credential.Region.Trim());
+        basic.ProcessAuthParams(http, region.Trim());
         if (!basic.GetPathParamDictionary().TryGetValue("project_id", out var projectId) || string.IsNullOrEmpty(projectId))
-            throw new InvalidOperationException($"IAM returned no project id for region {credential.Region} (check the region and the AK's IAM permissions).");
+            throw new InvalidOperationException($"IAM returned no project id for region {region} (check the region and the AK's IAM permissions).");
         return projectId;
     }
 
