@@ -414,11 +414,11 @@
         'SYNC.CDN': {
             zh: {
                 title: 'CDN 证书更新（{domain}）',
-                note: '先把最新证书同步到云托管（CDN 按证书名绑定托管证书），再查询绑定到该证书名的 CDN 加速域名并更新其 HTTPS 配置。华为云 CDN 需要的授权：cdn:configuration:queryCertMatchedDomains（查询）与 cdn:configuration:modifyHttpsConf（更新）。CDN API 是全局端点（cdn.cn-north-1），与 DNS 区域无关；网络不通时请在服务器出网防火墙放通报告列出的域名。没有命中的加速域名是正常结果，说明该域名未启用 CDN 加速或未绑定本证书。'
+                note: '先把最新证书同步到云托管（CDN 按证书名绑定托管证书），再查询绑定到该证书名的 CDN 加速域名并更新其 HTTPS 配置。华为云 CDN 需要的授权：cdn:configuration:queryDomainList（查询）与 cdn:configuration:batchModifyHttpsConf（更新）。CDN API 是全局端点（cdn.cn-north-1），与 DNS 区域无关；网络不通时请在服务器出网防火墙放通报告列出的域名。没有命中的加速域名是正常结果，说明该域名未启用 CDN 加速或未绑定本证书。'
             },
             en: {
                 title: 'CDN certificate update ({domain})',
-                note: 'First the latest certificate is synced to hosting (CDN binds hosted certificates by name), then accelerated domains bound to that certificate name are queried and their HTTPS configuration updated. Huawei Cloud CDN grants needed: cdn:configuration:queryCertMatchedDomains (query) and cdn:configuration:modifyHttpsConf (update). The CDN API is a global endpoint (cdn.cn-north-1), independent of the DNS region; on network failures, open the listed domains in the server egress firewall. Finding no matched domain is a normal outcome: the domain is not CDN-accelerated, or not bound to this certificate.'
+                note: 'First the latest certificate is synced to hosting (CDN binds hosted certificates by name), then accelerated domains bound to that certificate name are queried and their HTTPS configuration updated. Huawei Cloud CDN grants needed: cdn:configuration:queryDomainList (query) and cdn:configuration:batchModifyHttpsConf (update). The CDN API is a global endpoint (cdn.cn-north-1), independent of the DNS region; on network failures, open the listed domains in the server egress firewall. Finding no matched domain is a normal outcome: the domain is not CDN-accelerated, or not bound to this certificate.'
             }
         },
         'STEP.CDN_MATCH': {

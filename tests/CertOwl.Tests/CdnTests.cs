@@ -152,12 +152,12 @@ public class CdnTests
             MatchThrows = new HuaweiCloud.SDK.Core.ServiceResponseException(403, new HuaweiCloud.SDK.Core.SdkError
             {
                 ErrorCode = "APIGW.0301",
-                ErrorMsg = "not authorized to perform: cdn:configuration:queryCertMatchedDomains on resource: *",
+                ErrorMsg = "not authorized to perform: cdn:configuration:queryDomainList on resource: *",
             }),
         };
         var report = await Svc(cdn).UpdateCdnAsync(Cert(), Domain("example.com"));
         var match = report.Steps.First(s => s.Code == SyncCodes.StepCdnMatch);
         Assert.Equal(DnsCheckCodes.ErrHttpForbidden, match.Args!["errorCode"]);
-        Assert.Equal("cdn:configuration:queryCertMatchedDomains", match.Args["action"]);
+        Assert.Equal("cdn:configuration:queryDomainList", match.Args["action"]);
     }
 }

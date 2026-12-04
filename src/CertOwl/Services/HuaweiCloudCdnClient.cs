@@ -28,50 +28,54 @@ public interface ICdnClient
 }
 
 /// <summary>
-/// Huawei Cloud CDN client. The SDK (HuaweiCloud.SDK.Cdn 3.1.216) covers the HTTPS certificate
-/// update (UpdateDomainMultiCertificates, certificate_type=2 binds a hosted certificate by name,
-/// one domain per call), but the matched-hosts query is not in this SDK version, so it goes over
-/// signed REST with the X-Project-Id header (CDN v1 is project-scoped via that header, not the URL).
-/// CDN is a GLOBAL service: its API lives at cdn.cn-north-1 with that region's project id,
-/// independent of the DNS credential's region (the SDK's own region catalog confirms China =
-/// cn-north-1 only; cdn.myhuaweicloud.com is a content edge, not the API gateway).
+/// Huawei Cloud CDN client on the official SDK (HuaweiCloud.SDK.Cdn 3.1.216).
+/// Both calls are SDK-native: ShowCertificatesHttpsInfo (GET /v1.0/cdn/domains/https-certificate-info,
+/// grant cdn:configuration:queryDomainList) lists every domain with an HTTPS certificate and we
+/// keep the entries whose cert_name equals the hosted certificate name; UpdateDomainMultiCertificates
+/// (PUT /v1.0/cdn/domains/config-https-info, grant cdn:configuration:batchModifyHttpsConf, one
+/// domain per call) binds certificate_type=2 (SCM-hosted) by name.
+/// CDN is a GLOBAL service: its API lives at cdn.cn-north-1, independent of the DNS credential's
+/// region (the SDK's region catalog confirms China = cn-north-1 only; cdn.myhuaweicloud.com is a
+/// content edge, not the API gateway). The v1.0 APIs take GlobalCredentials — no project id, no IAM.
 /// </summary>
 public class HuaweiCloudCdnClient : ICdnClient
 {
     /// <summary>China-wide CDN service region (global CDN; the credential's DNS region is irrelevant here).</summary>
     public const string CdnServiceRegion = "cn-north-1";
 
-    private static readonly HttpClient Http = new() { Timeout = TimeSpan.FromSeconds(60) };
+    private static CdnClient BuildClient(DnsAuthConfig credential) =>
+        CdnClient.NewBuilder()
+            .WithCredential(new GlobalCredentials(credential.AccessKeyId, credential.AccessKeySecret))
+            .WithRegion(CdnRegion.ValueOf(CdnServiceRegion))
+            .WithHttpConfig(HttpConfig.GetDefaultConfig())
+            .Build();
 
     /// <inheritdoc />
     public async Task<IReadOnlyList<string>> QueryMatchedHostsAsync(DnsAuthConfig credential, string certName, CancellationToken ct = default)
     {
-        var url = $"https://cdn.{CdnServiceRegion}.myhuaweicloud.com/v1/cdn/certificates/matched-hosts?certificate_name={Uri.EscapeDataString(certName)}";
-        var request = new HuaweiCloud.SDK.Core.HttpRequest(
-            "GET", "application/json", new Uri(url),
-            new System.Net.WebHeaderCollection { { "X-Project-Id", HuaweiCloudScmClient.ResolveProjectId(credential, CdnServiceRegion) } },
-            null, null, SigningAlgorithm.HmacSha256, true);
-        var basic = new BasicCredentials(credential.AccessKeyId, credential.AccessKeySecret);
-        Signer.GetInstance().Sign(request, basic);
-        using var message = request.ToHttpRequestMessage();
-        using var response = await Http.SendAsync(message, ct);
-        var body = await response.Content.ReadAsStringAsync(ct);
-        if (!response.IsSuccessStatusCode)
-            throw MapStatus(response, body);
-        using var doc = JsonDocument.Parse(body);
-        if (!doc.RootElement.TryGetProperty("hosts", out var hosts))
-            return Array.Empty<string>();
-        return hosts.EnumerateArray().Select(h => h.GetString() ?? string.Empty).Where(s => s.Length > 0).ToList();
+        var client = BuildClient(credential);
+        var hosts = new List<string>();
+        var pageNumber = 1;
+        const int pageSize = 10000;
+        while (true)
+        {
+            var req = new ShowCertificatesHttpsInfoRequest { PageSize = pageSize, PageNumber = pageNumber };
+            var resp = await Task.Run(() => client.ShowCertificatesHttpsInfo(req), ct);
+            foreach (var d in resp.Https ?? new List<HttpsDetail>())
+                if (string.Equals(d.CertName, certName, StringComparison.OrdinalIgnoreCase) && !string.IsNullOrEmpty(d.DomainName))
+                    hosts.Add(d.DomainName!);
+            var total = resp.Total ?? 0;
+            if ((long)pageNumber * pageSize >= total || (resp.Https?.Count ?? 0) == 0)
+                break;
+            pageNumber++;
+        }
+        return hosts;
     }
 
     /// <inheritdoc />
     public async Task<IReadOnlyList<(string Domain, string Status, string Reason)>> UpdateHttpsCertificateAsync(DnsAuthConfig credential, IReadOnlyList<string> hosts, string certName, CancellationToken ct = default)
     {
-        var client = CdnClient.NewBuilder()
-            .WithCredential(new BasicCredentials(credential.AccessKeyId, credential.AccessKeySecret))
-            .WithRegion(CdnRegion.ValueOf(CdnServiceRegion))
-            .WithHttpConfig(HttpConfig.GetDefaultConfig())
-            .Build();
+        var client = BuildClient(credential);
         // this SDK version's request body carries a single domain, so bind one domain per call
         var results = new List<(string Domain, string Status, string Reason)>();
         foreach (var host in hosts)
@@ -117,23 +121,5 @@ public class HuaweiCloudCdnClient : ICdnClient
                 results.Add((host, "success", string.Empty));
         }
         return results;
-    }
-
-    private static ServiceResponseException MapStatus(HttpResponseMessage response, string body)
-    {
-        string code = string.Empty, msg = body;
-        try
-        {
-            using var doc = JsonDocument.Parse(body);
-            if (doc.RootElement.TryGetProperty("error_code", out var ec))
-                code = ec.GetString() ?? string.Empty;
-            if (doc.RootElement.TryGetProperty("error_msg", out var em))
-                msg = em.GetString() ?? body;
-        }
-        catch (JsonException)
-        {
-            // non-JSON error body: keep the raw text
-        }
-        return new ServiceResponseException((int)response.StatusCode, new SdkError { ErrorCode = code, ErrorMsg = msg });
     }
 }
