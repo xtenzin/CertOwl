@@ -6,7 +6,7 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project
 adheres to [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [0.2.0] - 2026-12-04
 
 ### Added
 
@@ -91,3 +91,4 @@ adheres to [Semantic Versioning](https://semver.org/).
   backward-compatibility commitment applies before 1.0.
 
 [0.1.0]: https://github.com/xtenzin/CertOwl/compare/4b26205...v0.1.0
+[0.2.0]: https://github.com/xtenzin/CertOwl/compare/v0.1.0...v0.2.0

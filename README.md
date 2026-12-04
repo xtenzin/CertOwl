@@ -21,7 +21,7 @@ before it expires — through a web UI and a REST API, with no command-line runs
 
 ## Status
 
-Released: **v0.1.0** (2026-12-04), running in the maintainers' own environment.
+Released: **v0.2.0** (2026-12-04), running in the maintainers' own environment.
 `main` is the stable branch (cut at releases), `dev` the integration branch.
 Container images are published to `ghcr.io/xtenzin/certowl` on every release tag.
 

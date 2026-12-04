@@ -8,7 +8,7 @@
 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循
 [语义化版本](https://semver.org/lang/zh-CN/)。
 
-## [未发布]
+## [0.2.0] - 2026-12-04
 
 ### 新增
 
@@ -77,3 +77,4 @@
   向后兼容承诺。
 
 [0.1.0]: https://github.com/xtenzin/CertOwl/compare/4b26205...v0.1.0
+[0.2.0]: https://github.com/xtenzin/CertOwl/compare/v0.1.0...v0.2.0
