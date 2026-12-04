@@ -13,7 +13,8 @@ namespace CertOwl.Services;
 /// </summary>
 public class CertificateSyncService
 {
-    private const string SupportedProvider = "huaweicloud";
+    /// <summary>The only provider with hosting support; callers use it to gate auto-sync attempts.</summary>
+    public const string SupportedProvider = "huaweicloud";
 
     private readonly IScmClient _scm;
     private readonly ILogger<CertificateSyncService> _logger;

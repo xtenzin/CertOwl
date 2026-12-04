@@ -338,6 +338,8 @@ public class IssuanceTests : System.IDisposable
             builder.Services.AddScoped<IDnsProvider, FakeDnsProvider>();
             builder.Services.AddScoped<IssuanceService>();
             builder.Services.AddScoped<CertificateService>();
+            builder.Services.AddScoped<IScmClient, HuaweiCloudScmClient>();
+            builder.Services.AddScoped<CertificateSyncService>();
 
             App = builder.Build();
 

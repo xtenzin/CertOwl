@@ -10,12 +10,14 @@ public class CertificateService
 {
     private readonly AppDbContext _db;
     private readonly IssuanceService _issuanceService;
+    private readonly CertificateSyncService _sync;
     private readonly ILogger<CertificateService> _logger;
 
-    public CertificateService(AppDbContext db, IssuanceService issuanceService, ILogger<CertificateService> logger)
+    public CertificateService(AppDbContext db, IssuanceService issuanceService, CertificateSyncService sync, ILogger<CertificateService> logger)
     {
         _db = db;
         _issuanceService = issuanceService;
+        _sync = sync;
         _logger = logger;
     }
 
@@ -119,6 +121,8 @@ public class CertificateService
             domain.Status = "Issued";
             domain.UpdatedAt = DateTime.UtcNow;
             await _db.SaveChangesAsync();
+
+            await AutoSyncHostingAsync(cert, domain, dnsConfig, ct);
         }
         else
         {
@@ -128,6 +132,35 @@ public class CertificateService
         }
 
         return result;
+    }
+
+    /// <summary>
+    /// Auto-sync a renewed certificate to cloud hosting (P0-02 CI07-004). Best-effort by design:
+    /// the hosting outcome is logged, never changes the renewal result, and the certificate page
+    /// keeps the manual sync button as the catch-up entry. Only the hosting-capable provider is
+    /// attempted; other providers have nothing to sync and stay silent.
+    /// </summary>
+    private async Task AutoSyncHostingAsync(Certificate cert, Domain domain, DnsAuthConfig dnsConfig, CancellationToken ct)
+    {
+        if (!string.Equals(dnsConfig.ProviderType, CertificateSyncService.SupportedProvider, StringComparison.OrdinalIgnoreCase))
+            return;
+        domain.DnsAuthConfig = dnsConfig;
+        try
+        {
+            var report = await _sync.SyncToHostingAsync(cert, domain, ct);
+            if (report.Success)
+                _logger.LogInformation("Auto-synced renewed certificate id={Id} ({Domain}) to hosting", cert.Id, domain.Name);
+            else
+            {
+                var failed = report.Steps.FirstOrDefault(s => s.Status == DnsCheckStatus.Failed);
+                var code = failed?.Args != null && failed.Args.TryGetValue("errorCode", out var ec) ? ec : string.Empty;
+                _logger.LogWarning("Renewed certificate id={Id} ({Domain}) auto-sync to hosting failed at {Step} {Code}; the certificate page's sync button can retry", cert.Id, domain.Name, failed?.Code ?? "?", code);
+            }
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Renewed certificate id={Id} ({Domain}) auto-sync to hosting threw; the certificate page's sync button can retry", cert.Id, domain.Name);
+        }
     }
 
     /// <summary>Checks certificates nearing expiry and triggers their renewal (called by the scheduled task). Returns the ids of certificates renewed successfully.</summary>
