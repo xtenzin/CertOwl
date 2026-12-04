@@ -6,6 +6,13 @@ English | [简体中文](README_zh-CN.md)
 
 # CertOwl
 
+<p align="center">
+  <a href="https://github.com/xtenzin/CertOwl/releases"><img src="https://img.shields.io/github/v/release/xtenzin/CertOwl?style=flat-square" alt="Release" /></a>
+  <a href="https://github.com/xtenzin/CertOwl/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/xtenzin/CertOwl/ci.yml?branch=dev&style=flat-square" alt="CI" /></a>
+  <a href="https://github.com/xtenzin?tab=packages"><img src="https://img.shields.io/badge/image-ghcr.io%2Fxtenzin%2Fcertowl-2496ED?style=flat-square&logo=docker&logoColor=white" alt="Container image" /></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-blue?style=flat-square" alt="License: Apache-2.0" /></a>
+</p>
+
 CertOwl is a self-hosted tool for issuing and managing TLS certificates. It
 automates the whole ACME (RFC 8555) DNS-01 flow: you register your domains and
 cloud DNS credentials once, and CertOwl writes the validation TXT records,
@@ -14,9 +21,28 @@ before it expires — through a web UI and a REST API, with no command-line runs
 
 ## Status
 
-Implemented and running in the maintainers' own environment. A first public
-versioned release has not been tagged yet; `main` is the stable branch and
-`dev` the integration branch. Do not treat either branch as a release artifact.
+Released: **v0.1.0** (2026-12-04), running in the maintainers' own environment.
+`main` is the stable branch (cut at releases), `dev` the integration branch.
+Container images are published to `ghcr.io/xtenzin/certowl` on every release tag.
+
+## Quick start
+
+A prebuilt image is published at `ghcr.io/xtenzin/certowl`:
+
+```bash
+docker run -d --name certowl \
+  -e CERTOWL_API_KEY=change-me \
+  -v ./data:/data \
+  -p 18090:80 \
+  ghcr.io/xtenzin/certowl:latest
+```
+
+Open `http://localhost:18090/ui` and sign in with the API key. Certificates,
+the ACME account key and the SQLite database all live in the `./data` volume.
+Add `-e Issuance__Staging=true` to exercise the full flow against the CA
+staging environment (no production quota consumed); the default is production.
+For compose-based deployment and every configuration option see
+[`deploy/`](deploy/) and [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md).
 
 ## Features
 

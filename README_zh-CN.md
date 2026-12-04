@@ -8,6 +8,13 @@
 
 # CertOwl
 
+<p align="center">
+  <a href="https://github.com/xtenzin/CertOwl/releases"><img src="https://img.shields.io/github/v/release/xtenzin/CertOwl?style=flat-square" alt="Release" /></a>
+  <a href="https://github.com/xtenzin/CertOwl/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/xtenzin/CertOwl/ci.yml?branch=dev&style=flat-square" alt="CI" /></a>
+  <a href="https://github.com/xtenzin?tab=packages"><img src="https://img.shields.io/badge/image-ghcr.io%2Fxtenzin%2Fcertowl-2496ED?style=flat-square&logo=docker&logoColor=white" alt="Container image" /></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-blue?style=flat-square" alt="许可证：Apache-2.0" /></a>
+</p>
+
 CertOwl 是一个自托管的 TLS 证书签发与管理工具。它把 ACME（RFC 8555）DNS-01
 验证流程全程自动化：登记好域名和云 DNS 凭证之后，CertOwl 负责写入验证 TXT
 记录、向 Let's Encrypt 申请证书、落盘保存，并在到期前自动续签——全部通过
@@ -15,8 +22,27 @@ Web 页面和 REST API 操作，不需要手动运行命令行。
 
 ## 状态
 
-功能已实现，并在维护者自己的环境中运行。尚未发布首个带版本号的公开发布版；
-`main` 是稳定分支，`dev` 是集成分支，两者都不是发布工件。
+已发布：**v0.1.0**（2026-12-04），在维护者自己的环境中持续运行。`main` 是
+稳定分支（发布时切出），`dev` 是集成分支。容器镜像随每个发布标签发布在
+`ghcr.io/xtenzin/certowl`。
+
+## 快速开始
+
+预构建镜像发布在 `ghcr.io/xtenzin/certowl`：
+
+```bash
+docker run -d --name certowl \
+  -e CERTOWL_API_KEY=换成你自己的密钥 \
+  -v ./data:/data \
+  -p 18090:80 \
+  ghcr.io/xtenzin/certowl:latest
+```
+
+打开 `http://localhost:18090/ui`，用 API KEY 登录。证书、ACME 账户密钥与
+SQLite 数据库都存放在 `./data` 卷中。加 `-e Issuance__Staging=true` 可对
+CA 沙箱环境走全流程验证（不消耗生产配额），默认使用生产 CA。compose 部署
+与全部配置项见 [`deploy/`](deploy/) 与
+[`docs/DEPLOYMENT_zh-CN.md`](docs/DEPLOYMENT_zh-CN.md)。
 
 ## 能力
 
