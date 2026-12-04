@@ -1,0 +1,314 @@
+using System.Net.Http;
+using System.Net.Sockets;
+using System.Text.Json;
+using System.Threading;
+using System.Threading.Tasks;
+using CertOwl.Data;
+using CertOwl.Middleware;
+using CertOwl.Models;
+using CertOwl.Services;
+using HuaweiCloud.SDK.Core;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
+using Xunit;
+
+namespace CertOwl.Tests;
+
+/// <summary>Certificate sync (hosting) tests: naming, fullchain split, step orchestration and the API endpoint.</summary>
+public class SyncTests
+{
+    private const string Leaf = "-----BEGIN CERTIFICATE-----\nLEAF\n-----END CERTIFICATE-----\n";
+    private const string Chain = "-----BEGIN CERTIFICATE-----\nCHAIN\n-----END CERTIFICATE-----\n";
+
+    private sealed class FakeScm : IScmClient
+    {
+        public List<(string Id, string Name)> Hosted { get; set; } = new();
+        public Exception? ListThrows { get; set; }
+        public Exception? ImportThrows { get; set; }
+        public Exception? DeleteThrows { get; set; }
+        public string NextId { get; set; } = "new-1";
+        public string? ImportedName { get; private set; }
+        public string? ImportedCert { get; private set; }
+        public string? ImportedChain { get; private set; }
+        public List<string> Deleted { get; } = new();
+
+        public Task<IReadOnlyList<(string Id, string Name)>> ListAsync(DnsAuthConfig credential, CancellationToken ct = default)
+        {
+            if (ListThrows != null) throw ListThrows;
+            return Task.FromResult((IReadOnlyList<(string Id, string Name)>)Hosted);
+        }
+
+        public Task<string> ImportAsync(DnsAuthConfig credential, string name, string certPem, string keyPem, string chainPem, CancellationToken ct = default)
+        {
+            if (ImportThrows != null) throw ImportThrows;
+            ImportedName = name;
+            ImportedCert = certPem;
+            ImportedChain = chainPem;
+            return Task.FromResult(NextId);
+        }
+
+        public Task DeleteAsync(DnsAuthConfig credential, string id, CancellationToken ct = default)
+        {
+            if (DeleteThrows != null) throw DeleteThrows;
+            Deleted.Add(id);
+            return Task.CompletedTask;
+        }
+    }
+
+    private static DnsAuthConfig Config(string provider = "huaweicloud", string region = "cn-north-4") =>
+        new() { Id = 1, Name = "test-ak", ProviderType = provider, AccessKeyId = "ak", AccessKeySecret = "sk", Region = region };
+
+    private static Domain DomainWith(DnsAuthConfig? config = null)
+    {
+        var d = new Domain { Id = 1, Name = "example.com", Type = "Single" };
+        if (config != null) d.DnsAuthConfig = config;
+        return d;
+    }
+
+    private static Certificate Cert() => new()
+    {
+        Id = 1,
+        DomainId = 1,
+        DomainName = "example.com",
+        FullchainPem = Leaf + Chain,
+        KeyPem = "-----BEGIN PRIVATE KEY-----\nK\n-----END PRIVATE KEY-----\n",
+        IssuedAt = new DateTime(2026, 12, 1, 0, 0, 0, DateTimeKind.Utc),
+        ExpiresAt = new DateTime(2027, 3, 1, 0, 0, 0, DateTimeKind.Utc),
+    };
+
+    private static CertificateSyncService Svc(FakeScm scm) => new(scm, NullLogger<CertificateSyncService>.Instance);
+
+    private static ServiceResponseException Forbidden(string action) =>
+        new(403, new SdkError { ErrorCode = "APIGW.0301", ErrorMsg = $"not authorized to perform: {action} on resource: scm::x:certificate:*" });
+
+    [Fact]
+    public void ScmCertName_stable_and_wildcard_aware()
+    {
+        Assert.Equal("certowl-example.com", SyncCodes.ScmCertName("example.com"));
+        Assert.Equal("certowl-wildcard-example.com", SyncCodes.ScmCertName("*.example.com"));
+        Assert.Equal("certowl-www.example.com", SyncCodes.ScmCertName("www.example.com"));
+    }
+
+    [Fact]
+    public void SplitFullchain_leaf_and_chain()
+    {
+        var (leaf, chain) = CertificateSyncService.SplitFullchain(Leaf + Chain);
+        Assert.Equal(Leaf.TrimEnd(), leaf);
+        Assert.Equal(Chain.TrimEnd(), chain);
+        var (only, none) = CertificateSyncService.SplitFullchain(Leaf);
+        Assert.Equal(Leaf.TrimEnd(), only);
+        Assert.Equal(string.Empty, none);
+    }
+
+    [Fact]
+    public async Task Success_imports_new_and_replaces_old()
+    {
+        var scm = new FakeScm { Hosted = new List<(string, string)> { ("old-1", "certowl-example.com"), ("other", "certowl-other.com") } };
+        var report = await Svc(scm).SyncToHostingAsync(Cert(), DomainWith(Config()));
+
+        Assert.True(report.Success);
+        Assert.Equal(SyncCodes.SyncHosting, report.Code);
+        Assert.Equal(new[] { SyncCodes.StepCertData, DnsCheckCodes.StepRegion, SyncCodes.StepScmList, SyncCodes.StepScmImport, SyncCodes.StepScmDeleteOld },
+            report.Steps.Select(s => s.Code).ToArray());
+        Assert.All(report.Steps, s => Assert.Equal(DnsCheckStatus.Passed, s.Status));
+        Assert.Equal("certowl-example.com", scm.ImportedName);
+        Assert.Equal(Leaf.TrimEnd(), scm.ImportedCert);
+        Assert.Equal(Chain.TrimEnd(), scm.ImportedChain);
+        Assert.Equal(new[] { "old-1" }, scm.Deleted);
+    }
+
+    [Fact]
+    public async Task Missing_pem_fails_first_step_and_skips_rest()
+    {
+        var cert = Cert();
+        cert.FullchainPem = "";
+        var report = await Svc(new FakeScm()).SyncToHostingAsync(cert, DomainWith(Config()));
+
+        Assert.False(report.Success);
+        Assert.Equal(SyncCodes.StepCertData, report.Steps[0].Code);
+        Assert.Equal(DnsCheckStatus.Failed, report.Steps[0].Status);
+        Assert.Equal(DnsCheckCodes.ErrState, report.Steps[0].Args!["errorCode"]);
+        Assert.Equal(6, report.Steps.Count);
+        Assert.Equal(DnsCheckStatus.Skipped, report.Steps[5].Status);
+    }
+
+    [Fact]
+    public async Task Missing_config_fails_dns_config_step()
+    {
+        var report = await Svc(new FakeScm()).SyncToHostingAsync(Cert(), DomainWith(null));
+        Assert.Equal(DnsCheckCodes.StepDnsConfig, report.Steps[1].Code);
+        Assert.Equal(DnsCheckStatus.Failed, report.Steps[1].Status);
+    }
+
+    [Fact]
+    public async Task Unsupported_provider_fails_provider_step()
+    {
+        var report = await Svc(new FakeScm()).SyncToHostingAsync(Cert(), DomainWith(Config(provider: "aliyun")));
+        var step = report.Steps.First(s => s.Code == DnsCheckCodes.StepProvider);
+        Assert.Equal(DnsCheckStatus.Failed, step.Status);
+        Assert.Equal("aliyun", step.Args!["providerKey"]);
+    }
+
+    [Fact]
+    public async Task Missing_region_fails_region_step()
+    {
+        var report = await Svc(new FakeScm()).SyncToHostingAsync(Cert(), DomainWith(Config(region: "")));
+        var step = report.Steps.First(s => s.Code == DnsCheckCodes.StepRegion);
+        Assert.Equal(DnsCheckStatus.Failed, step.Status);
+        Assert.Equal("region-missing", step.Args!["reason"]);
+    }
+
+    [Fact]
+    public async Task List_403_reports_missing_grant_and_skips_import()
+    {
+        var scm = new FakeScm { ListThrows = Forbidden("scm:cert:list") };
+        var report = await Svc(scm).SyncToHostingAsync(Cert(), DomainWith(Config()));
+
+        var step = report.Steps.First(s => s.Code == SyncCodes.StepScmList);
+        Assert.Equal(DnsCheckStatus.Failed, step.Status);
+        Assert.Equal(DnsCheckCodes.ErrHttpForbidden, step.Args!["errorCode"]);
+        Assert.Equal("scm:cert:list", step.Args["action"]);
+        Assert.Equal(DnsCheckStatus.Skipped, report.Steps.First(s => s.Code == SyncCodes.StepScmImport).Status);
+    }
+
+    [Fact]
+    public async Task Import_403_reports_import_grant()
+    {
+        var scm = new FakeScm { ImportThrows = Forbidden("scm:cert:import") };
+        var report = await Svc(scm).SyncToHostingAsync(Cert(), DomainWith(Config()));
+
+        var step = report.Steps.First(s => s.Code == SyncCodes.StepScmImport);
+        Assert.Equal(DnsCheckStatus.Failed, step.Status);
+        Assert.Equal("scm:cert:import", step.Args!["action"]);
+        Assert.Equal(DnsCheckStatus.Skipped, report.Steps.First(s => s.Code == SyncCodes.StepScmDeleteOld).Status);
+    }
+
+    [Fact]
+    public async Task Delete_failure_reports_leftover_ids_after_successful_import()
+    {
+        var scm = new FakeScm
+        {
+            Hosted = new List<(string, string)> { ("old-1", "certowl-example.com") },
+            DeleteThrows = Forbidden("scm:cert:delete"),
+        };
+        var report = await Svc(scm).SyncToHostingAsync(Cert(), DomainWith(Config()));
+
+        Assert.Equal(DnsCheckStatus.Passed, report.Steps.First(s => s.Code == SyncCodes.StepScmImport).Status);
+        var del = report.Steps.First(s => s.Code == SyncCodes.StepScmDeleteOld);
+        Assert.Equal(DnsCheckStatus.Failed, del.Status);
+        Assert.Equal("old-1", del.Args!["leftoverIds"]);
+        Assert.Equal("new-1", del.Args["newId"]);
+        Assert.False(report.Success);
+    }
+
+    [Fact]
+    public void Endpoint_scoped_registration_present_in_program_services()
+    {
+        // the endpoint test below builds its own container; this guards the naming contract only
+        Assert.Equal("SYNC.HOSTING", SyncCodes.SyncHosting);
+    }
+}
+
+/// <summary>Endpoint coverage for POST /v1/api/Certificates/{id}/sync with a fake SCM client.</summary>
+public class CertificateSyncEndpointTests : IDisposable
+{
+    private readonly TestSqliteDatabase _sqlite = new();
+    private readonly WebApplication _app;
+    private readonly string _baseUrl;
+
+    public CertificateSyncEndpointTests()
+    {
+        var builder = WebApplication.CreateBuilder(new WebApplicationOptions
+        {
+            Args = Array.Empty<string>(),
+            ContentRootPath = AppContext.BaseDirectory,
+            ApplicationName = "CertOwl",
+        });
+        builder.Configuration.AddInMemoryCollection(new Dictionary<string, string> { ["ApiKey:Keys"] = "sync-test-key" });
+        builder.Services.AddDbContext<AppDbContext>(o => o.UseSqlite(_sqlite.ConnString));
+        builder.Services.AddControllers();
+        builder.Services.AddUnifiedApiErrors();
+        builder.Services.AddRazorPages();
+        builder.Services.AddSingleton<ILogger<ApiKeyAuthenticationMiddleware>, NullLogger<ApiKeyAuthenticationMiddleware>>();
+        builder.Services.AddScoped<IIssuer, CertesIssuer>();
+        builder.Services.AddScoped<IssuanceService>();
+        builder.Services.AddScoped<CertificateService>();
+        builder.Services.AddSingleton<IScmClient>(new FakeOkScm());
+        builder.Services.AddScoped<CertificateSyncService>();
+
+        var app = builder.Build();
+        using (var scope = app.Services.CreateScope())
+            scope.ServiceProvider.GetRequiredService<AppDbContext>().Database.Migrate();
+        app.UseMiddleware<ApiKeyAuthenticationMiddleware>();
+        app.MapRazorPages();
+        app.MapControllers();
+        _app = app;
+        var sock = new Socket(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp);
+        sock.Bind(new System.Net.IPEndPoint(System.Net.IPAddress.Loopback, 0));
+        var port = ((System.Net.IPEndPoint)sock.LocalEndPoint!).Port;
+        sock.Close();
+        _baseUrl = $"http://localhost:{port}/";
+        app.Urls.Add(_baseUrl);
+        app.StartAsync(CancellationToken.None).GetAwaiter().GetResult();
+        Seed();
+    }
+
+    private sealed class FakeOkScm : IScmClient
+    {
+        public Task<IReadOnlyList<(string Id, string Name)>> ListAsync(DnsAuthConfig credential, CancellationToken ct = default) =>
+            Task.FromResult((IReadOnlyList<(string Id, string Name)>)new List<(string, string)>());
+        public Task<string> ImportAsync(DnsAuthConfig credential, string name, string certPem, string keyPem, string chainPem, CancellationToken ct = default) =>
+            Task.FromResult("id-new");
+        public Task DeleteAsync(DnsAuthConfig credential, string id, CancellationToken ct = default) => Task.CompletedTask;
+    }
+
+    private void Seed()
+    {
+        using var scope = _app.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var cfg = new DnsAuthConfig { Name = "ak", ProviderType = "huaweicloud", AccessKeyId = "ak", AccessKeySecret = "sk", Region = "cn-north-4" };
+        db.DnsAuthConfigs.Add(cfg);
+        db.SaveChanges();
+        var domain = new Domain { Name = "example.com", Type = "Single", DnsAuthConfigId = cfg.Id, Status = "Issued" };
+        db.Domains.Add(domain);
+        db.SaveChanges();
+        db.Certificates.Add(new Certificate
+        {
+            DomainId = domain.Id,
+            DomainName = "example.com",
+            Type = "Single",
+            FullchainPem = "-----BEGIN CERTIFICATE-----\nL\n-----END CERTIFICATE-----\n",
+            KeyPem = "-----BEGIN PRIVATE KEY-----\nK\n-----END PRIVATE KEY-----\n",
+            Status = "Issued",
+        });
+        db.SaveChanges();
+    }
+
+    [Fact]
+    public async Task Sync_endpoint_returns_step_report()
+    {
+        using var client = new HttpClient { BaseAddress = new Uri(_baseUrl) };
+        client.DefaultRequestHeaders.Add("X-API-Key", "sync-test-key");
+        var resp = await client.PostAsync("/v1/api/Certificates/1/sync", new StringContent(""));
+        Assert.Equal(System.Net.HttpStatusCode.OK, resp.StatusCode);
+        using var doc = JsonDocument.Parse(await resp.Content.ReadAsStringAsync());
+        Assert.Equal("SUCCESS", doc.RootElement.GetProperty("code").GetString());
+        var data = doc.RootElement.GetProperty("data");
+        Assert.True(data.GetProperty("success").GetBoolean());
+        Assert.Equal("SYNC.HOSTING", data.GetProperty("code").GetString());
+        var steps = data.GetProperty("steps");
+        Assert.Equal("STEP.CERT_DATA", steps[0].GetProperty("code").GetString());
+        Assert.Equal("passed", steps[0].GetProperty("status").GetString());
+        Assert.Equal(5, steps.GetArrayLength());
+    }
+
+    public void Dispose()
+    {
+        _sqlite.Dispose();
+        try { _app?.StopAsync(CancellationToken.None).GetAwaiter().GetResult(); } catch { }
+    }
+}

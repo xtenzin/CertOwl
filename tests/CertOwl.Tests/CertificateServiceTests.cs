@@ -46,6 +46,8 @@ public class CertificateServiceTests : System.IDisposable
         builder.Services.AddScoped<CertOwl.Services.IIssuer, CertOwl.Services.CertesIssuer>();
         builder.Services.AddScoped<IssuanceService>();
         builder.Services.AddScoped<CertificateService>();
+        builder.Services.AddScoped<IScmClient, HuaweiCloudScmClient>();
+        builder.Services.AddScoped<CertificateSyncService>();
 
         var app = builder.Build();
 

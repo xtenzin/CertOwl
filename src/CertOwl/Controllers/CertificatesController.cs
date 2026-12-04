@@ -15,12 +15,14 @@ public class CertificatesController : ControllerBase
     private readonly AppDbContext _db;
     private readonly ILogger<CertificatesController> _logger;
     private readonly CertificateService _certService;
+    private readonly CertificateSyncService _syncService;
 
-    public CertificatesController(AppDbContext db, ILogger<CertificatesController> logger, CertificateService certService)
+    public CertificatesController(AppDbContext db, ILogger<CertificatesController> logger, CertificateService certService, CertificateSyncService syncService)
     {
         _db = db;
         _logger = logger;
         _certService = certService;
+        _syncService = syncService;
     }
 
     // GET /v1/api/Certificates
@@ -84,6 +86,23 @@ public class CertificatesController : ControllerBase
             return Ok(new { code = "SUCCESS", message = "ok", data = new { certificateId = id, result = "success", message = result.Message } });
         else
             return Ok(new { code = "FAILURE", message = result.Message, data = new { certificateId = id, result = "failure", message = result.Message } });
+    }
+
+    // POST /v1/api/Certificates/{id}/sync
+    /// <summary>Syncs the certificate to the domain provider's certificate hosting; returns a step report (codes + args).</summary>
+    [HttpPost("{id}/sync")]
+    public async Task<IActionResult> Sync(int id)
+    {
+        var cert = await _db.Certificates.FindAsync(id);
+        if (cert == null)
+            return NotFound(new { code = 404, message = Rcodes.Msg(Rcodes.CertNotFound, "certificate not found."), data = (object)null });
+        var domain = await _db.Domains.Include(d => d.DnsAuthConfig).FirstOrDefaultAsync(d => d.Id == cert.DomainId);
+        if (domain == null)
+            return NotFound(new { code = 404, message = Rcodes.Msg(Rcodes.DomainNotFound, "domain not found."), data = (object)null });
+
+        var report = await _syncService.SyncToHostingAsync(cert, domain);
+        _logger.LogInformation("Certificate id={Id} hosting sync finished, success={Success}", id, report.Success);
+        return Ok(new { code = "SUCCESS", message = "ok", data = DnsCheckReportResponse.From(report) });
     }
 
     // GET /v1/api/Certificates/{id}/download

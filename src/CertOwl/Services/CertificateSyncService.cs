@@ -1,0 +1,207 @@
+using CertOwl.Models;
+using Microsoft.Extensions.Logging;
+
+namespace CertOwl.Services;
+
+/// <summary>
+/// Syncs an issued certificate to the cloud provider's certificate hosting.
+/// Emits a step report in the same shape as DNS checks (business codes + args, no wording).
+/// The SCM has no update call, so the flow is: list hosted certificates by name, import the
+/// new version, delete the replaced ones. A failed delete does not undo a successful import —
+/// the report shows the leftover ids so the user can clean up.
+/// Huawei Cloud today; the provider gate mirrors the DNS provider registry.
+/// </summary>
+public class CertificateSyncService
+{
+    private const string SupportedProvider = "huaweicloud";
+
+    private readonly IScmClient _scm;
+    private readonly ILogger<CertificateSyncService> _logger;
+
+    /// <summary>Constructor.</summary>
+    /// <param name="scm">Certificate hosting client.</param>
+    /// <param name="logger">Logger.</param>
+    public CertificateSyncService(IScmClient scm, ILogger<CertificateSyncService> logger)
+    {
+        _scm = scm;
+        _logger = logger;
+    }
+
+    /// <summary>Syncs one certificate to hosting of its domain's provider.</summary>
+    /// <param name="cert">Certificate entity (PEM contents loaded).</param>
+    /// <param name="domain">Domain entity with DnsAuthConfig loaded.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>Step report; report code <see cref="SyncCodes.SyncHosting"/>.</returns>
+    public async Task<DnsCheckReport> SyncToHostingAsync(Certificate cert, Domain domain, CancellationToken ct = default)
+    {
+        var name = SyncCodes.ScmCertName(domain.Name);
+        var args = new Dictionary<string, string>
+        {
+            ["domain"] = domain.Name,
+            ["certName"] = name,
+            ["certId"] = cert.Id.ToString(),
+        };
+        var steps = new List<DnsCheckStep>();
+        void SkipRest(params string[] codes) =>
+            steps.AddRange(codes.Select(c => new DnsCheckStep(c, DnsCheckStatus.Skipped)));
+
+        // 1. PEM data present
+        if (string.IsNullOrWhiteSpace(cert.FullchainPem) || string.IsNullOrWhiteSpace(cert.KeyPem))
+        {
+            steps.Add(new DnsCheckStep(SyncCodes.StepCertData, DnsCheckStatus.Failed, new Dictionary<string, string>
+            {
+                ["errorCode"] = DnsCheckCodes.ErrState,
+                ["reason"] = "pem-missing",
+            }));
+            SkipRest(DnsCheckCodes.StepDnsConfig, DnsCheckCodes.StepRegion, SyncCodes.StepScmList, SyncCodes.StepScmImport, SyncCodes.StepScmDeleteOld);
+            return new DnsCheckReport(SyncCodes.SyncHosting, steps, args);
+        }
+        steps.Add(new DnsCheckStep(SyncCodes.StepCertData, DnsCheckStatus.Passed, new Dictionary<string, string>
+        {
+            ["expiresAt"] = cert.ExpiresAt.ToString("yyyy-MM-dd"),
+            ["issuedAt"] = cert.IssuedAt.ToString("yyyy-MM-dd"),
+        }));
+
+        // 2. credential config + provider gate
+        var config = domain.DnsAuthConfig;
+        if (config == null)
+        {
+            steps.Add(new DnsCheckStep(DnsCheckCodes.StepDnsConfig, DnsCheckStatus.Failed));
+            SkipRest(DnsCheckCodes.StepRegion, SyncCodes.StepScmList, SyncCodes.StepScmImport, SyncCodes.StepScmDeleteOld);
+            return new DnsCheckReport(SyncCodes.SyncHosting, steps, args);
+        }
+        args["configName"] = string.IsNullOrWhiteSpace(config.Name) ? $"#{config.Id}" : config.Name;
+        args["provider"] = DnsProviderRegistry.GetDisplayName(config.ProviderType);
+        if (!string.Equals(config.ProviderType, SupportedProvider, StringComparison.OrdinalIgnoreCase))
+        {
+            steps.Add(new DnsCheckStep(DnsCheckCodes.StepProvider, DnsCheckStatus.Failed, new Dictionary<string, string>
+            {
+                ["providerKey"] = config.ProviderType,
+                ["provider"] = args["provider"],
+            }));
+            SkipRest(DnsCheckCodes.StepRegion, SyncCodes.StepScmList, SyncCodes.StepScmImport, SyncCodes.StepScmDeleteOld);
+            return new DnsCheckReport(SyncCodes.SyncHosting, steps, args);
+        }
+
+        // 3. region / client build
+        if (string.IsNullOrWhiteSpace(config.Region))
+        {
+            steps.Add(new DnsCheckStep(DnsCheckCodes.StepRegion, DnsCheckStatus.Failed, new Dictionary<string, string>
+            {
+                ["errorCode"] = DnsCheckCodes.ErrState,
+                ["reason"] = "region-missing",
+                ["provider"] = args["provider"],
+            }));
+            SkipRest(SyncCodes.StepScmList, SyncCodes.StepScmImport, SyncCodes.StepScmDeleteOld);
+            return new DnsCheckReport(SyncCodes.SyncHosting, steps, args);
+        }
+        steps.Add(new DnsCheckStep(DnsCheckCodes.StepRegion, DnsCheckStatus.Passed, new Dictionary<string, string>
+        {
+            ["region"] = config.Region.Trim(),
+            ["provider"] = args["provider"],
+        }));
+
+        // 4. list hosted certificates (find the previous versions of this name)
+        IReadOnlyList<(string Id, string Name)> hosted;
+        try
+        {
+            hosted = await _scm.ListAsync(config, ct);
+            var oldIds = hosted.Where(c => string.Equals(c.Name, name, StringComparison.OrdinalIgnoreCase)).Select(c => c.Id).ToList();
+            var listArgs = new Dictionary<string, string> { ["certName"] = name, ["total"] = hosted.Count.ToString() };
+            if (oldIds.Count > 0)
+                listArgs["oldIds"] = string.Join(", ", oldIds);
+            steps.Add(new DnsCheckStep(SyncCodes.StepScmList, DnsCheckStatus.Passed, listArgs));
+        }
+        catch (Exception e)
+        {
+            var (_, listErrArgs) = HuaweiCloudDnsProvider.DescribeError(e, config.Region, "scm:cert:list");
+            steps.Add(new DnsCheckStep(SyncCodes.StepScmList, DnsCheckStatus.Failed, listErrArgs));
+            SkipRest(SyncCodes.StepScmImport, SyncCodes.StepScmDeleteOld);
+            return new DnsCheckReport(SyncCodes.SyncHosting, steps, args);
+        }
+
+        // 5. import the new version
+        string newId;
+        try
+        {
+            var (leaf, chain) = SplitFullchain(cert.FullchainPem);
+            newId = await _scm.ImportAsync(config, name, leaf, cert.KeyPem, chain, ct);
+            steps.Add(new DnsCheckStep(SyncCodes.StepScmImport, DnsCheckStatus.Passed, new Dictionary<string, string>
+            {
+                ["certName"] = name,
+                ["newId"] = newId,
+            }));
+        }
+        catch (Exception e)
+        {
+            var (_, importArgs) = HuaweiCloudDnsProvider.DescribeError(e, config.Region, "scm:cert:import");
+            steps.Add(new DnsCheckStep(SyncCodes.StepScmImport, DnsCheckStatus.Failed, importArgs));
+            SkipRest(SyncCodes.StepScmDeleteOld);
+            return new DnsCheckReport(SyncCodes.SyncHosting, steps, args);
+        }
+
+        // 6. delete replaced versions (import already succeeded: a failure here is reported, not fatal)
+        var replaced = hosted.Where(c => string.Equals(c.Name, name, StringComparison.OrdinalIgnoreCase)).Select(c => c.Id).ToList();
+        if (replaced.Count == 0)
+        {
+            steps.Add(new DnsCheckStep(SyncCodes.StepScmDeleteOld, DnsCheckStatus.Passed, new Dictionary<string, string>
+            {
+                ["certName"] = name,
+                ["replaced"] = "0",
+            }));
+            _logger.LogInformation("Synced certificate {Domain} to hosting as {Name} (id={Id})", domain.Name, name, newId);
+            return new DnsCheckReport(SyncCodes.SyncHosting, steps, args);
+        }
+        var failedDelete = new List<string>();
+        foreach (var oldId in replaced)
+        {
+            try
+            {
+                await _scm.DeleteAsync(config, oldId, ct);
+            }
+            catch (Exception e)
+            {
+                failedDelete.Add(oldId);
+                _logger.LogWarning("Synced {Domain} to hosting (new id={NewId}) but failed to delete old id={OldId}", domain.Name, newId, oldId);
+                _ = e;
+            }
+        }
+        if (failedDelete.Count == 0)
+        {
+            steps.Add(new DnsCheckStep(SyncCodes.StepScmDeleteOld, DnsCheckStatus.Passed, new Dictionary<string, string>
+            {
+                ["certName"] = name,
+                ["replaced"] = replaced.Count.ToString(),
+            }));
+            _logger.LogInformation("Synced certificate {Domain} to hosting as {Name} (new id={Id}, replaced {Count})", domain.Name, name, newId, replaced.Count);
+        }
+        else
+        {
+            var delArgs = new Dictionary<string, string>
+            {
+                ["errorCode"] = DnsCheckCodes.ErrHttpForbidden,
+                ["certName"] = name,
+                ["newId"] = newId,
+                ["leftoverIds"] = string.Join(", ", failedDelete),
+                ["action"] = "scm:cert:delete",
+            };
+            steps.Add(new DnsCheckStep(SyncCodes.StepScmDeleteOld, DnsCheckStatus.Failed, delArgs));
+        }
+        return new DnsCheckReport(SyncCodes.SyncHosting, steps, args);
+    }
+
+    /// <summary>Splits a fullchain into (leaf, chain); chain is empty when the file holds a single certificate.</summary>
+    /// <param name="fullchain">fullchain.pem contents.</param>
+    /// <returns>Leaf certificate and remaining chain.</returns>
+    public static (string Leaf, string Chain) SplitFullchain(string fullchain)
+    {
+        const string begin = "-----BEGIN CERTIFICATE-----";
+        var first = fullchain.IndexOf(begin, StringComparison.Ordinal);
+        if (first < 0)
+            return (fullchain, string.Empty);
+        var second = fullchain.IndexOf(begin, first + begin.Length, StringComparison.Ordinal);
+        if (second < 0)
+            return (fullchain.TrimEnd(), string.Empty);
+        return (fullchain[..second].TrimEnd(), fullchain[second..].TrimEnd());
+    }
+}
