@@ -5,6 +5,42 @@
     var secretKeepBlank = !string.IsNullOrEmpty((string)ViewData["SecretPlaceholder"]);
 }
 <div id="formError"></div>
+@* Grant guidance for Huawei Cloud: the one policy template covering all three features
+   (DNS validation, hosting sync, CDN update). Shown only while the provider is huaweicloud.
+   The policy JSON itself is identical in both languages, so it is plain markup. *@
+<div id="hwGuide" class="alert alert-info d-none">
+    <div class="d-flex justify-content-between align-items-center mb-1">
+        <strong data-i18n="dnsconfigs.form.guideTitle">华为云授权引导</strong>
+        <button type="button" class="btn btn-sm btn-outline-primary" data-copy-policy data-i18n="dnsconfigs.form.guideCopy">复制策略</button>
+    </div>
+    <p class="small mb-2" data-i18n="dnsconfigs.form.guideIntro">CertOwl 只需要下面这一组最小授权：云解析 DNS（域名验证）、证书托管 SCM（同步）、CDN（HTTPS 证书更新）。在华为云 IAM「权限 → 创建权限策略（JSON 脚本）」粘贴下方模板，绑定给专用于 CertOwl 的 IAM 用户，再把该用户的 AK/SK 填到此处。</p>
+    <pre id="hwPolicyJson" class="small mb-2 bg-white border rounded p-2">{
+  "Version": "5.0",
+  "Statement": [
+    {
+      "Effect": "Allow",
+      "Action": [
+        "dns:zone:list",
+        "dns:recordset:list",
+        "dns:recordset:create",
+        "dns:recordset:update",
+        "dns:recordset:delete",
+        "scm:cert:get",
+        "scm:cert:list",
+        "scm:cert:import",
+        "scm:cert:upload",
+        "scm:cert:delete",
+        "cdn:configuration:queryDomainList",
+        "cdn:configuration:batchModifyHttpsConf"
+      ],
+      "Resource": ["*"]
+    }
+  ]
+}</pre>
+    <p class="small mb-1" data-i18n="dnsconfigs.form.guideEndpoints">端点：dns / iam / scm 走你在「区域」里填的值（如 cn-north-4）；CDN 是全局端点 cdn.myhuaweicloud.com，与区域无关。内网服务器请在出网防火墙放通这些域名。</p>
+    <p class="small mb-1" data-i18n="dnsconfigs.form.guideSecret">建议为 CertOwl 建专用 IAM 子账号，只授予上述最小权限；密钥不进仓库、日志和聊天消息。</p>
+    <p class="small mb-0" data-i18n="dnsconfigs.form.guideVerify">保存后可到域名页用「DNS 检查」、证书页用「同步到云托管」「CDN 证书更新」逐项验证；缺哪条权限，报告会点名对应的 action 让你去补。</p>
+</div>
 <form id="configForm" novalidate>
     <div class="mb-3">
         <label for="ProviderType" class="form-label" data-i18n="dnsconfigs.form.provider">DNS 服务商</label>
@@ -43,6 +79,11 @@ window.DnsConfigForm = {
             document.getElementById('InputRegion').value = c.region || '';
             document.getElementById('AccessKeyId').value = c.accessKeyId || '';
         }
+        // the guide is Huawei-Cloud-specific: follow the provider selection
+        var guide = document.getElementById('hwGuide');
+        var syncGuide = function () { guide.classList.toggle('d-none', sel.value.toLowerCase() !== 'huaweicloud'); };
+        sel.addEventListener('change', syncGuide);
+        syncGuide();
     },
     read: function () {
         return {
@@ -63,6 +104,23 @@ window.DnsConfigForm = {
     bind: function (secretRequired, save) {
         var form = document.getElementById('configForm');
         var errorBox = document.getElementById('formError');
+        var copyBtn = document.querySelector('#hwGuide [data-copy-policy]');
+        if (copyBtn) copyBtn.addEventListener('click', async function () {
+            var text = document.getElementById('hwPolicyJson').textContent;
+            try {
+                await navigator.clipboard.writeText(text);
+            } catch (e) {
+                // clipboard API needs a secure context; fall back to a temporary textarea
+                var ta = document.createElement('textarea');
+                ta.value = text;
+                document.body.appendChild(ta);
+                ta.select();
+                document.execCommand('copy');
+                ta.remove();
+            }
+            copyBtn.textContent = CertOwl.t('dnsconfigs.form.guideCopied');
+            setTimeout(function () { copyBtn.textContent = CertOwl.t('dnsconfigs.form.guideCopy'); }, 1500);
+        });
         form.addEventListener('submit', async function (e) {
             e.preventDefault();
             var d = DnsConfigForm.read();
@@ -96,6 +154,25 @@ CertOwl.addMsgs({
     'dnsconfigs.form.validateRequired': { zh: '服务商、Access Key ID 和名称为必填。', en: 'Provider, Access Key ID and name are required.' },
     'dnsconfigs.form.validateRegionRequired': { zh: '华为云 DNS 认证必须填写区域。', en: 'Huawei Cloud DNS requires a region.' },
     'dnsconfigs.form.saving': { zh: '保存中…', en: 'Saving…' },
-    'dnsconfigs.form.saveFailed': { zh: '保存失败：', en: 'Save failed: ' }
+    'dnsconfigs.form.saveFailed': { zh: '保存失败：', en: 'Save failed: ' },
+    'dnsconfigs.form.guideTitle': { zh: '华为云授权引导', en: 'Huawei Cloud grant guidance' },
+    'dnsconfigs.form.guideCopy': { zh: '复制策略', en: 'Copy policy' },
+    'dnsconfigs.form.guideCopied': { zh: '已复制', en: 'Copied' },
+    'dnsconfigs.form.guideIntro': {
+        zh: 'CertOwl 只需要下面这一组最小授权：云解析 DNS（域名验证）、证书托管 SCM（同步）、CDN（HTTPS 证书更新）。在华为云 IAM「权限 → 创建权限策略（JSON 脚本）」粘贴下方模板，绑定给专用于 CertOwl 的 IAM 用户，再把该用户的 AK/SK 填到此处。',
+        en: 'CertOwl needs only this minimum grant set: DNS (domain validation), certificate hosting SCM (sync) and CDN (HTTPS certificate update). Create a custom policy from the JSON script in the Huawei Cloud IAM console, paste the template below, attach it to a dedicated IAM user for CertOwl, then use that user\'s AK/SK here.'
+    },
+    'dnsconfigs.form.guideEndpoints': {
+        zh: '端点：dns / iam / scm 走你在「区域」里填的值（如 cn-north-4）；CDN 是全局端点 cdn.myhuaweicloud.com，与区域无关。内网服务器请在出网防火墙放通这些域名。',
+        en: 'Endpoints: dns / iam / scm use the region you fill in (e.g. cn-north-4); CDN uses the global endpoint cdn.myhuaweicloud.com, independent of the region. On a restricted network, allow these domains in the server egress firewall.'
+    },
+    'dnsconfigs.form.guideSecret': {
+        zh: '建议为 CertOwl 建专用 IAM 子账号，只授予上述最小权限；密钥不进仓库、日志和聊天消息。',
+        en: 'Create a dedicated IAM sub-account for CertOwl with only the minimum grants above; keep keys out of the repo, logs and chat messages.'
+    },
+    'dnsconfigs.form.guideVerify': {
+        zh: '保存后可到域名页用「DNS 检查」、证书页用「同步到云托管」「CDN 证书更新」逐项验证；缺哪条权限，报告会点名对应的 action 让你去补。',
+        en: 'After saving, verify step by step: "DNS check" on the domain page, "Sync to hosting" and "CDN certificate update" on the certificate page; a missing grant is reported with the exact action name to add.'
+    }
 });
 </script>
