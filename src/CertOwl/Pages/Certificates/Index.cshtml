@@ -20,6 +20,7 @@
     </thead>
     <tbody id="certRows"><tr><td colspan="9" class="text-muted" data-i18n="certs.loading">加载中…</td></tr></tbody>
 </table>
+<div id="pager"></div>
 
 @* view modal: on open, fetches GET /v1/api/certificates/{id} to populate *@
 <div class="modal fade" id="certModal" tabindex="-1" aria-labelledby="certModalLabel" aria-hidden="true">
@@ -108,6 +109,8 @@ CertOwl.addMsgs({
 (function () {
     var C = CertOwl;
     var tbody = document.getElementById('certRows');
+    var pagerBox = document.getElementById('pager');
+    var pg = { page: 1, size: C.pagerState('Certificates'), total: 0 };
     var message = document.getElementById('certMessage');
     var modalEl = document.getElementById('certModal');
     var modal = new bootstrap.Modal(modalEl);
@@ -116,7 +119,9 @@ CertOwl.addMsgs({
 
     async function load() {
         try {
-            var certs = (await C.get('/certificates?page_size=50')).data.items;
+            var resp = await C.get('/certificates?page=' + pg.page + '&page_size=' + pg.size);
+            pg.total = resp.data.total;
+            var certs = resp.data.items;
             tbody.innerHTML = certs.length ? certs.map(function (c) {
                 return '<tr><td>' + c.id + '</td><td>' + C.h(c.domainName) + '</td><td>' + C.h(c.type) + '</td><td>'
                     + C.h(c.issuer) + '</td><td>' + C.h(C.fmtDate(c.issuedAt)) + '</td><td>' + C.h(C.fmtDate(c.expiresAt)) + '</td><td>'
@@ -128,6 +133,7 @@ CertOwl.addMsgs({
                     + '</td></tr>';
             }).join('') : '<tr><td colspan="9" class="text-muted">' + C.t('certs.empty') + '</td></tr>';
         } catch (err) { C.tableError(tbody, 9, err); }
+        C.pager(pagerBox, 'Certificates', pg, function (p, s) { pg.page = p; pg.size = s; load(); });
     }
 
     function infoRow(label, valueHtml) {

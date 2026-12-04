@@ -15,6 +15,7 @@
     </thead>
     <tbody id="logRows"><tr><td colspan="6" class="text-muted" data-i18n="logs.loading">加载中…</td></tr></tbody>
 </table>
+<div id="pager"></div>
 
 @section Scripts {
 <script>
@@ -32,15 +33,23 @@ CertOwl.addMsgs({
 (async function () {
     var C = CertOwl;
     var tbody = document.getElementById('logRows');
-    try {
-        var logs = (await C.get('/activitylogs?page_size=100')).data.items;
-        tbody.innerHTML = logs.length ? logs.map(function (l) {
-            return '<tr><td>' + C.h(C.fmt(l.createdAt, true)) + '</td><td>' + C.h(l.actionType) + '</td><td>'
-                + C.resultBadge(l.result) + '</td><td>' + C.h(l.ipAddress || '-') + '</td><td>'
-                + C.h(l.apiKeyMask || '-') + '</td><td>'
-                + C.h(l.errorMessage || '-') + '</td></tr>';
-        }).join('') : '<tr><td colspan="6" class="text-muted">' + C.t('logs.empty') + '</td></tr>';
-    } catch (err) { C.tableError(tbody, 6, err); }
+    var pagerBox = document.getElementById('pager');
+    var pg = { page: 1, size: C.pagerState('ActivityLogs'), total: 0 };
+    async function load() {
+        try {
+            var resp = await C.get('/activitylogs?page=' + pg.page + '&page_size=' + pg.size);
+            pg.total = resp.data.total;
+            var logs = resp.data.items;
+            tbody.innerHTML = logs.length ? logs.map(function (l) {
+                return '<tr><td>' + C.h(C.fmt(l.createdAt, true)) + '</td><td>' + C.h(l.actionType) + '</td><td>'
+                    + C.resultBadge(l.result) + '</td><td>' + C.h(l.ipAddress || '-') + '</td><td>'
+                    + C.h(l.apiKeyMask || '-') + '</td><td>'
+                    + C.h(l.errorMessage || '-') + '</td></tr>';
+            }).join('') : '<tr><td colspan="6" class="text-muted">' + C.t('logs.empty') + '</td></tr>';
+        } catch (err) { C.tableError(tbody, 6, err); }
+        C.pager(pagerBox, 'ActivityLogs', pg, function (p, s) { pg.page = p; pg.size = s; load(); });
+    }
+    load();
 })();
 </script>
 }

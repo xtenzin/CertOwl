@@ -27,6 +27,11 @@
         'nav.logs': { zh: '行为日志', en: 'Activity Log' },
         'nav.logout': { zh: '重新登录', en: 'Sign in again' },
 
+        'pager.prev': { zh: '上一页', en: 'Prev' },
+        'pager.next': { zh: '下一页', en: 'Next' },
+        'pager.info': { zh: '共 {total} 条 · 第 {page}/{pages} 页', en: '{total} entries · page {page}/{pages}' },
+        'pager.size': { zh: '每页', en: 'Per page' },
+
         'common.authExpired': { zh: 'API KEY 无效或已失效，请重新登录。', en: 'API key is invalid or expired, please sign in again.' },
         'common.httpFailed': { zh: '请求失败（HTTP {status}）', en: 'Request failed (HTTP {status})' },
         'common.tableLoadFailed': { zh: '加载失败：', en: 'Load failed: ' },
@@ -712,6 +717,49 @@
         finally { button.disabled = false; button.textContent = original; }
     }
 
+    // ---------- list pagination (shared component) ----------
+    var PAGER_SIZES = [10, 15, 30, 50, 100];
+    var PSIZE_PREFIX = 'co.psize.';
+
+    /** Stored page size for a list section; falls back to 10. */
+    function pagerState(section) {
+        var n = parseInt(localStorage.getItem(PSIZE_PREFIX + section), 10);
+        return PAGER_SIZES.indexOf(n) >= 0 ? n : 10;
+    }
+
+    /**
+     * Render a pagination bar into a container: prev/next, position, and a page-size select.
+     * onGo(page, size) must refetch; a size change resets to page 1 and persists per section.
+     * @param {HTMLElement} container the bar's div
+     * @param {string} section stable id for persistence, e.g. 'Domains'
+     * @param {object} state { page, total, size } from the list API response
+     * @param {function} onGo called with the new (page, size)
+     */
+    function pager(container, section, state, onGo) {
+        var pages = Math.max(1, Math.ceil(state.total / state.size));
+        var page = Math.min(Math.max(1, state.page), pages);
+        var opts = PAGER_SIZES.map(function (n) {
+            return '<option value="' + n + '"' + (n === state.size ? ' selected' : '') + '>' + n + '</option>';
+        }).join('');
+        container.innerHTML = '<div class="d-flex flex-wrap align-items-center gap-2">'
+            + '<button type="button" class="btn btn-sm btn-outline-secondary" data-pg="prev"' + (page <= 1 ? ' disabled' : '') + '>' + t('pager.prev') + '</button>'
+            + '<button type="button" class="btn btn-sm btn-outline-secondary" data-pg="next"' + (page >= pages ? ' disabled' : '') + '>' + t('pager.next') + '</button>'
+            + '<span class="text-muted small">' + fill(t('pager.info'), { total: state.total, page: page, pages: pages }) + '</span>'
+            + '<span class="text-muted small ms-auto">' + t('pager.size')
+            + ' <select class="form-select form-select-sm d-inline-block w-auto" data-pg="size">' + opts + '</select></span>'
+            + '</div>';
+        container.querySelectorAll('button[data-pg]').forEach(function (b) {
+            b.addEventListener('click', function () {
+                onGo(page + (b.getAttribute('data-pg') === 'next' ? 1 : -1), state.size);
+            });
+        });
+        container.querySelector('select[data-pg="size"]').addEventListener('change', function (e) {
+            var n = parseInt(e.target.value, 10);
+            localStorage.setItem(PSIZE_PREFIX + section, String(n));
+            onGo(1, n);
+        });
+    }
+
     // Static text in the page body is translated once the DOM is ready; page scripts registered
     // their own messages by then (they run inline, before DOMContentLoaded fires).
     document.addEventListener('DOMContentLoaded', function () {
@@ -729,6 +777,7 @@
         h: h, parseUtc: parseUtc, fmt: fmt, fmtDate: fmtDate, maskKey: maskKey,
         statusBadge: statusBadge, resultBadge: resultBadge, showAlert: showAlert, tableError: tableError,
         providerLabel: providerLabel, renderDnsCheckReport: renderDnsCheckReport, withBusy: withBusy,
+        pager: pager, pagerState: pagerState,
         localizeErrorText: localizeErrorText,
         lang: function () { return lang; }, t: t, addMsgs: addMsgs, applyI18n: applyI18n, setLang: setLang
     };

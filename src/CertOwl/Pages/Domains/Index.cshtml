@@ -21,6 +21,7 @@
     </thead>
     <tbody id="domainRows"><tr><td colspan="7" class="text-muted" data-i18n="domains.index.loading">加载中…</td></tr></tbody>
 </table>
+<div id="pager"></div>
 
 @* Re-issuance confirmation modal shown when a certificate already exists, displaying the expiry time *@
 <div class="modal fade" id="issueModal" tabindex="-1" aria-labelledby="issueModalLabel" aria-hidden="true">
@@ -80,16 +81,19 @@ CertOwl.addMsgs({
     var tbody = document.getElementById('domainRows');
     var reportBox = document.getElementById('checkReport');
     var issueBox = document.getElementById('issueMessage');
+    var pagerBox = document.getElementById('pager');
     var modal = new bootstrap.Modal(document.getElementById('issueModal'));
     var domains = {}, latestCerts = {}, pendingIssue = null;
+    // pagination state for this list only; lookup lists (configs, certs) are fetched in full on purpose
+    var pg = { page: 1, size: C.pagerState('Domains'), total: 0 };
 
     async function load() {
         try {
             var results = await Promise.all([
                 C.get('/dnsproviders'),
-                C.get('/dnsauthconfigs?page_size=100'),
-                C.get('/domains?page_size=50'),
-                C.get('/certificates?page_size=100')
+                C.get('/dnsauthconfigs'),
+                C.get('/domains?page=' + pg.page + '&page_size=' + pg.size),
+                C.get('/certificates')
             ]);
             var providerNames = {}, configs = {};
             results[0].data.items.forEach(function (p) { providerNames[p.name] = C.providerLabel(p.name) || p.displayName; });
@@ -101,6 +105,7 @@ CertOwl.addMsgs({
             });
             domains = {};
             var list = results[2].data.items;
+            pg.total = results[2].data.total;
             tbody.innerHTML = list.length ? list.map(function (d) {
                 domains[d.id] = d;
                 var cfg = configs[d.dnsAuthConfigId];
@@ -114,6 +119,7 @@ CertOwl.addMsgs({
                     + '</td></tr>';
             }).join('') : '<tr><td colspan="7" class="text-muted">' + C.t('domains.index.empty') + '</td></tr>';
         } catch (err) { C.tableError(tbody, 7, err); }
+        C.pager(pagerBox, 'Domains', pg, function (p, s) { pg.page = p; pg.size = s; load(); });
     }
 
     // With an existing certificate call the renew endpoint; without one call the issue endpoint

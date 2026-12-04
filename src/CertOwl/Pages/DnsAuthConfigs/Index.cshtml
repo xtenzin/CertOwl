@@ -19,6 +19,7 @@
     </thead>
     <tbody id="configRows"><tr><td colspan="6" class="text-muted" data-i18n="dnsconfigs.index.loading">加载中…</td></tr></tbody>
 </table>
+<div id="pager"></div>
 
 @section Scripts {
 <script>
@@ -44,11 +45,15 @@ CertOwl.addMsgs({
     var C = CertOwl;
     var tbody = document.getElementById('configRows');
     var reportBox = document.getElementById('checkReport');
+    var pagerBox = document.getElementById('pager');
+    var pg = { page: 1, size: C.pagerState('DnsAuthConfigs'), total: 0 };
 
+    async function load() {
     try {
-        var results = await Promise.all([C.get('/dnsproviders'), C.get('/dnsauthconfigs?page_size=50')]);
+        var results = await Promise.all([C.get('/dnsproviders'), C.get('/dnsauthconfigs?page=' + pg.page + '&page_size=' + pg.size)]);
         var providerNames = {};
         results[0].data.items.forEach(function (p) { providerNames[p.name] = C.providerLabel(p.name) || p.displayName; });
+        pg.total = results[1].data.total;
         var configs = results[1].data.items;
         tbody.innerHTML = configs.length ? configs.map(function (c) {
             return '<tr><td>' + C.h(c.name || '-') + '</td><td>' + C.h(providerNames[c.providerType] || c.providerType) + '</td><td>'
@@ -59,6 +64,9 @@ CertOwl.addMsgs({
                 + '</td></tr>';
         }).join('') : '<tr><td colspan="6" class="text-muted">' + C.t('dnsconfigs.index.empty') + '</td></tr>';
     } catch (err) { C.tableError(tbody, 6, err); }
+    C.pager(pagerBox, 'DnsAuthConfigs', pg, function (p, s) { pg.page = p; pg.size = s; load(); });
+    }
+    load();
 
     // The test calls the cloud provider API and may take a few seconds; disable the button while running to avoid double clicks
     tbody.addEventListener('click', async function (e) {

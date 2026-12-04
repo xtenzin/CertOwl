@@ -82,18 +82,16 @@ public class DnsAuthConfigsController : ControllerBase
 
     // GET /v1/api/DnsAuthConfigs
     [HttpGet]
-    public async Task<IActionResult> List([FromQuery] int page = 1, [FromQuery] int page_size = 20)
+    public async Task<IActionResult> List([FromQuery] int? page = null, [FromQuery] int? page_size = null)
     {
-        if (page < 1) page = 1;
-        if (page_size < 1 || page_size > 100) page_size = 20;
-        var skip = (page - 1) * page_size;
+        // pagination is opt-in: no parameters -> the full list (compatibility for existing callers)
+        var (paginate, pageNo, pageSize) = Pagination.Normalize(page, page_size);
         var total = await _db.DnsAuthConfigs.CountAsync();
-        var items = await _db.DnsAuthConfigs
-            .OrderByDescending(x => x.Id)
-            .Skip(skip)
-            .Take(page_size)
-            .ToListAsync();
-        return Ok(new { code = "SUCCESS", message = "ok", data = new { items = items.Select(MapToResponse), total, page, page_size } });
+        IQueryable<DnsAuthConfig> query = _db.DnsAuthConfigs.OrderByDescending(x => x.Id);
+        if (paginate)
+            query = query.Skip((pageNo - 1) * pageSize).Take(pageSize);
+        var items = await query.ToListAsync();
+        return Ok(new { code = "SUCCESS", message = "ok", data = new { items = items.Select(MapToResponse), total, page = paginate ? (int?)pageNo : null, page_size = paginate ? (int?)pageSize : null } });
     }
 
     // GET /v1/api/DnsAuthConfigs/{id}
