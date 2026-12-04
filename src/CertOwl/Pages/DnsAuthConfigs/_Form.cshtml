@@ -34,19 +34,52 @@
    and CDN certificate update (each needed only by its own feature). Policy JSON is neutral. *@
 <div id="hwGuide" class="alert alert-info d-none mt-4">
     <strong data-i18n="dnsconfigs.form.guideTitle">华为云授权引导</strong>
-    <p class="small mb-3" data-i18n="dnsconfigs.form.guideIntro">授权按功能分立、按需授予：DNS 域名验证是必需的；证书托管同步与 CDN 证书更新各自只被对应功能使用。建议按下面三份模板分别创建自定义权限策略，按需绑定给专用于 CertOwl 的 IAM 子账号，再把该子账号的 AK/SK 填到上方表单。</p>
+    <p class="small mb-3" data-i18n="dnsconfigs.form.guideIntro">授权按功能分立、按需授予：DNS 两条（zone 枚举、记录操作）是必需的；证书托管同步与 CDN 证书更新各自只被对应功能使用。每份模板都自带推荐的策略名称与描述（粘贴 JSON 后控制台自动带出），照抄即可；建议按需绑定给专用于 CertOwl 的 IAM 子账号，再把该子账号的 AK/SK 填到上方表单。</p>
 
     <div class="d-flex justify-content-between align-items-center mb-1">
-        <strong class="small" data-i18n="dnsconfigs.form.guideDnsTitle">① DNS 域名验证（必需）</strong>
-        <button type="button" class="btn btn-sm btn-outline-primary" data-copy="hwPolicyDns" data-i18n="dnsconfigs.form.guideCopy">复制策略</button>
+        <strong class="small" data-i18n="dnsconfigs.form.guideZoneTitle">① DNS zone 枚举（必需）</strong>
+        <button type="button" class="btn btn-sm btn-outline-primary" data-copy="hwPolicyZone" data-i18n="dnsconfigs.form.guideCopy">复制策略</button>
     </div>
-    <pre id="hwPolicyDns" class="small mb-1 bg-white border rounded p-2">{
+    <pre id="hwPolicyZone" class="small mb-1 bg-white border rounded p-2">{
   "Version": "5.0",
+  "Name": "CertOwl-DNS-zone-list",
+  "Description": "CertOwl：按域名定位公网 zone",
+  "Statement": [
+    {
+      "Effect": "Allow",
+      "Action": ["dns:zone:list"],
+      "Resource": ["*"]
+    }
+  ]
+}</pre>
+    <p class="small mb-3" data-i18n="dnsconfigs.form.guideZoneNote">用于按域名定位公网 zone。Resource 必须为 *：定位 zone 发生在拿到任何 zone id 之前，无法预先收窄。</p>
+
+    <div class="d-flex justify-content-between align-items-center mb-1">
+        <strong class="small" data-i18n="dnsconfigs.form.guideRecordTitle">② DNS 记录操作（必需）</strong>
+    </div>
+    <p class="small mb-2" data-i18n="dnsconfigs.form.guideRecordNote">用于在 zone 内增删查改 TXT 验证记录。作用范围用下方页签二选一：覆盖账号下所有域名，或收窄到单个域名所在的 zone（推荐）。</p>
+    <ul class="nav nav-tabs small mb-0" role="tablist">
+        <li class="nav-item" role="presentation">
+            <button class="nav-link active" id="dnsAllTab" data-bs-toggle="tab" data-bs-target="#dnsAllPane" type="button" role="tab" data-i18n="dnsconfigs.form.guideTabAll">所有域名</button>
+        </li>
+        <li class="nav-item" role="presentation">
+            <button class="nav-link" id="dnsZoneTab" data-bs-toggle="tab" data-bs-target="#dnsZonePane" type="button" role="tab" data-i18n="dnsconfigs.form.guideTabZone">单域名</button>
+        </li>
+    </ul>
+    <div class="tab-content border border-top-0 rounded-bottom bg-white p-2">
+        <div class="tab-pane fade show active" id="dnsAllPane" role="tabpanel">
+            <div class="d-flex justify-content-between align-items-center gap-2">
+                <span class="small text-muted" data-i18n="dnsconfigs.form.guideTabAllNote">覆盖账号下全部域名的记录操作。</span>
+                <button type="button" class="btn btn-sm btn-outline-primary flex-shrink-0" data-copy="hwPolicyDnsAll" data-i18n="dnsconfigs.form.guideCopy">复制策略</button>
+            </div>
+            <pre id="hwPolicyDnsAll" class="small mb-0 mt-1">{
+  "Version": "5.0",
+  "Name": "CertOwl-DNS-records-all",
+  "Description": "CertOwl：TXT 验证记录增删查改，范围＝账号下所有域名",
   "Statement": [
     {
       "Effect": "Allow",
       "Action": [
-        "dns:zone:list",
         "dns:recordset:list",
         "dns:recordset:create",
         "dns:recordset:update",
@@ -56,14 +89,41 @@
     }
   ]
 }</pre>
-    <p class="small mb-3" data-i18n="dnsconfigs.form.guideDnsNote">用于域名验证：按域名定位公网 zone，并在 zone 内增删查改 TXT 记录。Resource 用 *：定位 zone 发生在拿到 zone id 之前。</p>
+        </div>
+        <div class="tab-pane fade" id="dnsZonePane" role="tabpanel">
+            <div class="d-flex justify-content-between align-items-center gap-2">
+                <span class="small text-muted" data-i18n="dnsconfigs.form.guideTabZoneNote">把 Resource 收窄到一个 zone：把模板里的占位符替换成实际值。</span>
+                <button type="button" class="btn btn-sm btn-outline-primary flex-shrink-0" data-copy="hwPolicyDnsZone" data-i18n="dnsconfigs.form.guideCopy">复制策略</button>
+            </div>
+            <pre id="hwPolicyDnsZone" class="small mb-0 mt-1">{
+  "Version": "5.0",
+  "Name": "CertOwl-DNS-records-single",
+  "Description": "CertOwl：TXT 验证记录增删查改，范围＝单个 zone（占位符已替换）",
+  "Statement": [
+    {
+      "Effect": "Allow",
+      "Action": [
+        "dns:recordset:list",
+        "dns:recordset:create",
+        "dns:recordset:update",
+        "dns:recordset:delete"
+      ],
+      "Resource": ["dns:*:&lt;账号ID&gt;:zone:&lt;zoneID&gt;"]
+    }
+  ]
+}</pre>
+        </div>
+    </div>
+    <p class="small mb-3 mt-1" data-i18n="dnsconfigs.form.guideZoneIdsNote">Resource 格式为 dns:{区域}:{账号ID}:zone:{zoneID}：区域填 *；账号 ID 是 IAM 访问密钥页的 32 位数字；zone ID 在 DNS 控制台公网域名详情页的 URL 里。</p>
 
     <div class="d-flex justify-content-between align-items-center mb-1">
-        <strong class="small" data-i18n="dnsconfigs.form.guideScmTitle">② 证书托管同步（「同步到云托管」需要）</strong>
+        <strong class="small" data-i18n="dnsconfigs.form.guideScmTitle">③ 证书托管同步（「同步到云托管」需要）</strong>
         <button type="button" class="btn btn-sm btn-outline-primary" data-copy="hwPolicyScm" data-i18n="dnsconfigs.form.guideCopy">复制策略</button>
     </div>
     <pre id="hwPolicyScm" class="small mb-1 bg-white border rounded p-2">{
   "Version": "5.0",
+  "Name": "CertOwl-SCM-hosting",
+  "Description": "CertOwl：证书托管的查询、导入与删除（同步到云托管）",
   "Statement": [
     {
       "Effect": "Allow",
@@ -81,11 +141,13 @@
     <p class="small mb-3" data-i18n="dnsconfigs.form.guideScmNote">证书页「同步到云托管」需要：查询、导入新版证书并删除被替换的旧版。CDN 按证书名绑定托管证书，所以 CDN 更新也依赖这一步先行。</p>
 
     <div class="d-flex justify-content-between align-items-center mb-1">
-        <strong class="small" data-i18n="dnsconfigs.form.guideCdnTitle">③ CDN 证书更新（「CDN 证书更新」需要）</strong>
+        <strong class="small" data-i18n="dnsconfigs.form.guideCdnTitle">④ CDN 证书更新（「CDN 证书更新」需要）</strong>
         <button type="button" class="btn btn-sm btn-outline-primary" data-copy="hwPolicyCdn" data-i18n="dnsconfigs.form.guideCopy">复制策略</button>
     </div>
     <pre id="hwPolicyCdn" class="small mb-1 bg-white border rounded p-2">{
   "Version": "5.0",
+  "Name": "CertOwl-CDN-https",
+  "Description": "CertOwl：CDN 加速域名查询与 HTTPS 证书配置更新",
   "Statement": [
     {
       "Effect": "Allow",
@@ -199,20 +261,39 @@ CertOwl.addMsgs({
     'dnsconfigs.form.guideCopy': { zh: '复制策略', en: 'Copy policy' },
     'dnsconfigs.form.guideCopied': { zh: '已复制', en: 'Copied' },
     'dnsconfigs.form.guideIntro': {
-        zh: '授权按功能分立、按需授予：DNS 域名验证是必需的；证书托管同步与 CDN 证书更新各自只被对应功能使用。建议按下面三份模板分别创建自定义权限策略，按需绑定给专用于 CertOwl 的 IAM 子账号，再把该子账号的 AK/SK 填到上方表单。',
-        en: 'Grants are separated by feature, attach what you use: DNS domain validation is required; hosting sync and CDN certificate update are each used only by their own feature. Create one custom policy per template below, attach them as needed to a dedicated IAM sub-account for CertOwl, then use that account\'s AK/SK in the form above.'
+        zh: '授权按功能分立、按需授予：DNS 两条（zone 枚举、记录操作）是必需的；证书托管同步与 CDN 证书更新各自只被对应功能使用。每份模板都自带推荐的策略名称与描述（粘贴 JSON 后控制台自动带出），照抄即可；建议按需绑定给专用于 CertOwl 的 IAM 子账号，再把该子账号的 AK/SK 填到上方表单。',
+        en: 'Grants are separated by feature: the two DNS policies (zone listing, record management) are required; hosting sync and CDN certificate update serve only their own feature. Every template carries a recommended policy name and description (the console picks them up when you paste the JSON) — copy as-is. Attach them as needed to a dedicated IAM sub-account for CertOwl, then use that account\'s AK/SK in the form above.'
     },
-    'dnsconfigs.form.guideDnsTitle': { zh: '① DNS 域名验证（必需）', en: '① DNS domain validation (required)' },
-    'dnsconfigs.form.guideDnsNote': {
-        zh: '用于域名验证：按域名定位公网 zone，并在 zone 内增删查改 TXT 记录。Resource 用 *：定位 zone 发生在拿到 zone id 之前。',
-        en: 'Used by domain validation: locate the public zone by domain name and manage TXT records inside it. Keep Resource "*": locating a zone happens before any zone id is known.'
+    'dnsconfigs.form.guideZoneTitle': { zh: '① DNS zone 枚举（必需）', en: '① DNS zone listing (required)' },
+    'dnsconfigs.form.guideZoneNote': {
+        zh: '用于按域名定位公网 zone。Resource 必须为 *：定位 zone 发生在拿到任何 zone id 之前，无法预先收窄。',
+        en: 'Locates the public zone by domain name. Resource must be "*": zone lookup happens before any zone id is known, so it cannot be scoped in advance.'
     },
-    'dnsconfigs.form.guideScmTitle': { zh: '② 证书托管同步（「同步到云托管」需要）', en: '② Certificate hosting sync (needed by "Sync to hosting")' },
+    'dnsconfigs.form.guideRecordTitle': { zh: '② DNS 记录操作（必需）', en: '② DNS record management (required)' },
+    'dnsconfigs.form.guideRecordNote': {
+        zh: '用于在 zone 内增删查改 TXT 验证记录。作用范围用下方页签二选一：覆盖账号下所有域名，或收窄到单个域名所在的 zone（推荐）。',
+        en: 'Manages TXT validation records inside a zone. Pick a scope in the tabs below: all domains in the account, or the single zone of one domain (recommended).'
+    },
+    'dnsconfigs.form.guideTabAll': { zh: '所有域名', en: 'All domains' },
+    'dnsconfigs.form.guideTabZone': { zh: '单域名', en: 'Single domain' },
+    'dnsconfigs.form.guideTabAllNote': {
+        zh: '覆盖账号下全部域名的记录操作。',
+        en: 'Record management for every domain in the account.'
+    },
+    'dnsconfigs.form.guideTabZoneNote': {
+        zh: '把 Resource 收窄到一个 zone：把模板里的占位符替换成实际值。',
+        en: 'Scopes Resource to one zone: replace the placeholders in the template with real values.'
+    },
+    'dnsconfigs.form.guideZoneIdsNote': {
+        zh: 'Resource 格式为 dns:{区域}:{账号ID}:zone:{zoneID}：区域填 *；账号 ID 是 IAM 访问密钥页的 32 位数字；zone ID 在 DNS 控制台公网域名详情页的 URL 里。',
+        en: 'Resource format: dns:{region}:{account ID}:zone:{zone ID} — use * for region; the account ID is the 32-character id on the IAM access key page; the zone ID is in the URL of the public zone detail page in the DNS console.'
+    },
+    'dnsconfigs.form.guideScmTitle': { zh: '③ 证书托管同步（「同步到云托管」需要）', en: '③ Certificate hosting sync (needed by "Sync to hosting")' },
     'dnsconfigs.form.guideScmNote': {
         zh: '证书页「同步到云托管」需要：查询、导入新版证书并删除被替换的旧版。CDN 按证书名绑定托管证书，所以 CDN 更新也依赖这一步先行。',
         en: 'Needed by "Sync to hosting" on the certificate page: query, import the new certificate version and delete the replaced ones. CDN binds hosted certificates by name, so CDN updates depend on this step running first.'
     },
-    'dnsconfigs.form.guideCdnTitle': { zh: '③ CDN 证书更新（「CDN 证书更新」需要）', en: '③ CDN certificate update (needed by "CDN certificate update")' },
+    'dnsconfigs.form.guideCdnTitle': { zh: '④ CDN 证书更新（「CDN 证书更新」需要）', en: '④ CDN certificate update (needed by "CDN certificate update")' },
     'dnsconfigs.form.guideCdnNote': {
         zh: '证书页「CDN 证书更新」需要：查询绑定到本托管证书的 CDN 加速域名，并更新其 HTTPS 证书配置。CDN 是全局端点 cdn.myhuaweicloud.com，与区域无关。',
         en: 'Needed by "CDN certificate update" on the certificate page: query CDN accelerated domains bound to this hosted certificate and update their HTTPS certificate configuration. CDN uses the global endpoint cdn.myhuaweicloud.com, independent of the region.'
