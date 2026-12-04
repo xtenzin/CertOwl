@@ -34,9 +34,10 @@ public interface ICdnClient
 /// keep the entries whose cert_name equals the hosted certificate name; UpdateDomainMultiCertificates
 /// (PUT /v1.0/cdn/domains/config-https-info, grant cdn:configuration:batchModifyHttpsConf, one
 /// domain per call) binds certificate_type=2 (SCM-hosted) by name.
-/// CDN is a GLOBAL service: its API lives at cdn.cn-north-1, independent of the DNS credential's
-/// region (the SDK's region catalog confirms China = cn-north-1 only; cdn.myhuaweicloud.com is a
-/// content edge, not the API gateway). The v1.0 APIs take GlobalCredentials — no project id, no IAM.
+/// CDN is a GLOBAL service, independent of the DNS credential's region: the SDK's China region
+/// (cn-north-1, the only China entry in its catalog) maps to the single endpoint
+/// https://cdn.myhuaweicloud.com — verified working end to end. The v1.0 APIs take
+/// GlobalCredentials — no project id, no IAM.
 /// </summary>
 public class HuaweiCloudCdnClient : ICdnClient
 {
