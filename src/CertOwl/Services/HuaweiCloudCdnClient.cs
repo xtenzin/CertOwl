@@ -13,11 +13,16 @@ namespace CertOwl.Services;
 /// </summary>
 public interface ICdnClient
 {
-    /// <summary>Lists CDN accelerated domains currently bound to a hosted certificate name.</summary>
+    /// <summary>
+    /// Lists every CDN accelerated domain with HTTPS enabled, with its current binding
+    /// (hosted certificate name — empty for self-managed certificates — and certificate type).
+    /// Which of them belong to a certificate is decided by the caller on domain coverage:
+    /// matching by certificate name alone cannot see domains that carry a self-managed
+    /// certificate, which is exactly the first takeover CertOwl must perform.
+    /// </summary>
     /// <param name="credential">AK/SK + region.</param>
-    /// <param name="certName">Hosting certificate name.</param>
     /// <param name="ct">Cancellation token.</param>
-    Task<IReadOnlyList<string>> QueryMatchedHostsAsync(DnsAuthConfig credential, string certName, CancellationToken ct = default);
+    Task<IReadOnlyList<(string Domain, string CertName, int CertType)>> QueryHttpsHostsAsync(DnsAuthConfig credential, CancellationToken ct = default);
 
     /// <summary>Binds the hosted certificate to the given domains' HTTPS configuration; returns per-domain (domain, status, reason).</summary>
     /// <param name="credential">AK/SK + region.</param>
@@ -30,10 +35,12 @@ public interface ICdnClient
 /// <summary>
 /// Huawei Cloud CDN client on the official SDK (HuaweiCloud.SDK.Cdn 3.1.216).
 /// Both calls are SDK-native: ShowCertificatesHttpsInfo (GET /v1.0/cdn/domains/https-certificate-info,
-/// grant cdn:configuration:queryDomainList) lists every domain with an HTTPS certificate and we
-/// keep the entries whose cert_name equals the hosted certificate name; UpdateDomainMultiCertificates
-/// (PUT /v1.0/cdn/domains/config-https-info, grant cdn:configuration:batchModifyHttpsConf, one
-/// domain per call) binds certificate_type=2 (SCM-hosted) by name.
+/// grant cdn:configuration:queryDomainList) lists every domain with an HTTPS certificate and its
+/// current binding; the orchestrator keeps the ones covered by the certificate's domain entity,
+/// which covers self-managed certificates (first takeover) as well as hosted ones (renewal);
+/// UpdateDomainMultiCertificates (PUT /v1.0/cdn/domains/config-https-info, grant
+/// cdn:configuration:batchModifyHttpsConf, one domain per call) binds certificate_type=2
+/// (SCM-hosted) by name.
 /// CDN is a GLOBAL service, independent of the DNS credential's region: the SDK's China region
 /// (cn-north-1, the only China entry in its catalog) maps to the single endpoint
 /// https://cdn.myhuaweicloud.com — verified working end to end. The v1.0 APIs take
@@ -52,10 +59,10 @@ public class HuaweiCloudCdnClient : ICdnClient
             .Build();
 
     /// <inheritdoc />
-    public async Task<IReadOnlyList<string>> QueryMatchedHostsAsync(DnsAuthConfig credential, string certName, CancellationToken ct = default)
+    public async Task<IReadOnlyList<(string Domain, string CertName, int CertType)>> QueryHttpsHostsAsync(DnsAuthConfig credential, CancellationToken ct = default)
     {
         var client = BuildClient(credential);
-        var hosts = new List<string>();
+        var hosts = new List<(string, string, int)>();
         var pageNumber = 1;
         const int pageSize = 10000;
         while (true)
@@ -63,8 +70,8 @@ public class HuaweiCloudCdnClient : ICdnClient
             var req = new ShowCertificatesHttpsInfoRequest { PageSize = pageSize, PageNumber = pageNumber };
             var resp = await Task.Run(() => client.ShowCertificatesHttpsInfo(req), ct);
             foreach (var d in resp.Https ?? new List<HttpsDetail>())
-                if (string.Equals(d.CertName, certName, StringComparison.OrdinalIgnoreCase) && !string.IsNullOrEmpty(d.DomainName))
-                    hosts.Add(d.DomainName!);
+                if (!string.IsNullOrEmpty(d.DomainName))
+                    hosts.Add((d.DomainName!, d.CertName ?? string.Empty, d.CertificateType ?? -1));
             var total = resp.Total ?? 0;
             if ((long)pageNumber * pageSize >= total || (resp.Https?.Count ?? 0) == 0)
                 break;

@@ -6,11 +6,13 @@ namespace CertOwl.Services;
 /// <summary>
 /// Updates the HTTPS certificate of CDN accelerated domains for one issued certificate.
 /// Flow: ensure the certificate is in hosting (full hosting sync first — CDN binds hosted
-/// certificates by name), then query CDN for domains matched to that certificate name, keep
-/// only hosts actually covered by the domain entity (wildcard scope is exact: a wildcard cert
-/// covers the apex and single-level subdomains only), then bind the certificate.
-/// No matched host is a reportable outcome, not an error to hide: reason no-binding when no CDN
-/// domain uses the hosted certificate at all, no-covered-host when CDN matches exist but the
+/// certificates by name), then list CDN domains with HTTPS enabled and keep the ones covered
+/// by the domain entity (wildcard scope is exact: a wildcard cert covers the apex and
+/// single-level subdomains only), then bind the hosted certificate to them. Coverage-based
+/// matching is deliberate: it takes over domains running a self-managed certificate (the
+/// first-time case) and renews domains already on the hosted certificate (the renewal case).
+/// No matched host is a reportable outcome, not an error to hide: reason no-https-domain when
+/// the CDN has no HTTPS-enabled domain at all, no-coverage when HTTPS domains exist but the
 /// wildcard scope filter excludes every one of them.
 /// </summary>
 public class CertificateCdnService
@@ -56,23 +58,26 @@ public class CertificateCdnService
             return new DnsCheckReport(SyncCodes.SyncCdn, steps, args);
         }
 
-        // 7. which CDN accelerated domains are bound to this certificate name
+        // 7. which CDN accelerated domains (HTTPS enabled, any current binding) fall under this
+        // certificate's domain coverage — self-managed bindings are taken over, hosted ones renewed
         IReadOnlyList<string> matched;
         try
         {
-            var raw = await _cdn.QueryMatchedHostsAsync(domain.DnsAuthConfig!, certName, ct);
-            matched = raw.Where(h => HostCoveredBy(domain.Name, h)).ToList();
-            var matchArgs = new Dictionary<string, string> { ["certName"] = certName, ["matched"] = raw.Count.ToString() };
+            var raw = await _cdn.QueryHttpsHostsAsync(domain.DnsAuthConfig!, ct);
+            matched = raw.Where(h => HostCoveredBy(domain.Name, h.Domain)).Select(h => h.Domain).ToList();
+            var matchArgs = new Dictionary<string, string> { ["certName"] = certName, ["domain"] = domain.Name, ["total"] = raw.Count.ToString() };
             if (matched.Count == 0)
             {
-                // two honest outcomes: no CDN domain uses this hosted cert at all, versus CDN matches
-                // exist but none fall under this domain entity's coverage (wildcard scope)
-                matchArgs["reason"] = raw.Count == 0 ? "no-binding" : "no-covered-host";
-                matchArgs["domain"] = domain.Name;
+                // two honest outcomes: the CDN has no HTTPS-enabled domain at all, versus HTTPS
+                // domains exist but none fall under this domain entity's coverage (wildcard scope)
+                matchArgs["reason"] = raw.Count == 0 ? "no-https-domain" : "no-coverage";
+                if (raw.Count > 0)
+                    matchArgs["cdnHosts"] = string.Join(", ", raw.Take(5).Select(h => h.Domain)) + (raw.Count > 5 ? $" … ({raw.Count})" : string.Empty);
                 steps.Add(new DnsCheckStep(SyncCodes.StepCdnMatch, DnsCheckStatus.Failed, matchArgs));
                 steps.Add(new DnsCheckStep(SyncCodes.StepCdnHttps, DnsCheckStatus.Skipped));
                 return new DnsCheckReport(SyncCodes.SyncCdn, steps, args);
             }
+            matchArgs["matched"] = matched.Count.ToString();
             matchArgs["hosts"] = string.Join(", ", matched);
             steps.Add(new DnsCheckStep(SyncCodes.StepCdnMatch, DnsCheckStatus.Passed, matchArgs));
         }
