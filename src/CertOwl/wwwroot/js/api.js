@@ -353,6 +353,64 @@
                 titleWithConfig: ' (DNS config "{configName}")'
             }
         },
+        'SYNC.HOSTING': {
+            zh: {
+                title: '证书同步到云托管（{domain}）',
+                note: '同步会导入新版证书并删除被替换的旧版。某步因权限失败时，按提示为 Access Key 补上对应授权后重试；新版已导入而旧版删除失败时不影响使用，可到云控制台按遗留 id 手动清理。'
+            },
+            en: {
+                title: 'Sync {domain} to cloud hosting',
+                note: 'A sync imports the new version and deletes the replaced ones. When a step fails on permissions, add the shown grant to the Access Key and retry; if the import succeeded but deleting the old version failed, nothing breaks — clean up the leftover ids in the cloud console.'
+            }
+        },
+        'STEP.CERT_DATA': {
+            zh: {
+                label: '证书数据',
+                passed: '证书与私钥已就绪（签发 {issuedAt}，到期 {expiresAt}）。',
+                failed: '证书库中缺少证书或私钥内容，无法同步。'
+            },
+            en: {
+                label: 'Certificate data',
+                passed: 'Certificate and private key ready (issued {issuedAt}, expires {expiresAt}).',
+                failed: 'Certificate or private key content is missing in the store; cannot sync.'
+            }
+        },
+        'STEP.SCM_LIST': {
+            zh: {
+                label: '查询已托管证书',
+                passed: '托管列表已取回（共 {total} 条）。',
+                failed: '无法查询云托管列表。'
+            },
+            en: {
+                label: 'List hosted certificates',
+                passed: 'Hosted list fetched ({total} entries).',
+                failed: 'Cannot list hosted certificates.'
+            }
+        },
+        'STEP.SCM_IMPORT': {
+            zh: {
+                label: '导入新版',
+                passed: '已导入为「{certName}」（id {newId}）。',
+                failed: '导入云托管失败。'
+            },
+            en: {
+                label: 'Import new version',
+                passed: 'Imported as "{certName}" (id {newId}).',
+                failed: 'Import into cloud hosting failed.'
+            }
+        },
+        'STEP.SCM_DELETE_OLD': {
+            zh: {
+                label: '删除旧版',
+                passed: '被替换的旧版已删除（{replaced} 条）。',
+                failed: '新版已导入（id {newId}），但旧版删除失败，遗留 {leftoverIds}，请在云控制台清理。'
+            },
+            en: {
+                label: 'Delete replaced versions',
+                passed: 'Replaced versions deleted ({replaced}).',
+                failed: 'New version imported (id {newId}), but deleting the old one failed; leftovers {leftoverIds} — clean them up in the cloud console.'
+            }
+        },
         'STEP.REGION': {
             zh: {
                 label: '区域',

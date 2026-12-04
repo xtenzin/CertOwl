@@ -49,6 +49,22 @@
     </div>
 </div>
 
+@* sync report modal: renders the step report of POST /v1/api/certificates/{id}/sync *@
+<div class="modal fade" id="syncModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" data-i18n="certs.syncTitle">同步到云托管</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="关闭" data-i18n-aria-label="certs.close"></button>
+            </div>
+            <div class="modal-body"><div id="syncReport"></div></div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal" data-i18n="certs.close">关闭</button>
+            </div>
+        </div>
+    </div>
+</div>
+
 @section Scripts {
 <script>
 CertOwl.addMsgs({
@@ -80,7 +96,11 @@ CertOwl.addMsgs({
     'certs.infoRenewals': { zh: '续签次数', en: 'Renewals' },
     'certs.infoCertPath': { zh: '证书目录', en: 'Cert directory' },
     'certs.downloading': { zh: '下载中…', en: 'Downloading…' },
-    'certs.downloadFailed': { zh: '下载失败：', en: 'Download failed: ' }
+    'certs.downloadFailed': { zh: '下载失败：', en: 'Download failed: ' },
+    'certs.sync': { zh: '同步', en: 'Sync' },
+    'certs.syncTitle': { zh: '同步到云托管', en: 'Sync to cloud hosting' },
+    'certs.syncing': { zh: '同步中…', en: 'Syncing…' },
+    'certs.syncFailed': { zh: '同步请求失败：', en: 'Sync request failed: ' }
 });
 (function () {
     var C = CertOwl;
@@ -88,6 +108,7 @@ CertOwl.addMsgs({
     var message = document.getElementById('certMessage');
     var modalEl = document.getElementById('certModal');
     var modal = new bootstrap.Modal(modalEl);
+    var syncModal = new bootstrap.Modal(document.getElementById('syncModal'));
     var currentId = null;
 
     async function load() {
@@ -99,6 +120,7 @@ CertOwl.addMsgs({
                     + C.statusBadge(c.status) + '</td><td>' + c.renewalCount + '</td><td>'
                     + '<button type="button" class="btn btn-sm btn-outline-secondary" data-action="view" data-id="' + c.id + '">' + C.t('certs.view') + '</button> '
                     + '<button type="button" class="btn btn-sm btn-outline-primary ms-1" data-action="download" data-id="' + c.id + '">' + C.t('certs.download') + '</button>'
+                    + '<button type="button" class="btn btn-sm btn-outline-success ms-1" data-action="sync" data-id="' + c.id + '">' + C.t('certs.sync') + '</button>'
                     + '</td></tr>';
             }).join('') : '<tr><td colspan="9" class="text-muted">' + C.t('certs.empty') + '</td></tr>';
         } catch (err) { C.tableError(tbody, 9, err); }
@@ -148,11 +170,23 @@ CertOwl.addMsgs({
         });
     }
 
+    async function sync(id, button) {
+        await C.withBusy(button, C.t('certs.syncing'), async function () {
+            try {
+                var r = await C.post('/certificates/' + id + '/sync');
+                document.getElementById('syncReport').innerHTML = C.renderDnsCheckReport(r.data);
+                syncModal.show();
+            } catch (err) { C.showAlert(message, 'danger', C.t('certs.syncFailed') + err.message); }
+        });
+    }
+
     tbody.addEventListener('click', function (e) {
         var btn = e.target.closest('button[data-action]');
         if (!btn) return;
         var id = btn.getAttribute('data-id');
-        if (btn.getAttribute('data-action') === 'view') view(id);
+        var action = btn.getAttribute('data-action');
+        if (action === 'view') view(id);
+        else if (action === 'sync') sync(id, btn);
         else download(id, btn);
     });
     document.getElementById('certModalDownload').addEventListener('click', function () {
