@@ -239,6 +239,8 @@ public class CertificateSyncEndpointTests : IDisposable
         builder.Services.AddScoped<CertificateService>();
         builder.Services.AddSingleton<IScmClient>(new FakeOkScm());
         builder.Services.AddScoped<CertificateSyncService>();
+        builder.Services.AddScoped<ICdnClient, HuaweiCloudCdnClient>();
+        builder.Services.AddScoped<CertificateCdnService>();
 
         var app = builder.Build();
         using (var scope = app.Services.CreateScope())

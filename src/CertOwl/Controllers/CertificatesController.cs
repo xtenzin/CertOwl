@@ -16,13 +16,15 @@ public class CertificatesController : ControllerBase
     private readonly ILogger<CertificatesController> _logger;
     private readonly CertificateService _certService;
     private readonly CertificateSyncService _syncService;
+    private readonly CertificateCdnService _cdnService;
 
-    public CertificatesController(AppDbContext db, ILogger<CertificatesController> logger, CertificateService certService, CertificateSyncService syncService)
+    public CertificatesController(AppDbContext db, ILogger<CertificatesController> logger, CertificateService certService, CertificateSyncService syncService, CertificateCdnService cdnService)
     {
         _db = db;
         _logger = logger;
         _certService = certService;
         _syncService = syncService;
+        _cdnService = cdnService;
     }
 
     // GET /v1/api/Certificates
@@ -102,6 +104,23 @@ public class CertificatesController : ControllerBase
 
         var report = await _syncService.SyncToHostingAsync(cert, domain);
         _logger.LogInformation("Certificate id={Id} hosting sync finished, success={Success}", id, report.Success);
+        return Ok(new { code = "SUCCESS", message = "ok", data = DnsCheckReportResponse.From(report) });
+    }
+
+    // POST /v1/api/Certificates/{id}/cdn-update
+    /// <summary>Ensures hosting, then binds the certificate to matched CDN accelerated domains; returns a step report.</summary>
+    [HttpPost("{id}/cdn-update")]
+    public async Task<IActionResult> CdnUpdate(int id)
+    {
+        var cert = await _db.Certificates.FindAsync(id);
+        if (cert == null)
+            return NotFound(new { code = 404, message = Rcodes.Msg(Rcodes.CertNotFound, "certificate not found."), data = (object)null });
+        var domain = await _db.Domains.Include(d => d.DnsAuthConfig).FirstOrDefaultAsync(d => d.Id == cert.DomainId);
+        if (domain == null)
+            return NotFound(new { code = 404, message = Rcodes.Msg(Rcodes.DomainNotFound, "domain not found."), data = (object)null });
+
+        var report = await _cdnService.UpdateCdnAsync(cert, domain);
+        _logger.LogInformation("Certificate id={Id} CDN update finished, success={Success}", id, report.Success);
         return Ok(new { code = "SUCCESS", message = "ok", data = DnsCheckReportResponse.From(report) });
     }
 

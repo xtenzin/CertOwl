@@ -411,6 +411,42 @@
                 failed: 'New version imported (id {newId}), but deleting the old one failed; leftovers {leftoverIds} — clean them up in the cloud console.'
             }
         },
+        'SYNC.CDN': {
+            zh: {
+                title: 'CDN 证书更新（{domain}）',
+                note: '先把最新证书同步到云托管（CDN 按证书名绑定托管证书），再查询绑定到该证书名的 CDN 加速域名并更新其 HTTPS 配置。没有命中的加速域名是正常结果，说明该域名未启用 CDN 加速或未绑定本证书。'
+            },
+            en: {
+                title: 'CDN certificate update ({domain})',
+                note: 'First the latest certificate is synced to hosting (CDN binds hosted certificates by name), then accelerated domains bound to that certificate name are queried and their HTTPS configuration updated. Finding no matched domain is a normal outcome: the domain is not CDN-accelerated, or not bound to this certificate.'
+            }
+        },
+        'STEP.CDN_MATCH': {
+            zh: {
+                label: '匹配 CDN 加速域名',
+                passed: '命中 {matched} 个绑定，过滤后适用域名：{hosts}。',
+                failed: '按证书名「{certName}」查到 {matched} 个 CDN 加速域名，但没有本证书适用的域名（通配符只覆盖主域名与单级子域名）。',
+                failedHint: '为 CDN 域名启用 HTTPS 并绑定该托管证书后重试。'
+            },
+            en: {
+                label: 'Match CDN accelerated domains',
+                passed: '{matched} binding(s) matched; applicable hosts: {hosts}.',
+                failed: 'Certificate name "{certName}" matched {matched} CDN domain(s), none applicable to this certificate (a wildcard covers the apex and single-level subdomains only).',
+                failedHint: 'Enable HTTPS on the CDN domain and bind this hosted certificate, then retry.'
+            }
+        },
+        'STEP.CDN_HTTPS': {
+            zh: {
+                label: '更新 CDN HTTPS 证书',
+                passed: '已为 {count} 个加速域名绑定证书「{certName}」：{hosts}。',
+                failed: '部分域名更新失败：{failed}。'
+            },
+            en: {
+                label: 'Update CDN HTTPS certificate',
+                passed: 'Bound certificate "{certName}" on {count} accelerated domain(s): {hosts}.',
+                failed: 'Some domains failed to update: {failed}.'
+            }
+        },
         'STEP.REGION': {
             zh: {
                 label: '区域',

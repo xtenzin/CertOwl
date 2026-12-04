@@ -10,12 +10,15 @@ public static class SyncCodes
 {
     // Reports (DnsCheckReport.Code)
     public const string SyncHosting = "SYNC.HOSTING";
+    public const string SyncCdn = "SYNC.CDN";
 
     // Sync-specific steps (DnsCheckStep.Code)
     public const string StepCertData = "STEP.CERT_DATA";
     public const string StepScmList = "STEP.SCM_LIST";
     public const string StepScmImport = "STEP.SCM_IMPORT";
     public const string StepScmDeleteOld = "STEP.SCM_DELETE_OLD";
+    public const string StepCdnMatch = "STEP.CDN_MATCH";
+    public const string StepCdnHttps = "STEP.CDN_HTTPS";
 
     /// <summary>SCM certificate name for a domain: certowl-example.com, wildcard as certowl-wildcard-example.com.</summary>
     /// <param name="domainName">Domain name (may be *.example.com).</param>

@@ -48,6 +48,8 @@ public class CertificateServiceTests : System.IDisposable
         builder.Services.AddScoped<CertificateService>();
         builder.Services.AddScoped<IScmClient, HuaweiCloudScmClient>();
         builder.Services.AddScoped<CertificateSyncService>();
+        builder.Services.AddScoped<ICdnClient, HuaweiCloudCdnClient>();
+        builder.Services.AddScoped<CertificateCdnService>();
 
         var app = builder.Build();
 

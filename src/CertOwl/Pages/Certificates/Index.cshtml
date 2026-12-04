@@ -100,7 +100,10 @@ CertOwl.addMsgs({
     'certs.sync': { zh: '同步', en: 'Sync' },
     'certs.syncTitle': { zh: '同步到云托管', en: 'Sync to cloud hosting' },
     'certs.syncing': { zh: '同步中…', en: 'Syncing…' },
-    'certs.syncFailed': { zh: '同步请求失败：', en: 'Sync request failed: ' }
+    'certs.syncFailed': { zh: '同步请求失败：', en: 'Sync request failed: ' },
+    'certs.cdn': { zh: 'CDN', en: 'CDN' },
+    'certs.cdnUpdating': { zh: 'CDN 更新中…', en: 'CDN updating…' },
+    'certs.cdnFailed': { zh: 'CDN 更新请求失败：', en: 'CDN update request failed: ' }
 });
 (function () {
     var C = CertOwl;
@@ -121,6 +124,7 @@ CertOwl.addMsgs({
                     + '<button type="button" class="btn btn-sm btn-outline-secondary" data-action="view" data-id="' + c.id + '">' + C.t('certs.view') + '</button> '
                     + '<button type="button" class="btn btn-sm btn-outline-primary ms-1" data-action="download" data-id="' + c.id + '">' + C.t('certs.download') + '</button>'
                     + '<button type="button" class="btn btn-sm btn-outline-success ms-1" data-action="sync" data-id="' + c.id + '">' + C.t('certs.sync') + '</button>'
+                    + '<button type="button" class="btn btn-sm btn-outline-info ms-1" data-action="cdn" data-id="' + c.id + '">' + C.t('certs.cdn') + '</button>'
                     + '</td></tr>';
             }).join('') : '<tr><td colspan="9" class="text-muted">' + C.t('certs.empty') + '</td></tr>';
         } catch (err) { C.tableError(tbody, 9, err); }
@@ -180,6 +184,16 @@ CertOwl.addMsgs({
         });
     }
 
+    async function cdnUpdate(id, button) {
+        await C.withBusy(button, C.t('certs.cdnUpdating'), async function () {
+            try {
+                var r = await C.post('/certificates/' + id + '/cdn-update');
+                document.getElementById('syncReport').innerHTML = C.renderDnsCheckReport(r.data);
+                syncModal.show();
+            } catch (err) { C.showAlert(message, 'danger', C.t('certs.cdnFailed') + err.message); }
+        });
+    }
+
     tbody.addEventListener('click', function (e) {
         var btn = e.target.closest('button[data-action]');
         if (!btn) return;
@@ -187,6 +201,7 @@ CertOwl.addMsgs({
         var action = btn.getAttribute('data-action');
         if (action === 'view') view(id);
         else if (action === 'sync') sync(id, btn);
+        else if (action === 'cdn') cdnUpdate(id, btn);
         else download(id, btn);
     });
     document.getElementById('certModalDownload').addEventListener('click', function () {
