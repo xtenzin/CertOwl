@@ -53,6 +53,12 @@ For compose-based deployment and every configuration option see
 - Issuance through Let's Encrypt, with a configurable staging/production
   switch (staging validates the full flow without consuming production quota).
 - Scheduled automatic renewal with retry handling.
+- Push certificates to cloud certificate hosting (first implementation:
+  Huawei Cloud SCM) and update CDN accelerated-domain HTTPS certificates
+  (first implementation: Huawei Cloud CDN). Renewals sync hosting
+  automatically; pushing to CDN stays a human-triggered one-click action.
+- Paginated lists: 10 entries per page by default, switchable to
+  10/15/30/50/100.
 - Web UI served at `/ui`, REST API under `/v1/api`. All data endpoints require
   an API key (`X-API-Key` header or `Authorization: Bearer`).
 - Activity logging of API calls with API-key masking in logs and UI.
@@ -76,13 +82,13 @@ docker compose up -d --build
 
 Open `http://<host>:18090/ui` and sign in with the API key from `.env`.
 Configuration reference: `deploy/.env.example` and `docs/DEPLOYMENT.md`
-(currently Chinese only; an English deployment guide is planned).
+(with a maintained Simplified Chinese translation,
+`docs/DEPLOYMENT_zh-CN.md`).
 
 ## Limitations you should know
 
 - Only Huawei Cloud DNS is implemented today; other providers will fail at
   validation time.
-- The web UI is Simplified-Chinese only. A bilingual (zh/en) UI is planned.
 - CertOwl serves plain HTTP. Put it behind a reverse proxy with TLS, or keep
   it on a trusted network. The API key grants full control of the instance.
 - Single instance, SQLite backend, one issuance account key. Do not run

@@ -6,6 +6,34 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project
 adheres to [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- Certificate hosting sync: issued and renewed certificates (full chain +
+  key) can be pushed to a cloud certificate hosting service (first
+  implementation: Huawei Cloud SCM; the feature itself is not locked to a
+  vendor). CertOwl keeps stable per-domain hosted names, imports full
+  chains, and deletes superseded versions. The certificates page shows a
+  sync button with a bilingual per-step report; a successful renewal
+  syncs to hosting automatically (a hosting failure never fails the
+  renewal).
+- CDN HTTPS certificate update: bind the hosted certificate to CDN
+  accelerated domains (first implementation: Huawei Cloud CDN). Discovery
+  lists every accelerated domain (HTTPS-off domains included), matching is
+  by certificate coverage (single domains exact; wildcards cover the apex
+  and single-level subdomains), and binding runs per domain carrying
+  `scm_certificate_id`. Renewals never auto-push to CDN — that is
+  production traffic; a human triggers it from the certificates page.
+- Pagination on every web UI list: 10 entries per page by default,
+  switchable to 15/30/50/100 and remembered per list. List APIs page
+  opt-in: with no parameters they return the full list (existing callers
+  are unaffected); a `page_size` outside the allowed set falls back to 10.
+- Footer on every page (sign-in included): "Powered by CertOwl
+  v{version} · Apache-2.0"; the program version is now declared in the
+  project file. Login page: taller card, brand gradient background,
+  sticky footer.
+
 ## [0.1.0] - 2026-12-04
 
 ### Added
