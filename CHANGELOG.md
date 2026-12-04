@@ -8,6 +8,8 @@ adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-04
+
 ### Added
 
 - Core functionality: domain management, DNS-01 certificate issuance through
@@ -31,6 +33,10 @@ adheres to [Semantic Versioning](https://semver.org/).
   machine-readable args (e.g. `data.field`), and the web UI now shows
   localized error wording for known codes; unknown codes fall back to the
   raw English text. Code list: `src/CertOwl/Services/Rcodes.cs`.
+- Branding: repository logo (`assets/logo/` SVG source and PNG export), favicon,
+  logo header in both READMEs, an ASCII owl console banner printed at startup
+  (wordmark over the owl plus a version line), and a UI theme recoloring the
+  interface with the logo's navy palette (`wwwroot/css/site.css`).
 
 ### Changed
 
@@ -55,5 +61,8 @@ adheres to [Semantic Versioning](https://semver.org/).
 
 ### Notes
 
-- Versioning has not started; the first public release will introduce version
-  tags. No backward-compatibility commitment applies before 1.0.
+- Versioning started with v0.1.0 (2026-12-04, first public release). No
+  backward-compatibility commitment applies before 1.0.
+
+[Unreleased]: https://github.com/xtenzin/CertOwl/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/xtenzin/CertOwl/compare/4b26205...v0.1.0

@@ -10,6 +10,8 @@
 
 ## [未发布]
 
+## [0.1.0] - 2026-12-04
+
 ### 新增
 
 - 核心功能：域名管理、经 Let's Encrypt 的 DNS-01 证书签发（华为云 DNS
@@ -29,6 +31,9 @@
 - API 错误 message 携带细化到原因级的 RCODE，机器可读参数放 `data`
   （如 `data.field`），Web 界面对已知码显示本地化文案，未知码回退英文
   原文。代码清单：`src/CertOwl/Services/Rcodes.cs`。
+- 项目品牌：仓库 logo（`assets/logo/` 下 SVG 源文件与 PNG 导出）、favicon、
+  双语 README 头部徽标、启动时打印的 ASCII 猫头鹰控制台横幅（词标与版本行），
+  以及以 logo 深蓝为主色的界面主题（`wwwroot/css/site.css`）。
 
 ### 变更
 
@@ -51,5 +56,8 @@
 
 ### 说明
 
-- 版本编号尚未启动，首个公开发布版将开始打版本标签；1.0 之前不存在
+- 版本编号自 v0.1.0（2026-12-04，首个公开发布版）启动；1.0 之前不存在
   向后兼容承诺。
+
+[未发布]: https://github.com/xtenzin/CertOwl/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/xtenzin/CertOwl/compare/4b26205...v0.1.0
