@@ -54,8 +54,8 @@
 }</pre>
     <p class="small mb-1" data-i18n="dnsconfigs.form.guideZoneNote">用于按域名定位公网 zone。Resource 必须为 *：定位 zone 发生在拿到任何 zone id 之前，无法预先收窄。</p>
     <ul class="small mb-3">
-        <li><strong data-i18n="dnsconfigs.form.guideLabelName">名称</strong>：<code>CertOwl-DNS-zone-list</code></li>
-        <li><strong data-i18n="dnsconfigs.form.guideLabelDesc">描述</strong>：<code data-i18n="dnsconfigs.form.guideDescZone">CertOwl：按域名定位公网 zone</code></li>
+        <li><strong data-i18n="dnsconfigs.form.guideLabelName">名称</strong>: <code>CertOwl-DNS-zone-list</code></li>
+        <li><strong data-i18n="dnsconfigs.form.guideLabelDesc">描述</strong>: <code data-i18n="dnsconfigs.form.guideDescZone">CertOwl：按域名定位公网 zone</code></li>
     </ul>
 
     <div class="d-flex justify-content-between align-items-center mb-1">
@@ -92,8 +92,8 @@
   ]
 }</pre>
             <ul class="small mb-0">
-                <li><strong data-i18n="dnsconfigs.form.guideLabelName">名称</strong>：<code>CertOwl-DNS-records-all</code></li>
-                <li><strong data-i18n="dnsconfigs.form.guideLabelDesc">描述</strong>：<code data-i18n="dnsconfigs.form.guideDescRecordsAll">CertOwl：TXT 验证记录增删查改，范围＝账号下所有域名</code></li>
+                <li><strong data-i18n="dnsconfigs.form.guideLabelName">名称</strong>: <code>CertOwl-DNS-records-all</code></li>
+                <li><strong data-i18n="dnsconfigs.form.guideLabelDesc">描述</strong>: <code data-i18n="dnsconfigs.form.guideDescRecordsAll">CertOwl：TXT 验证记录增删查改，范围＝账号下所有域名</code></li>
             </ul>
         </div>
         <div class="tab-pane fade" id="dnsZonePane" role="tabpanel">
@@ -117,8 +117,8 @@
   ]
 }</pre>
             <ul class="small mb-0">
-                <li><strong data-i18n="dnsconfigs.form.guideLabelName">名称</strong>：<code>CertOwl-DNS-records-single</code></li>
-                <li><strong data-i18n="dnsconfigs.form.guideLabelDesc">描述</strong>：<code data-i18n="dnsconfigs.form.guideDescRecordsSingle">CertOwl：TXT 验证记录增删查改，范围＝单个 zone（占位符已替换）</code></li>
+                <li><strong data-i18n="dnsconfigs.form.guideLabelName">名称</strong>: <code>CertOwl-DNS-records-single</code></li>
+                <li><strong data-i18n="dnsconfigs.form.guideLabelDesc">描述</strong>: <code data-i18n="dnsconfigs.form.guideDescRecordsSingle">CertOwl：TXT 验证记录增删查改，范围＝单个 zone（占位符已替换）</code></li>
             </ul>
         </div>
     </div>
@@ -146,8 +146,8 @@
 }</pre>
     <p class="small mb-1" data-i18n="dnsconfigs.form.guideScmNote">证书页「同步到云托管」需要：查询、导入新版证书并删除被替换的旧版。CDN 按证书名绑定托管证书，所以 CDN 更新也依赖这一步先行。</p>
     <ul class="small mb-3">
-        <li><strong data-i18n="dnsconfigs.form.guideLabelName">名称</strong>：<code>CertOwl-SCM-hosting</code></li>
-        <li><strong data-i18n="dnsconfigs.form.guideLabelDesc">描述</strong>：<code data-i18n="dnsconfigs.form.guideDescScm">CertOwl：证书托管的查询、导入与删除（同步到云托管）</code></li>
+        <li><strong data-i18n="dnsconfigs.form.guideLabelName">名称</strong>: <code>CertOwl-SCM-hosting</code></li>
+        <li><strong data-i18n="dnsconfigs.form.guideLabelDesc">描述</strong>: <code data-i18n="dnsconfigs.form.guideDescScm">CertOwl：证书托管的查询、导入与删除（同步到云托管）</code></li>
     </ul>
 
     <div class="d-flex justify-content-between align-items-center mb-1">
@@ -169,13 +169,270 @@
 }</pre>
     <p class="small mb-1" data-i18n="dnsconfigs.form.guideCdnNote">证书页「CDN 证书更新」需要：查询绑定到本托管证书的 CDN 加速域名，并更新其 HTTPS 证书配置。CDN 是全局端点 cdn.myhuaweicloud.com，与区域无关。</p>
     <ul class="small mb-3">
-        <li><strong data-i18n="dnsconfigs.form.guideLabelName">名称</strong>：<code>CertOwl-CDN-https</code></li>
-        <li><strong data-i18n="dnsconfigs.form.guideLabelDesc">描述</strong>：<code data-i18n="dnsconfigs.form.guideDescCdn">CertOwl：CDN 加速域名查询与 HTTPS 证书配置更新</code></li>
+        <li><strong data-i18n="dnsconfigs.form.guideLabelName">名称</strong>: <code>CertOwl-CDN-https</code></li>
+        <li><strong data-i18n="dnsconfigs.form.guideLabelDesc">描述</strong>: <code data-i18n="dnsconfigs.form.guideDescCdn">CertOwl：CDN 加速域名查询与 HTTPS 证书配置更新</code></li>
     </ul>
 
     <p class="small mb-1" data-i18n="dnsconfigs.form.guideEndpoints">端点：dns / iam / scm 走你在「区域」里填的值（如 cn-north-4）；CDN 走全局端点，与区域无关。内网服务器请在出网防火墙放通这些域名。</p>
     <p class="small mb-1" data-i18n="dnsconfigs.form.guideSecret">建议为 CertOwl 建专用 IAM 子账号，只按上面三份策略按需授予最小权限；密钥不进仓库、日志和聊天消息。</p>
     <p class="small mb-0" data-i18n="dnsconfigs.form.guideVerify">保存后可到域名页用「DNS 检查」、证书页用「同步到云托管」「CDN 证书更新」逐项验证；缺哪条权限，报告会点名对应的 action 让你去补。</p>
+</div>
+@* Grant guidance for Alibaba Cloud, below the form so the fields come first. Same feature split as
+   the Huawei Cloud guide: DNS (required), CAS hosting sync and CDN certificate update. RAM custom
+   policies use Version "1"; the CAS action prefix is yundun-cert (not cas). Alidns/CAS/CDN are all
+   central services: the region field is not used by CertOwl on this provider. *@
+<div id="aliGuide" class="alert alert-info d-none mt-4">
+    <strong data-i18n="dnsconfigs.form.aliTitle">阿里云授权引导</strong>
+    <p class="small mb-3" data-i18n="dnsconfigs.form.aliIntro">授权按功能分立、按需授予：DNS 一条是必需的；证书托管同步与 CDN 证书更新各自只被对应功能使用。在 RAM 控制台创建自定义权限策略时：粘贴下方 JSON，再把每份模板下方列出的「名称」「描述」抄填到表单对应字段；按需绑定给专用于 CertOwl 的 RAM 子账号，再把该子账号的 AccessKey 填到上方表单。「区域」留空即可：阿里云三个服务都是中心端点。</p>
+
+    <div class="d-flex justify-content-between align-items-center mb-1">
+        <strong class="small" data-i18n="dnsconfigs.form.aliDnsTitle">① DNS 解析操作（必需）</strong>
+    </div>
+    <p class="small mb-2" data-i18n="dnsconfigs.form.aliDnsNote">用于定位 zone 并增删查 TXT 验证记录（云解析 DNS 同一份策略覆盖两步）。作用范围用下方页签二选一：覆盖账号下所有域名，或收窄到单个域名。</p>
+    <ul class="nav nav-tabs small mb-0" role="tablist">
+        <li class="nav-item" role="presentation">
+            <button class="nav-link active" id="aliDnsAllTab" data-bs-toggle="tab" data-bs-target="#aliDnsAllPane" type="button" role="tab" data-i18n="dnsconfigs.form.guideTabAll">所有域名</button>
+        </li>
+        <li class="nav-item" role="presentation">
+            <button class="nav-link" id="aliDnsZoneTab" data-bs-toggle="tab" data-bs-target="#aliDnsZonePane" type="button" role="tab" data-i18n="dnsconfigs.form.guideTabZone">单域名</button>
+        </li>
+    </ul>
+    <div class="tab-content border border-top-0 rounded-bottom p-2" style="background-color:#fef9e0">
+        <div class="tab-pane fade show active" id="aliDnsAllPane" role="tabpanel">
+            <div class="d-flex justify-content-between align-items-center gap-2">
+                <span class="small text-muted" data-i18n="dnsconfigs.form.aliDnsAllNote">覆盖账号下全部域名的解析操作。</span>
+                <button type="button" class="btn btn-sm btn-outline-primary flex-shrink-0" data-copy="aliPolicyDnsAll" data-i18n="dnsconfigs.form.guideCopy">复制策略</button>
+            </div>
+            <pre id="aliPolicyDnsAll" class="small mb-1 mt-1 bg-white border rounded p-2">{
+  "Version": "1",
+  "Statement": [
+    {
+      "Effect": "Allow",
+      "Action": [
+        "alidns:DescribeDomains",
+        "alidns:DescribeDomainRecords",
+        "alidns:DescribeSubDomainRecords",
+        "alidns:DescribeDomainRecordInfo",
+        "alidns:AddDomainRecord",
+        "alidns:UpdateDomainRecord",
+        "alidns:DeleteDomainRecord"
+      ],
+      "Resource": "*"
+    }
+  ]
+}</pre>
+            <ul class="small mb-0">
+                <li><strong data-i18n="dnsconfigs.form.guideLabelName">名称</strong>: <code>CertOwl-DNS-records-all</code></li>
+                <li><strong data-i18n="dnsconfigs.form.guideLabelDesc">描述</strong>: <code data-i18n="dnsconfigs.form.aliDescDnsAll">CertOwl：TXT 验证记录增删查，范围＝账号下所有域名</code></li>
+            </ul>
+        </div>
+        <div class="tab-pane fade" id="aliDnsZonePane" role="tabpanel">
+            <div class="d-flex justify-content-between align-items-center gap-2">
+                <span class="small text-muted" data-i18n="dnsconfigs.form.aliDnsZoneNote">把 Resource 收窄到一个域名：把占位符替换成实际值；若控制台校验不接受该资源格式，改用「所有域名」。</span>
+                <button type="button" class="btn btn-sm btn-outline-primary flex-shrink-0" data-copy="aliPolicyDnsZone" data-i18n="dnsconfigs.form.guideCopy">复制策略</button>
+            </div>
+            <pre id="aliPolicyDnsZone" class="small mb-1 mt-1 bg-white border rounded p-2">{
+  "Version": "1",
+  "Statement": [
+    {
+      "Effect": "Allow",
+      "Action": [
+        "alidns:DescribeDomains",
+        "alidns:DescribeDomainRecords",
+        "alidns:DescribeSubDomainRecords",
+        "alidns:DescribeDomainRecordInfo",
+        "alidns:AddDomainRecord",
+        "alidns:UpdateDomainRecord",
+        "alidns:DeleteDomainRecord"
+      ],
+      "Resource": "acs:alidns:*:&lt;账号ID&gt;:domain/&lt;根域名&gt;"
+    }
+  ]
+}</pre>
+            <ul class="small mb-0">
+                <li><strong data-i18n="dnsconfigs.form.guideLabelName">名称</strong>: <code>CertOwl-DNS-records-single</code></li>
+                <li><strong data-i18n="dnsconfigs.form.guideLabelDesc">描述</strong>: <code data-i18n="dnsconfigs.form.aliDescDnsSingle">CertOwl：TXT 验证记录增删查，范围＝单个域名（占位符已替换）</code></li>
+            </ul>
+        </div>
+    </div>
+    <p class="small mb-3 mt-1" data-i18n="dnsconfigs.form.aliDnsIdsNote">账号 ID 是阿里云控制台右上角头像下的 Account ID（纯数字）；根域名填 zone 本身（如 example.com）。</p>
+
+    <div class="d-flex justify-content-between align-items-center mb-1">
+        <strong class="small" data-i18n="dnsconfigs.form.aliCasTitle">② 证书托管同步（「同步到云托管」需要）</strong>
+        <button type="button" class="btn btn-sm btn-outline-primary" data-copy="aliPolicyCas" data-i18n="dnsconfigs.form.guideCopy">复制策略</button>
+    </div>
+    <pre id="aliPolicyCas" class="small mb-1 bg-white border rounded p-2">{
+  "Version": "1",
+  "Statement": [
+    {
+      "Effect": "Allow",
+      "Action": [
+        "yundun-cert:ListUserCertificateOrder",
+        "yundun-cert:UploadUserCertificate",
+        "yundun-cert:DeleteUserCertificate"
+      ],
+      "Resource": "*"
+    }
+  ]
+}</pre>
+    <p class="small mb-1" data-i18n="dnsconfigs.form.aliCasNote">证书页「同步到云托管」需要：查询、上传新版证书并删除被替换的旧版。注意证书服务的 RAM 前缀是 yundun-cert，不是 cas。CDN 按托管证书 id 绑定，所以 CDN 更新也依赖这一步先行。</p>
+    <ul class="small mb-3">
+        <li><strong data-i18n="dnsconfigs.form.guideLabelName">名称</strong>: <code>CertOwl-CAS-hosting</code></li>
+        <li><strong data-i18n="dnsconfigs.form.guideLabelDesc">描述</strong>: <code data-i18n="dnsconfigs.form.aliDescCas">CertOwl：证书托管的查询、上传与删除（同步到云托管）</code></li>
+    </ul>
+
+    <div class="d-flex justify-content-between align-items-center mb-1">
+        <strong class="small" data-i18n="dnsconfigs.form.aliCdnTitle">③ CDN 证书更新（「CDN 证书更新」需要）</strong>
+        <button type="button" class="btn btn-sm btn-outline-primary" data-copy="aliPolicyCdn" data-i18n="dnsconfigs.form.guideCopy">复制策略</button>
+    </div>
+    <pre id="aliPolicyCdn" class="small mb-1 bg-white border rounded p-2">{
+  "Version": "1",
+  "Statement": [
+    {
+      "Effect": "Allow",
+      "Action": [
+        "cdn:DescribeUserDomains",
+        "cdn:SetCdnDomainSSLCertificate"
+      ],
+      "Resource": "*"
+    }
+  ]
+}</pre>
+    <p class="small mb-1" data-i18n="dnsconfigs.form.aliCdnNote">证书页「CDN 证书更新」需要：查询账号下的 CDN 加速域名，并把 HTTPS 证书指向托管证书（certType=cas）。</p>
+    <ul class="small mb-3">
+        <li><strong data-i18n="dnsconfigs.form.guideLabelName">名称</strong>: <code>CertOwl-CDN-https</code></li>
+        <li><strong data-i18n="dnsconfigs.form.guideLabelDesc">描述</strong>: <code data-i18n="dnsconfigs.form.aliDescCdn">CertOwl：CDN 加速域名查询与 HTTPS 证书配置更新</code></li>
+    </ul>
+
+    <p class="small mb-1" data-i18n="dnsconfigs.form.aliEndpoints">端点：alidns.aliyuncs.com / cas.aliyuncs.com / cdn.aliyuncs.com，均为中心端点，与「区域」无关。内网服务器请在出网防火墙放通这些域名。</p>
+    <p class="small mb-1" data-i18n="dnsconfigs.form.aliSecret">建议为 CertOwl 建专用 RAM 子账号，只按上面策略按需授予最小权限；密钥不进仓库、日志和聊天消息。</p>
+    <p class="small mb-0" data-i18n="dnsconfigs.form.aliVerify">保存后可到域名页用「DNS 检查」、证书页用「同步到云托管」「CDN 证书更新」逐项验证；缺哪条权限，报告会点名对应的 action 让你去补。</p>
+</div>
+@* Grant guidance for Tencent Cloud, same feature split. CAM custom policies use version "2.0".
+   DNSPod/SSL 2.0/CDN are global products through ap-guangzhou: the region field is not used. *@
+<div id="tencentGuide" class="alert alert-info d-none mt-4">
+    <strong data-i18n="dnsconfigs.form.txTitle">腾讯云授权引导</strong>
+    <p class="small mb-3" data-i18n="dnsconfigs.form.txIntro">授权按功能分立、按需授予：DNS（DNSPod）一条是必需的；证书托管同步与 CDN 证书更新各自只被对应功能使用。在 CAM 控制台创建自定义权限策略时：粘贴下方 JSON，再把每份模板下方列出的「名称」「描述」抄填到表单对应字段；按需绑定给专用于 CertOwl 的 CAM 子账号，再把该子账号的 SecretId/SecretKey 填到上方表单。「区域」留空即可：三个服务都走 ap-guangzhou 全局端点。</p>
+
+    <div class="d-flex justify-content-between align-items-center mb-1">
+        <strong class="small" data-i18n="dnsconfigs.form.txDnsTitle">① DNS 解析操作（必需）</strong>
+    </div>
+    <p class="small mb-2" data-i18n="dnsconfigs.form.txDnsNote">用于定位域名并增删查 TXT 验证记录。作用范围用下方页签二选一：覆盖账号下所有域名，或收窄到单个域名。</p>
+    <ul class="nav nav-tabs small mb-0" role="tablist">
+        <li class="nav-item" role="presentation">
+            <button class="nav-link active" id="txDnsAllTab" data-bs-toggle="tab" data-bs-target="#txDnsAllPane" type="button" role="tab" data-i18n="dnsconfigs.form.guideTabAll">所有域名</button>
+        </li>
+        <li class="nav-item" role="presentation">
+            <button class="nav-link" id="txDnsZoneTab" data-bs-toggle="tab" data-bs-target="#txDnsZonePane" type="button" role="tab" data-i18n="dnsconfigs.form.guideTabZone">单域名</button>
+        </li>
+    </ul>
+    <div class="tab-content border border-top-0 rounded-bottom p-2" style="background-color:#fef9e0">
+        <div class="tab-pane fade show active" id="txDnsAllPane" role="tabpanel">
+            <div class="d-flex justify-content-between align-items-center gap-2">
+                <span class="small text-muted" data-i18n="dnsconfigs.form.txDnsAllNote">覆盖账号下全部域名的解析操作。</span>
+                <button type="button" class="btn btn-sm btn-outline-primary flex-shrink-0" data-copy="txPolicyDnsAll" data-i18n="dnsconfigs.form.guideCopy">复制策略</button>
+            </div>
+            <pre id="txPolicyDnsAll" class="small mb-1 mt-1 bg-white border rounded p-2">{
+  "version": "2.0",
+  "statement": [
+    {
+      "effect": "allow",
+      "action": [
+        "dnspod:DescribeDomainList",
+        "dnspod:DescribeRecordList",
+        "dnspod:CreateRecord",
+        "dnspod:ModifyRecord",
+        "dnspod:DeleteRecord"
+      ],
+      "resource": ["*"]
+    }
+  ]
+}</pre>
+            <ul class="small mb-0">
+                <li><strong data-i18n="dnsconfigs.form.guideLabelName">名称</strong>: <code>CertOwl-DNS-records-all</code></li>
+                <li><strong data-i18n="dnsconfigs.form.guideLabelDesc">描述</strong>: <code data-i18n="dnsconfigs.form.txDescDnsAll">CertOwl：TXT 验证记录增删查，范围＝账号下所有域名</code></li>
+            </ul>
+        </div>
+        <div class="tab-pane fade" id="txDnsZonePane" role="tabpanel">
+            <div class="d-flex justify-content-between align-items-center gap-2">
+                <span class="small text-muted" data-i18n="dnsconfigs.form.txDnsZoneNote">把 resource 收窄到一个域名：把占位符替换成实际值；若 CAM 校验不接受该资源格式，改用「所有域名」。</span>
+                <button type="button" class="btn btn-sm btn-outline-primary flex-shrink-0" data-copy="txPolicyDnsZone" data-i18n="dnsconfigs.form.guideCopy">复制策略</button>
+            </div>
+            <pre id="txPolicyDnsZone" class="small mb-1 mt-1 bg-white border rounded p-2">{
+  "version": "2.0",
+  "statement": [
+    {
+      "effect": "allow",
+      "action": [
+        "dnspod:DescribeDomainList",
+        "dnspod:DescribeRecordList",
+        "dnspod:CreateRecord",
+        "dnspod:ModifyRecord",
+        "dnspod:DeleteRecord"
+      ],
+      "resource": ["qcs::dnspod::uin/&lt;账号Uin&gt;:domain/&lt;根域名&gt;"]
+    }
+  ]
+}</pre>
+            <ul class="small mb-0">
+                <li><strong data-i18n="dnsconfigs.form.guideLabelName">名称</strong>: <code>CertOwl-DNS-records-single</code></li>
+                <li><strong data-i18n="dnsconfigs.form.guideLabelDesc">描述</strong>: <code data-i18n="dnsconfigs.form.txDescDnsSingle">CertOwl：TXT 验证记录增删查，范围＝单个域名（占位符已替换）</code></li>
+            </ul>
+        </div>
+    </div>
+    <p class="small mb-3 mt-1" data-i18n="dnsconfigs.form.txDnsIdsNote">账号 Uin 是控制台右上角头像旁的纯数字账号 ID；根域名填 DNSPod 里的域名本身（如 example.com）。</p>
+
+    <div class="d-flex justify-content-between align-items-center mb-1">
+        <strong class="small" data-i18n="dnsconfigs.form.txSslTitle">② 证书托管同步（「同步到云托管」需要）</strong>
+        <button type="button" class="btn btn-sm btn-outline-primary" data-copy="txPolicySsl" data-i18n="dnsconfigs.form.guideCopy">复制策略</button>
+    </div>
+    <pre id="txPolicySsl" class="small mb-1 bg-white border rounded p-2">{
+  "version": "2.0",
+  "statement": [
+    {
+      "effect": "allow",
+      "action": [
+        "ssl:DescribeCertificates",
+        "ssl:UploadCertificate",
+        "ssl:DeleteCertificate"
+      ],
+      "resource": ["*"]
+    }
+  ]
+}</pre>
+    <p class="small mb-1" data-i18n="dnsconfigs.form.txSslNote">证书页「同步到云托管」需要：查询、上传新版证书（证书 2.0 托管）并删除被替换的旧版。CDN 按托管证书 id 绑定，所以 CDN 更新也依赖这一步先行。</p>
+    <ul class="small mb-3">
+        <li><strong data-i18n="dnsconfigs.form.guideLabelName">名称</strong>: <code>CertOwl-SSL-hosting</code></li>
+        <li><strong data-i18n="dnsconfigs.form.guideLabelDesc">描述</strong>: <code data-i18n="dnsconfigs.form.txDescSsl">CertOwl：证书托管的查询、上传与删除（同步到云托管）</code></li>
+    </ul>
+
+    <div class="d-flex justify-content-between align-items-center mb-1">
+        <strong class="small" data-i18n="dnsconfigs.form.txCdnTitle">③ CDN 证书更新（「CDN 证书更新」需要）</strong>
+        <button type="button" class="btn btn-sm btn-outline-primary" data-copy="txPolicyCdn" data-i18n="dnsconfigs.form.guideCopy">复制策略</button>
+    </div>
+    <pre id="txPolicyCdn" class="small mb-1 bg-white border rounded p-2">{
+  "version": "2.0",
+  "statement": [
+    {
+      "effect": "allow",
+      "action": [
+        "cdn:DescribeDomains",
+        "cdn:DescribeDomainsConfig",
+        "cdn:UpdateDomainConfig"
+      ],
+      "resource": ["*"]
+    }
+  ]
+}</pre>
+    <p class="small mb-1" data-i18n="dnsconfigs.form.txCdnNote">证书页「CDN 证书更新」需要：查询账号下的 CDN 加速域名及其当前配置，并把 HTTPS 证书指向托管证书（UpdateDomainConfig 是读改写，需先读全量配置）。</p>
+    <ul class="small mb-3">
+        <li><strong data-i18n="dnsconfigs.form.guideLabelName">名称</strong>: <code>CertOwl-CDN-https</code></li>
+        <li><strong data-i18n="dnsconfigs.form.guideLabelDesc">描述</strong>: <code data-i18n="dnsconfigs.form.txDescCdn">CertOwl：CDN 加速域名查询与 HTTPS 证书配置更新</code></li>
+    </ul>
+
+    <p class="small mb-1" data-i18n="dnsconfigs.form.txEndpoints">端点：dnspod.tencentcloudapi.com / sslv2.tencentcloudapi.com / cdn.tencentcloudapi.com，均走 ap-guangzhou，与「区域」无关。内网服务器请在出网防火墙放通这些域名。</p>
+    <p class="small mb-1" data-i18n="dnsconfigs.form.txSecret">建议为 CertOwl 建专用 CAM 子账号，只按上面策略按需授予最小权限；密钥不进仓库、日志和聊天消息。</p>
+    <p class="small mb-0" data-i18n="dnsconfigs.form.txVerify">保存后可到域名页用「DNS 检查」、证书页用「同步到云托管」「CDN 证书更新」逐项验证；缺哪条权限，报告会点名对应的 action 让你去补。</p>
 </div>
 <script>
 // form read/write and client-side validation; rules match the API, which still re-validates
@@ -191,9 +448,14 @@ window.DnsConfigForm = {
             document.getElementById('InputRegion').value = c.region || '';
             document.getElementById('AccessKeyId').value = c.accessKeyId || '';
         }
-        // the guide is Huawei-Cloud-specific: follow the provider selection
-        var guide = document.getElementById('hwGuide');
-        var syncGuide = function () { guide.classList.toggle('d-none', sel.value.toLowerCase() !== 'huaweicloud'); };
+        // each provider has its own grant guide block; show the one matching the selection
+        var guides = { huaweicloud: 'hwGuide', aliyun: 'aliGuide', tencentcloud: 'tencentGuide' };
+        var syncGuide = function () {
+            var picked = sel.value.toLowerCase();
+            Object.keys(guides).forEach(function (p) {
+                document.getElementById(guides[p]).classList.toggle('d-none', picked !== p);
+            });
+        };
         sel.addEventListener('change', syncGuide);
         syncGuide();
     },
@@ -217,7 +479,7 @@ window.DnsConfigForm = {
         var form = document.getElementById('configForm');
         var errorBox = document.getElementById('formError');
         // every policy block has its own copy button; data-copy names the <pre> to read
-        document.querySelectorAll('#hwGuide [data-copy]').forEach(function (btn) {
+        document.querySelectorAll('#hwGuide [data-copy], #aliGuide [data-copy], #tencentGuide [data-copy]').forEach(function (btn) {
             btn.addEventListener('click', async function () {
                 var text = document.getElementById(btn.getAttribute('data-copy')).textContent;
                 try {
@@ -326,6 +588,102 @@ CertOwl.addMsgs({
         en: 'Create a dedicated IAM sub-account for CertOwl and attach the three policies above only as needed; keep keys out of the repo, logs and chat messages.'
     },
     'dnsconfigs.form.guideVerify': {
+        zh: '保存后可到域名页用「DNS 检查」、证书页用「同步到云托管」「CDN 证书更新」逐项验证；缺哪条权限，报告会点名对应的 action 让你去补。',
+        en: 'After saving, verify step by step: "DNS check" on the domain page, "Sync to hosting" and "CDN certificate update" on the certificate page; a missing grant is reported with the exact action name to add.'
+    },
+    'dnsconfigs.form.aliTitle': { zh: '阿里云授权引导', en: 'Alibaba Cloud grant guidance' },
+    'dnsconfigs.form.aliIntro': {
+        zh: '授权按功能分立、按需授予：DNS 一条是必需的；证书托管同步与 CDN 证书更新各自只被对应功能使用。在 RAM 控制台创建自定义权限策略时：粘贴下方 JSON，再把每份模板下方列出的「名称」「描述」抄填到表单对应字段；按需绑定给专用于 CertOwl 的 RAM 子账号，再把该子账号的 AccessKey 填到上方表单。「区域」留空即可：阿里云三个服务都是中心端点。',
+        en: 'Grants are separated by feature: the one DNS policy is required; hosting sync and CDN certificate update serve only their own feature. To create each custom policy in the RAM console: paste the JSON below, then copy the Name and Description listed under each template into the form fields; attach them as needed to a dedicated RAM sub-account for CertOwl, then use that account\'s AccessKey in the form above. Leave Region blank: all three Alibaba Cloud services use central endpoints.'
+    },
+    'dnsconfigs.form.aliDnsTitle': { zh: '① DNS 解析操作（必需）', en: '① DNS record management (required)' },
+    'dnsconfigs.form.aliDnsNote': {
+        zh: '用于定位 zone 并增删查 TXT 验证记录（云解析 DNS 同一份策略覆盖两步）。作用范围用下方页签二选一：覆盖账号下所有域名，或收窄到单个域名。',
+        en: 'Locates the zone and manages TXT validation records (one Cloud DNS policy covers both steps). Pick a scope in the tabs below: all domains in the account, or a single domain.'
+    },
+    'dnsconfigs.form.aliDnsAllNote': {
+        zh: '覆盖账号下全部域名的解析操作。',
+        en: 'Record management for every domain in the account.'
+    },
+    'dnsconfigs.form.aliDnsZoneNote': {
+        zh: '把 Resource 收窄到一个域名：把占位符替换成实际值；若控制台校验不接受该资源格式，改用「所有域名」。',
+        en: 'Scopes Resource to one domain: replace the placeholders with real values; if the console rejects this resource format, fall back to "All domains".'
+    },
+    'dnsconfigs.form.aliDescDnsAll': { zh: 'CertOwl：TXT 验证记录增删查，范围＝账号下所有域名', en: 'CertOwl: manage TXT validation records, scope = all domains in the account' },
+    'dnsconfigs.form.aliDescDnsSingle': { zh: 'CertOwl：TXT 验证记录增删查，范围＝单个域名（占位符已替换）', en: 'CertOwl: manage TXT validation records, scope = one domain (placeholders replaced)' },
+    'dnsconfigs.form.aliDnsIdsNote': {
+        zh: '账号 ID 是阿里云控制台右上角头像下的 Account ID（纯数字）；根域名填 zone 本身（如 example.com）。',
+        en: 'The account ID is the Account ID under your avatar in the top-right of the Alibaba Cloud console (digits only); the root domain is the zone itself (e.g. example.com).'
+    },
+    'dnsconfigs.form.aliCasTitle': { zh: '② 证书托管同步（「同步到云托管」需要）', en: '② Certificate hosting sync (needed by "Sync to hosting")' },
+    'dnsconfigs.form.aliCasNote': {
+        zh: '证书页「同步到云托管」需要：查询、上传新版证书并删除被替换的旧版。注意证书服务的 RAM 前缀是 yundun-cert，不是 cas。CDN 按托管证书 id 绑定，所以 CDN 更新也依赖这一步先行。',
+        en: 'Needed by "Sync to hosting" on the certificate page: query, upload the new certificate version and delete the replaced ones. Note the RAM action prefix for certificate hosting is yundun-cert, not cas. CDN binds hosted certificates by id, so CDN updates depend on this step running first.'
+    },
+    'dnsconfigs.form.aliDescCas': { zh: 'CertOwl：证书托管的查询、上传与删除（同步到云托管）', en: 'CertOwl: query, upload and delete hosted certificates (sync to hosting)' },
+    'dnsconfigs.form.aliCdnTitle': { zh: '③ CDN 证书更新（「CDN 证书更新」需要）', en: '③ CDN certificate update (needed by "CDN certificate update")' },
+    'dnsconfigs.form.aliCdnNote': {
+        zh: '证书页「CDN 证书更新」需要：查询账号下的 CDN 加速域名，并把 HTTPS 证书指向托管证书（certType=cas）。',
+        en: 'Needed by "CDN certificate update" on the certificate page: list the CDN accelerated domains in the account and point HTTPS at the hosted certificate (certType=cas).'
+    },
+    'dnsconfigs.form.aliDescCdn': { zh: 'CertOwl：CDN 加速域名查询与 HTTPS 证书配置更新', en: 'CertOwl: query CDN domains and update HTTPS certificate configuration' },
+    'dnsconfigs.form.aliEndpoints': {
+        zh: '端点：alidns.aliyuncs.com / cas.aliyuncs.com / cdn.aliyuncs.com，均为中心端点，与「区域」无关。内网服务器请在出网防火墙放通这些域名。',
+        en: 'Endpoints: alidns.aliyuncs.com / cas.aliyuncs.com / cdn.aliyuncs.com, all central endpoints, independent of the region. On a restricted network, allow these domains in the server egress firewall.'
+    },
+    'dnsconfigs.form.aliSecret': {
+        zh: '建议为 CertOwl 建专用 RAM 子账号，只按上面策略按需授予最小权限；密钥不进仓库、日志和聊天消息。',
+        en: 'Create a dedicated RAM sub-account for CertOwl and attach the policies above only as needed; keep keys out of the repo, logs and chat messages.'
+    },
+    'dnsconfigs.form.aliVerify': {
+        zh: '保存后可到域名页用「DNS 检查」、证书页用「同步到云托管」「CDN 证书更新」逐项验证；缺哪条权限，报告会点名对应的 action 让你去补。',
+        en: 'After saving, verify step by step: "DNS check" on the domain page, "Sync to hosting" and "CDN certificate update" on the certificate page; a missing grant is reported with the exact action name to add.'
+    },
+    'dnsconfigs.form.txTitle': { zh: '腾讯云授权引导', en: 'Tencent Cloud grant guidance' },
+    'dnsconfigs.form.txIntro': {
+        zh: '授权按功能分立、按需授予：DNS（DNSPod）一条是必需的；证书托管同步与 CDN 证书更新各自只被对应功能使用。在 CAM 控制台创建自定义权限策略时：粘贴下方 JSON，再把每份模板下方列出的「名称」「描述」抄填到表单对应字段；按需绑定给专用于 CertOwl 的 CAM 子账号，再把该子账号的 SecretId/SecretKey 填到上方表单。「区域」留空即可：三个服务都走 ap-guangzhou 全局端点。',
+        en: 'Grants are separated by feature: the one DNS (DNSPod) policy is required; hosting sync and CDN certificate update serve only their own feature. To create each custom policy in the CAM console: paste the JSON below, then copy the Name and Description listed under each template into the form fields; attach them as needed to a dedicated CAM sub-account for CertOwl, then use that account\'s SecretId/SecretKey in the form above. Leave Region blank: all three services go through ap-guangzhou global endpoints.'
+    },
+    'dnsconfigs.form.txDnsTitle': { zh: '① DNS 解析操作（必需）', en: '① DNS record management (required)' },
+    'dnsconfigs.form.txDnsNote': {
+        zh: '用于定位域名并增删查 TXT 验证记录。作用范围用下方页签二选一：覆盖账号下所有域名，或收窄到单个域名。',
+        en: 'Locates the domain and manages TXT validation records. Pick a scope in the tabs below: all domains in the account, or a single domain.'
+    },
+    'dnsconfigs.form.txDnsAllNote': {
+        zh: '覆盖账号下全部域名的解析操作。',
+        en: 'Record management for every domain in the account.'
+    },
+    'dnsconfigs.form.txDnsZoneNote': {
+        zh: '把 resource 收窄到一个域名：把占位符替换成实际值；若 CAM 校验不接受该资源格式，改用「所有域名」。',
+        en: 'Scopes resource to one domain: replace the placeholders with real values; if CAM rejects this resource format, fall back to "All domains".'
+    },
+    'dnsconfigs.form.txDescDnsAll': { zh: 'CertOwl：TXT 验证记录增删查，范围＝账号下所有域名', en: 'CertOwl: manage TXT validation records, scope = all domains in the account' },
+    'dnsconfigs.form.txDescDnsSingle': { zh: 'CertOwl：TXT 验证记录增删查，范围＝单个域名（占位符已替换）', en: 'CertOwl: manage TXT validation records, scope = one domain (placeholders replaced)' },
+    'dnsconfigs.form.txDnsIdsNote': {
+        zh: '账号 Uin 是控制台右上角头像旁的纯数字账号 ID；根域名填 DNSPod 里的域名本身（如 example.com）。',
+        en: 'The account Uin is the numeric account ID beside your avatar in the top-right of the console; the root domain is the domain itself as listed in DNSPod (e.g. example.com).'
+    },
+    'dnsconfigs.form.txSslTitle': { zh: '② 证书托管同步（「同步到云托管」需要）', en: '② Certificate hosting sync (needed by "Sync to hosting")' },
+    'dnsconfigs.form.txSslNote': {
+        zh: '证书页「同步到云托管」需要：查询、上传新版证书（证书 2.0 托管）并删除被替换的旧版。CDN 按托管证书 id 绑定，所以 CDN 更新也依赖这一步先行。',
+        en: 'Needed by "Sync to hosting" on the certificate page: query, upload the new certificate version (SSL certificates 2.0) and delete the replaced ones. CDN binds hosted certificates by id, so CDN updates depend on this step running first.'
+    },
+    'dnsconfigs.form.txDescSsl': { zh: 'CertOwl：证书托管的查询、上传与删除（同步到云托管）', en: 'CertOwl: query, upload and delete hosted certificates (sync to hosting)' },
+    'dnsconfigs.form.txCdnTitle': { zh: '③ CDN 证书更新（「CDN 证书更新」需要）', en: '③ CDN certificate update (needed by "CDN certificate update")' },
+    'dnsconfigs.form.txCdnNote': {
+        zh: '证书页「CDN 证书更新」需要：查询账号下的 CDN 加速域名及其当前配置，并把 HTTPS 证书指向托管证书（UpdateDomainConfig 是读改写，需先读全量配置）。',
+        en: 'Needed by "CDN certificate update" on the certificate page: list CDN accelerated domains and their current configuration, then point HTTPS at the hosted certificate (UpdateDomainConfig is read-modify-write, so the full config must be read first).'
+    },
+    'dnsconfigs.form.txDescCdn': { zh: 'CertOwl：CDN 加速域名查询与 HTTPS 证书配置更新', en: 'CertOwl: query CDN domains and update HTTPS certificate configuration' },
+    'dnsconfigs.form.txEndpoints': {
+        zh: '端点：dnspod.tencentcloudapi.com / sslv2.tencentcloudapi.com / cdn.tencentcloudapi.com，均走 ap-guangzhou，与「区域」无关。内网服务器请在出网防火墙放通这些域名。',
+        en: 'Endpoints: dnspod.tencentcloudapi.com / sslv2.tencentcloudapi.com / cdn.tencentcloudapi.com, all through ap-guangzhou, independent of the region. On a restricted network, allow these domains in the server egress firewall.'
+    },
+    'dnsconfigs.form.txSecret': {
+        zh: '建议为 CertOwl 建专用 CAM 子账号，只按上面策略按需授予最小权限；密钥不进仓库、日志和聊天消息。',
+        en: 'Create a dedicated CAM sub-account for CertOwl and attach the policies above only as needed; keep keys out of the repo, logs and chat messages.'
+    },
+    'dnsconfigs.form.txVerify': {
         zh: '保存后可到域名页用「DNS 检查」、证书页用「同步到云托管」「CDN 证书更新」逐项验证；缺哪条权限，报告会点名对应的 action 让你去补。',
         en: 'After saving, verify step by step: "DNS check" on the domain page, "Sync to hosting" and "CDN certificate update" on the certificate page; a missing grant is reported with the exact action name to add.'
     }
