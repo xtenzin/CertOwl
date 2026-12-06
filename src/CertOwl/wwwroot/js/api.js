@@ -22,10 +22,13 @@
      *  Adding a language = adding a resource file; wording must not be embedded in code. */
     var MSGS = {};
 
+    /** Resource files are named with standard BCP 47 locale tags; map the UI language to its file. */
+    var LOCALE_FILE = { zh: 'zh-CN', en: 'en-US' };
+
     /** Load the locale resource; the version fingerprint keeps it in sync with the api.js cache. */
     function loadLocale() {
         var ver = document.documentElement.getAttribute('data-app-ver') || '';
-        var url = '/ui/i18n/' + lang + '.json' + (ver ? '?v=' + encodeURIComponent(ver) : '');
+        var url = '/ui/i18n/' + (LOCALE_FILE[lang] || lang) + '.json' + (ver ? '?v=' + encodeURIComponent(ver) : '');
         return fetch(url).then(function (r) {
             if (!r.ok) throw new Error('i18n resource HTTP ' + r.status);
             return r.json();

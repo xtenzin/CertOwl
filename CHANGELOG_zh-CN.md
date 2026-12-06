@@ -21,7 +21,7 @@
   （DNS 必需、托管、CDN），DNS 带所有域名/单域名作用范围页签，每份模板
   自带要抄填的「名称」「描述」。
 - i18n 资源文件：Web 界面全部文案迁入按语种的 JSON 资源文件
-  （`wwwroot/i18n/zh.json`、`wwwroot/i18n/en.json`），由 `api.js` 启动时
+  （`wwwroot/i18n/zh-CN.json`、`wwwroot/i18n/en-US.json`），由 `api.js` 启动时
   按当前语种加载；页面与脚本内不再内嵌双语字面量。新增语言=新增一份
   资源文件。
 
