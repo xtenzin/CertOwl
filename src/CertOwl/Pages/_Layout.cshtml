@@ -46,11 +46,11 @@
         <div class="container-fluid">
             <a class="navbar-brand d-flex align-items-center gap-2" href="/ui/Index"><img src="~/img/logo.svg" width="30" height="30" alt="" />CertOwl</a>
             <div class="navbar-nav">
-                <a class="@NavActive(current, "/ui/Index")" href="/ui/Index" data-i18n="nav.dash">仪表盘</a>
-                <a class="@NavActive(current, "/ui/Domains")" href="/ui/Domains" data-i18n="nav.domains">域名管理</a>
-                <a class="@NavActive(current, "/ui/Certificates")" href="/ui/Certificates" data-i18n="nav.certs">证书管理</a>
-                <a class="@NavActive(current, "/ui/DnsAuthConfigs")" href="/ui/DnsAuthConfigs" data-i18n="nav.dns">DNS 配置</a>
-                <a class="@NavActive(current, "/ui/ActivityLogs")" href="/ui/ActivityLogs" data-i18n="nav.logs">行为日志</a>
+                <a class="@NavActive(current, "/ui/Index")" href="/ui/Index" data-i18n="nav.dash"></a>
+                <a class="@NavActive(current, "/ui/Domains")" href="/ui/Domains" data-i18n="nav.domains"></a>
+                <a class="@NavActive(current, "/ui/Certificates")" href="/ui/Certificates" data-i18n="nav.certs"></a>
+                <a class="@NavActive(current, "/ui/DnsAuthConfigs")" href="/ui/DnsAuthConfigs" data-i18n="nav.dns"></a>
+                <a class="@NavActive(current, "/ui/ActivityLogs")" href="/ui/ActivityLogs" data-i18n="nav.logs"></a>
             </div>
             <div class="navbar-nav ms-auto align-items-lg-center">
                 @* language switch: saved to localStorage and applied by reloading (api.js setLang) *@
@@ -58,7 +58,7 @@
                     <button type="button" id="langBtnZh" class="lang-btn btn btn-outline-light" onclick="CertOwl.setLang('zh')">中文</button>
                     <button type="button" id="langBtnEn" class="lang-btn btn btn-outline-light" onclick="CertOwl.setLang('en')">EN</button>
                 </div>
-                <button type="button" class="nav-link btn btn-outline-light btn-sm" onclick="CertOwl.logout()" data-i18n="nav.logout">重新登录</button>
+                <button type="button" class="nav-link btn btn-outline-light btn-sm" onclick="CertOwl.logout()" data-i18n="nav.logout"></button>
             </div>
         </div>
     </nav>

@@ -2,46 +2,46 @@
 @{ ViewData["PageId"] = "dash"; }
 
 
-<h2 data-i18n="dash.title">仪表盘</h2>
+<h2 data-i18n="dash.title"></h2>
 
 <div class="row mb-3">
     <div class="col-md-3">
         <div class="card"><div class="card-body text-center">
             <h3 id="statDomains">-</h3>
-            <p class="text-muted" data-i18n="dash.statDomains">域名总数</p>
+            <p class="text-muted" data-i18n="dash.statDomains"></p>
         </div></div>
     </div>
     <div class="col-md-3">
         <div class="card"><div class="card-body text-center">
             <h3 class="text-success" id="statIssued">-</h3>
-            <p class="text-muted" data-i18n="dash.statIssued">已签发证书</p>
+            <p class="text-muted" data-i18n="dash.statIssued"></p>
         </div></div>
     </div>
     <div class="col-md-3">
         <div class="card"><div class="card-body text-center">
             <h3 class="text-warning" id="statPending">-</h3>
-            <p class="text-muted" data-i18n="dash.statPending">待处理证书</p>
+            <p class="text-muted" data-i18n="dash.statPending"></p>
         </div></div>
     </div>
     <div class="col-md-3">
         <div class="card"><div class="card-body text-center">
             <h3 id="statLogs">-</h3>
-            <p class="text-muted" data-i18n="dash.statLogs">操作日志</p>
+            <p class="text-muted" data-i18n="dash.statLogs"></p>
         </div></div>
     </div>
 </div>
 
-<h4 data-i18n="dash.recentLogs">最近操作日志</h4>
+<h4 data-i18n="dash.recentLogs"></h4>
 <table class="table table-sm table-striped">
     <thead>
         <tr>
-            <th data-i18n="dash.colTime">时间</th>
-            <th data-i18n="dash.colAction">操作类型</th>
-            <th data-i18n="dash.colResult">结果</th>
-            <th data-i18n="dash.colDetail">详情</th>
+            <th data-i18n="dash.colTime"></th>
+            <th data-i18n="dash.colAction"></th>
+            <th data-i18n="dash.colResult"></th>
+            <th data-i18n="dash.colDetail"></th>
         </tr>
     </thead>
-    <tbody id="logRows"><tr><td colspan="4" class="text-muted" data-i18n="dash.loading">加载中…</td></tr></tbody>
+    <tbody id="logRows"><tr><td colspan="4" class="text-muted" data-i18n="dash.loading"></td></tr></tbody>
 </table>
 
 @section Scripts {

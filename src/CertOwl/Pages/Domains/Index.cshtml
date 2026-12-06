@@ -2,9 +2,9 @@
 @{ ViewData["PageId"] = "domains"; }
 
 
-<h2 data-i18n="domains.index.title">域名管理</h2>
+<h2 data-i18n="domains.index.title"></h2>
 
-<p><a href="/ui/Domains/Create" class="btn btn-primary" data-i18n="domains.index.createBtn">新建域名</a></p>
+<p><a href="/ui/Domains/Create" class="btn btn-primary" data-i18n="domains.index.createBtn"></a></p>
 
 <div id="checkReport"></div>
 <div id="issueMessage"></div>
@@ -12,16 +12,16 @@
 <table class="table table-striped">
     <thead>
         <tr>
-            <th data-i18n="domains.index.colId">ID</th>
-            <th data-i18n="domains.index.colDomain">域名</th>
-            <th data-i18n="domains.index.colType">类型</th>
-            <th data-i18n="domains.index.colDns">DNS 配置</th>
-            <th data-i18n="domains.index.colStatus">状态</th>
-            <th data-i18n="domains.index.colCreated">创建时间</th>
-            <th data-i18n="domains.index.colActions">操作</th>
+            <th data-i18n="domains.index.colId"></th>
+            <th data-i18n="domains.index.colDomain"></th>
+            <th data-i18n="domains.index.colType"></th>
+            <th data-i18n="domains.index.colDns"></th>
+            <th data-i18n="domains.index.colStatus"></th>
+            <th data-i18n="domains.index.colCreated"></th>
+            <th data-i18n="domains.index.colActions"></th>
         </tr>
     </thead>
-    <tbody id="domainRows"><tr><td colspan="7" class="text-muted" data-i18n="domains.index.loading">加载中…</td></tr></tbody>
+    <tbody id="domainRows"><tr><td colspan="7" class="text-muted" data-i18n="domains.index.loading"></td></tr></tbody>
 </table>
 <div id="pager"></div>
 
@@ -31,15 +31,15 @@
         <div class="modal-content">
             <div class="modal-header">
                 <h5 class="modal-title" id="issueModalLabel"></h5>
-                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="关闭" data-i18n-aria-label="domains.index.closeAria"></button>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="" data-i18n-aria-label="domains.index.closeAria"></button>
             </div>
             <div class="modal-body">
                 <p id="issueModalText"></p>
-                <p data-i18n="domains.index.reissueConfirm">是否要重新签发？</p>
+                <p data-i18n="domains.index.reissueConfirm"></p>
             </div>
             <div class="modal-footer">
-                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal" data-i18n="domains.index.cancel">取消</button>
-                <button type="button" class="btn btn-primary" id="issueModalConfirm" data-i18n="domains.index.reissue">重新签发</button>
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal" data-i18n="domains.index.cancel"></button>
+                <button type="button" class="btn btn-primary" id="issueModalConfirm" data-i18n="domains.index.reissue"></button>
             </div>
         </div>
     </div>

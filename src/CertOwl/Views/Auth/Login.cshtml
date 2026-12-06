@@ -40,7 +40,7 @@
             </div>
             <div class="card shadow-sm">
                 <div class="card-header bg-primary text-white py-3">
-                    <h4 class="mb-0 text-center" data-i18n="auth.cardTitle">CertOwl 登录</h4>
+                    <h4 class="mb-0 text-center" data-i18n="auth.cardTitle"></h4>
                 </div>
                 <div class="card-body py-5 px-4">
                     <div id="loginError"></div>
@@ -49,7 +49,7 @@
                             <label for="apiKey" class="form-label">API KEY</label>
                             <input type="password" class="form-control form-control-lg" id="apiKey" required autofocus autocomplete="off" />
                         </div>
-                        <button type="submit" class="btn btn-primary btn-lg w-100" data-i18n="auth.signIn">登录</button>
+                        <button type="submit" class="btn btn-primary btn-lg w-100" data-i18n="auth.signIn"></button>
                     </form>
                 </div>
             </div>
@@ -63,7 +63,7 @@
     <script>
     CertOwl.ready(function () {
         'use strict';
-        // 进入登录页即视为退出：清掉旧的 API KEY
+        // arriving at the login page means signing out: drop any stored API key
         CertOwl.clearKey();
 
         var form = document.getElementById('loginForm');
@@ -80,7 +80,7 @@
             var button = form.querySelector('button');
             await CertOwl.withBusy(button, CertOwl.t('auth.busy'), async function () {
                 try {
-                    // 用这把 KEY 调一次 API，能通过认证才算登录成功
+                    // the key is real only if it authenticates: call the API with it once
                     await CertOwl.request('GET', '/dashboard', undefined, { key: key, noRedirect: true });
                     CertOwl.setKey(key);
                     location.replace('/ui/Index');

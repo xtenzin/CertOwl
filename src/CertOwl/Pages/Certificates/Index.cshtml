@@ -2,7 +2,7 @@
 @{ ViewData["PageId"] = "certs"; }
 
 
-<h2 data-i18n="certs.title">证书管理</h2>
+<h2 data-i18n="certs.title"></h2>
 
 <div id="certMessage"></div>
 
@@ -10,17 +10,17 @@
     <thead>
         <tr>
             <th>ID</th>
-            <th data-i18n="certs.colDomain">域名</th>
-            <th data-i18n="certs.colType">类型</th>
-            <th data-i18n="certs.colIssuer">签发机构</th>
-            <th data-i18n="certs.colIssuedAt">签发日期</th>
-            <th data-i18n="certs.colExpiresAt">过期日期</th>
-            <th data-i18n="certs.colStatus">状态</th>
-            <th data-i18n="certs.colRenewals">续签次数</th>
-            <th data-i18n="certs.colActions">操作</th>
+            <th data-i18n="certs.colDomain"></th>
+            <th data-i18n="certs.colType"></th>
+            <th data-i18n="certs.colIssuer"></th>
+            <th data-i18n="certs.colIssuedAt"></th>
+            <th data-i18n="certs.colExpiresAt"></th>
+            <th data-i18n="certs.colStatus"></th>
+            <th data-i18n="certs.colRenewals"></th>
+            <th data-i18n="certs.colActions"></th>
         </tr>
     </thead>
-    <tbody id="certRows"><tr><td colspan="9" class="text-muted" data-i18n="certs.loading">加载中…</td></tr></tbody>
+    <tbody id="certRows"><tr><td colspan="9" class="text-muted" data-i18n="certs.loading"></td></tr></tbody>
 </table>
 <div id="pager"></div>
 
@@ -29,24 +29,24 @@
     <div class="modal-dialog modal-lg modal-dialog-scrollable">
         <div class="modal-content">
             <div class="modal-header">
-                <h5 class="modal-title" id="certModalLabel" data-i18n="certs.detail">证书详情</h5>
-                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="关闭" data-i18n-aria-label="certs.close"></button>
+                <h5 class="modal-title" id="certModalLabel" data-i18n="certs.detail"></h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="" data-i18n-aria-label="certs.close"></button>
             </div>
             <div class="modal-body">
                 <div id="certModalError"></div>
                 <dl class="row mb-3" id="certModalInfo"></dl>
                 <div class="mb-3">
-                    <label class="form-label fw-bold" for="certModalFullchain" data-i18n="certs.fullchainLabel">公钥 / 证书链（fullchain.pem）</label>
+                    <label class="form-label fw-bold" for="certModalFullchain" data-i18n="certs.fullchainLabel"></label>
                     <textarea class="form-control font-monospace" id="certModalFullchain" rows="8" readonly onclick="this.select()"></textarea>
                 </div>
                 <div class="mb-3">
-                    <label class="form-label fw-bold" for="certModalKey" data-i18n="certs.keyLabel">私钥（key.pem）</label>
+                    <label class="form-label fw-bold" for="certModalKey" data-i18n="certs.keyLabel"></label>
                     <textarea class="form-control font-monospace" id="certModalKey" rows="8" readonly onclick="this.select()"></textarea>
                 </div>
             </div>
             <div class="modal-footer">
-                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal" data-i18n="certs.close">关闭</button>
-                <button type="button" class="btn btn-primary" id="certModalDownload" data-i18n="certs.downloadBtn">⬇ 下载 ZIP（ssl/域名/ 证书+私钥+nginx 配置，解压到 /etc/nginx 即用）</button>
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal" data-i18n="certs.close"></button>
+                <button type="button" class="btn btn-primary" id="certModalDownload" data-i18n="certs.downloadBtn"></button>
             </div>
         </div>
     </div>
@@ -57,12 +57,12 @@
     <div class="modal-dialog modal-lg modal-dialog-scrollable">
         <div class="modal-content">
             <div class="modal-header">
-                <h5 class="modal-title" data-i18n="certs.syncTitle">同步到云托管</h5>
-                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="关闭" data-i18n-aria-label="certs.close"></button>
+                <h5 class="modal-title" data-i18n="certs.syncTitle"></h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="" data-i18n-aria-label="certs.close"></button>
             </div>
             <div class="modal-body"><div id="syncReport"></div></div>
             <div class="modal-footer">
-                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal" data-i18n="certs.close">关闭</button>
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal" data-i18n="certs.close"></button>
             </div>
         </div>
     </div>

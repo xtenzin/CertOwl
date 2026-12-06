@@ -2,28 +2,28 @@
 <div id="formError"></div>
 <form id="domainForm" novalidate>
     <div class="mb-3">
-        <label for="Name" class="form-label" data-i18n="domains.form.labelName">域名</label>
-        <input id="Name" class="form-control" placeholder="如 example.com 或 *.example.com" data-i18n-placeholder="domains.form.namePlaceholder" />
+        <label for="Name" class="form-label" data-i18n="domains.form.labelName"></label>
+        <input id="Name" class="form-control" placeholder="" data-i18n-placeholder="domains.form.namePlaceholder" />
     </div>
     <div class="mb-3">
-        <label for="Type" class="form-label" data-i18n="domains.form.labelType">类型</label>
+        <label for="Type" class="form-label" data-i18n="domains.form.labelType"></label>
         <select id="Type" class="form-select">
-            <option value="" data-i18n="domains.form.selectPrompt">请选择</option>
-            <option value="Single" data-i18n="domains.form.typeSingle">单域名</option>
-            <option value="Wildcard" data-i18n="domains.form.typeWildcard">通配符</option>
+            <option value="" data-i18n="domains.form.selectPrompt"></option>
+            <option value="Single" data-i18n="domains.form.typeSingle"></option>
+            <option value="Wildcard" data-i18n="domains.form.typeWildcard"></option>
         </select>
     </div>
     <div class="mb-3">
-        <label for="DnsAuthConfigId" class="form-label" data-i18n="domains.form.labelDns">DNS 认证配置</label>
-        <select id="DnsAuthConfigId" class="form-select"><option value="" data-i18n="domains.form.loading">加载中…</option></select>
+        <label for="DnsAuthConfigId" class="form-label" data-i18n="domains.form.labelDns"></label>
+        <select id="DnsAuthConfigId" class="form-select"><option value="" data-i18n="domains.form.loading"></option></select>
     </div>
     <div class="mb-3">
-        <label for="ContactEmail" class="form-label"><span data-i18n="domains.form.labelContact">证书联系邮箱</span><span class="text-muted small ms-1" data-i18n="domains.form.optional">（可选）</span></label>
-        <input id="ContactEmail" class="form-control" placeholder="可选，留空则自动生成 certowl 邮箱" data-i18n-placeholder="domains.form.contactPlaceholder" />
+        <label for="ContactEmail" class="form-label"><span data-i18n="domains.form.labelContact"></span><span class="text-muted small ms-1" data-i18n="domains.form.optional"></span></label>
+        <input id="ContactEmail" class="form-control" placeholder="" data-i18n-placeholder="domains.form.contactPlaceholder" />
         <div class="form-text text-muted" id="contactEmailHint"></div>
     </div>
-    <button type="submit" class="btn btn-primary" data-i18n="domains.form.save">保存</button>
-    <a href="/ui/Domains" class="btn btn-secondary" data-i18n="domains.form.cancel">取消</a>
+    <button type="submit" class="btn btn-primary" data-i18n="domains.form.save"></button>
+    <a href="/ui/Domains" class="btn btn-secondary" data-i18n="domains.form.cancel"></a>
 </form>
 <script>
 window.DomainForm = {

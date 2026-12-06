@@ -2,19 +2,19 @@
 @{ ViewData["PageId"] = "dns.delete"; }
 
 
-<h2 data-i18n="dnsconfigs.delete.title">删除 DNS 认证配置</h2>
+<h2 data-i18n="dnsconfigs.delete.title"></h2>
 
 <div id="deleteError"></div>
 
 <table class="table table-sm">
-    <tr><td data-i18n="dnsconfigs.delete.colName">名称</td><td id="cfgName">-</td></tr>
-    <tr><td data-i18n="dnsconfigs.delete.colProvider">服务商</td><td id="cfgProvider">-</td></tr>
-    <tr><td data-i18n="dnsconfigs.delete.colAccessKeyId">Access Key ID</td><td id="cfgAk">-</td></tr>
+    <tr><td data-i18n="dnsconfigs.delete.colName"></td><td id="cfgName">-</td></tr>
+    <tr><td data-i18n="dnsconfigs.delete.colProvider"></td><td id="cfgProvider">-</td></tr>
+    <tr><td data-i18n="dnsconfigs.delete.colAccessKeyId"></td><td id="cfgAk">-</td></tr>
 </table>
 
-<p data-i18n="dnsconfigs.delete.confirm">确认要删除吗？此操作不可恢复。</p>
-<button type="button" class="btn btn-danger" id="confirmDelete" disabled data-i18n="dnsconfigs.delete.confirmBtn">确认删除</button>
-<a href="/ui/DnsAuthConfigs" class="btn btn-secondary" data-i18n="dnsconfigs.delete.cancel">取消</a>
+<p data-i18n="dnsconfigs.delete.confirm"></p>
+<button type="button" class="btn btn-danger" id="confirmDelete" disabled data-i18n="dnsconfigs.delete.confirmBtn"></button>
+<a href="/ui/DnsAuthConfigs" class="btn btn-secondary" data-i18n="dnsconfigs.delete.cancel"></a>
 
 @section Scripts {
 <script>
