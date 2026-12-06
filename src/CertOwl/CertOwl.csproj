@@ -22,6 +22,7 @@
     <PackageReference Include="Certes" Version="4.1.0" />
     <PackageReference Include="HuaweiCloud.SDK.Dns" Version="3.1.216" />
     <PackageReference Include="aliyun-net-sdk-alidns" Version="2.6.32" />
+    <PackageReference Include="TencentCloudSDK.DnsPod" Version="3.0.1548" />
   </ItemGroup>
 
 </Project>
