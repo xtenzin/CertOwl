@@ -5,10 +5,12 @@ namespace CertOwl.Services;
 
 /// <summary>
 /// Updates the HTTPS certificate of CDN accelerated domains for one issued certificate.
-/// Flow: ensure the certificate is in hosting (full hosting sync first — CDN binds hosted
-/// certificates by name), then list ALL CDN accelerated domains and keep the running ones
+/// Flow: when the vendor's CDN references a hosted certificate (Huawei Cloud), ensure the
+/// certificate is in hosting first (full hosting sync — CDN binds hosted certificates by name
+/// and id); when the CDN stores the certificate itself (Alibaba Cloud), bind the PEM directly
+/// and skip the hosting steps. Then list ALL CDN accelerated domains and keep the running ones
 /// covered by the domain entity (wildcard scope is exact: a wildcard cert covers the apex
-/// and single-level subdomains only), then bind the hosted certificate — a single update
+/// and single-level subdomains only), then bind the certificate — a single update
 /// call enables HTTPS where it was off, takes over self-managed certificates (the
 /// first-time case) and renews hosted ones. Discovering via HTTPS-only APIs would miss
 /// domains with the switch off, so it is not used.
@@ -19,19 +21,24 @@ namespace CertOwl.Services;
 public class CertificateCdnService
 {
     private readonly CertificateSyncService _sync;
-    private readonly ICdnClient _cdn;
+    private readonly IEnumerable<ICdnClient> _clients;
     private readonly ILogger<CertificateCdnService> _logger;
 
     /// <summary>Constructor.</summary>
-    /// <param name="sync">Hosting sync service (CDN binds hosted certificates by name).</param>
-    /// <param name="cdn">CDN client.</param>
+    /// <param name="sync">Hosting sync service (CDN vendors that bind hosted certificates need it first).</param>
+    /// <param name="clients">Registered CDN clients, one per supported provider.</param>
     /// <param name="logger">Logger.</param>
-    public CertificateCdnService(CertificateSyncService sync, ICdnClient cdn, ILogger<CertificateCdnService> logger)
+    public CertificateCdnService(CertificateSyncService sync, IEnumerable<ICdnClient> clients, ILogger<CertificateCdnService> logger)
     {
         _sync = sync;
-        _cdn = cdn;
+        _clients = clients;
         _logger = logger;
     }
+
+    /// <summary>True when a provider has a registered CDN client.</summary>
+    /// <param name="providerType">DnsAuthConfig.ProviderType value.</param>
+    public bool IsSupported(string providerType) =>
+        _clients.Any(c => string.Equals(c.ProviderType, providerType, StringComparison.OrdinalIgnoreCase));
 
     /// <summary>Runs the CDN HTTPS update for one certificate.</summary>
     /// <param name="cert">Certificate entity (PEM contents loaded).</param>
@@ -48,21 +55,56 @@ public class CertificateCdnService
             ["certId"] = cert.Id.ToString(),
         };
         var steps = new List<DnsCheckStep>();
+        void SkipCdnRest() =>
+            steps.AddRange(new[] { DnsCheckCodes.StepDnsConfig, DnsCheckCodes.StepProvider, DnsCheckCodes.StepRegion, SyncCodes.StepCertData, SyncCodes.StepScmList, SyncCodes.StepScmImport, SyncCodes.StepScmDeleteOld, SyncCodes.StepCdnMatch, SyncCodes.StepCdnHttps }
+                .Where(code => !steps.Any(s => s.Code == code))
+                .Select(code => new DnsCheckStep(code, DnsCheckStatus.Skipped)));
 
-        // 1-6. hosting must succeed first: CDN binds hosted certificates by name, and the binding
-        // call also requires the SCM certificate id (CDN.0001 without it, live-verified) — the
-        // import step of a successful sync always reports it as newId
-        var hosting = await _sync.SyncToHostingAsync(cert, domain, ct);
-        steps.AddRange(hosting.Steps);
-        if (!hosting.Success)
+        var config = domain.DnsAuthConfig;
+        if (config == null)
         {
-            steps.Add(new DnsCheckStep(SyncCodes.StepCdnMatch, DnsCheckStatus.Skipped));
-            steps.Add(new DnsCheckStep(SyncCodes.StepCdnHttps, DnsCheckStatus.Skipped));
+            steps.Add(new DnsCheckStep(DnsCheckCodes.StepDnsConfig, DnsCheckStatus.Failed));
+            SkipCdnRest();
             return new DnsCheckReport(SyncCodes.SyncCdn, steps, args);
         }
-        var scmCertId = hosting.Steps
-            .FirstOrDefault(s => s.Code == SyncCodes.StepScmImport && s.Status == DnsCheckStatus.Passed)?
-            .Args is { } importArgs && importArgs.TryGetValue("newId", out var nid) ? nid : string.Empty;
+        var cdn = _clients.FirstOrDefault(c => string.Equals(c.ProviderType, config.ProviderType, StringComparison.OrdinalIgnoreCase));
+        if (cdn == null)
+        {
+            args["providerKey"] = config.ProviderType;
+            args["provider"] = DnsProviderRegistry.GetDisplayName(config.ProviderType);
+            steps.Add(new DnsCheckStep(DnsCheckCodes.StepProvider, DnsCheckStatus.Failed, new Dictionary<string, string>
+            {
+                ["providerKey"] = config.ProviderType,
+                ["provider"] = args["provider"],
+            }));
+            SkipCdnRest();
+            return new DnsCheckReport(SyncCodes.SyncCdn, steps, args);
+        }
+
+        string scmCertId = string.Empty;
+        if (cdn.RequiresHostingCertificate)
+        {
+            // hosting must succeed first: this CDN binds hosted certificates by name, and the
+            // binding call also requires the hosting certificate id (Huawei CDN.0001, live-
+            // verified) — the import step of a successful sync always reports it as newId
+            var hosting = await _sync.SyncToHostingAsync(cert, domain, ct);
+            steps.AddRange(hosting.Steps);
+            if (!hosting.Success)
+            {
+                steps.Add(new DnsCheckStep(SyncCodes.StepCdnMatch, DnsCheckStatus.Skipped));
+                steps.Add(new DnsCheckStep(SyncCodes.StepCdnHttps, DnsCheckStatus.Skipped));
+                return new DnsCheckReport(SyncCodes.SyncCdn, steps, args);
+            }
+            scmCertId = hosting.Steps
+                .FirstOrDefault(s => s.Code == SyncCodes.StepScmImport && s.Status == DnsCheckStatus.Passed)?
+                .Args is { } importArgs && importArgs.TryGetValue("newId", out var nid) ? nid : string.Empty;
+        }
+        else
+        {
+            // the CDN stores the certificate itself: the binding carries the PEM, hosting is not a prerequisite
+            steps.AddRange(new[] { SyncCodes.StepCertData, SyncCodes.StepScmList, SyncCodes.StepScmImport, SyncCodes.StepScmDeleteOld }
+                .Select(code => new DnsCheckStep(code, DnsCheckStatus.Skipped)));
+        }
 
         // 7. which running CDN accelerated domains fall under this certificate's domain coverage —
         // discovery uses the full domain list so HTTPS-off domains are found too (the update call
@@ -70,7 +112,7 @@ public class CertificateCdnService
         IReadOnlyList<string> matched;
         try
         {
-            var raw = await _cdn.QueryDomainsAsync(domain.DnsAuthConfig!, ct);
+            var raw = await cdn.QueryDomainsAsync(config, ct);
             var covered = raw.Where(h => HostCoveredBy(domain.Name, h.Domain)).ToList();
             var matchArgs = new Dictionary<string, string> { ["certName"] = certName, ["domain"] = domain.Name, ["total"] = raw.Count.ToString() };
             if (covered.Count == 0)
@@ -100,7 +142,7 @@ public class CertificateCdnService
         }
         catch (Exception e)
         {
-            var (_, errArgs) = HuaweiCloudDnsProvider.DescribeError(e, HuaweiCloudCdnClient.CdnServiceRegion, "cdn:configuration:queryDomainList", "cdn.myhuaweicloud.com");
+            var (_, errArgs) = cdn.DescribeError(e, SyncCodes.StepCdnMatch);
             steps.Add(new DnsCheckStep(SyncCodes.StepCdnMatch, DnsCheckStatus.Failed, errArgs));
             steps.Add(new DnsCheckStep(SyncCodes.StepCdnHttps, DnsCheckStatus.Skipped));
             return new DnsCheckReport(SyncCodes.SyncCdn, steps, args);
@@ -109,7 +151,8 @@ public class CertificateCdnService
         // 8. bind the hosted certificate to the matched domains
         try
         {
-            var results = await _cdn.UpdateHttpsCertificateAsync(domain.DnsAuthConfig!, matched, certName, scmCertId, ct);
+            var binding = new CdnBinding(certName, scmCertId, cert.FullchainPem, cert.KeyPem);
+            var results = await cdn.UpdateHttpsCertificateAsync(config, matched, binding, ct);
             var failures = results.Where(r => !string.Equals(r.Status, "success", StringComparison.OrdinalIgnoreCase)).ToList();
             if (failures.Count == 0)
             {
@@ -132,7 +175,7 @@ public class CertificateCdnService
         }
         catch (Exception e)
         {
-            var (_, errArgs) = HuaweiCloudDnsProvider.DescribeError(e, HuaweiCloudCdnClient.CdnServiceRegion, "cdn:configuration:batchModifyHttpsConf", "cdn.myhuaweicloud.com");
+            var (_, errArgs) = cdn.DescribeError(e, SyncCodes.StepCdnHttps);
             steps.Add(new DnsCheckStep(SyncCodes.StepCdnHttps, DnsCheckStatus.Failed, errArgs));
         }
         return new DnsCheckReport(SyncCodes.SyncCdn, steps, args);

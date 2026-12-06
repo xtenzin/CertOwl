@@ -142,7 +142,7 @@ public class CertificateService
     /// </summary>
     private async Task AutoSyncHostingAsync(Certificate cert, Domain domain, DnsAuthConfig dnsConfig, CancellationToken ct)
     {
-        if (!string.Equals(dnsConfig.ProviderType, CertificateSyncService.SupportedProvider, StringComparison.OrdinalIgnoreCase))
+        if (!_sync.IsSupported(dnsConfig.ProviderType))
             return;
         domain.DnsAuthConfig = dnsConfig;
         try

@@ -13,6 +13,13 @@ public class CdnTests
 {
     private sealed class OkScm : IScmClient
     {
+        public string ProviderType => "huaweicloud";
+        public bool RegionRequired => true;
+        public string EffectiveRegion(DnsAuthConfig credential) => credential.Region.Trim();
+        public string? ActionForStep(string step) => null;
+        public (string Code, Dictionary<string, string> Args) DescribeError(Exception e, string? region, string? step) =>
+            HuaweiCloudDnsProvider.DescribeError(e, region, null);
+
         public Task<IReadOnlyList<(string Id, string Name)>> ListAsync(DnsAuthConfig credential, CancellationToken ct = default) =>
             Task.FromResult((IReadOnlyList<(string Id, string Name)>)new List<(string, string)>());
         public Task<string> ImportAsync(DnsAuthConfig credential, string name, string certPem, string keyPem, string chainPem, CancellationToken ct = default) =>
@@ -22,6 +29,18 @@ public class CdnTests
 
     private sealed class FakeCdn : ICdnClient
     {
+        public string ProviderType { get; set; } = "huaweicloud";
+        public bool RequiresHostingCertificate { get; set; } = true;
+        public string? ActionForStep(string step) => step switch
+        {
+            SyncCodes.StepCdnMatch => "cdn:configuration:queryDomainList",
+            SyncCodes.StepCdnHttps => "cdn:configuration:batchModifyHttpsConf",
+            _ => null,
+        };
+
+        public (string Code, Dictionary<string, string> Args) DescribeError(Exception e, string? step) =>
+            HuaweiCloudDnsProvider.DescribeError(e, HuaweiCloudCdnClient.CdnServiceRegion, ActionForStep(step), "cdn.myhuaweicloud.com");
+
         public List<(string Domain, string Status, int HttpsSwitch)> Domains { get; set; } = new();
         public Exception? MatchThrows { get; set; }
         public Exception? UpdateThrows { get; set; }
@@ -36,12 +55,15 @@ public class CdnTests
             return Task.FromResult((IReadOnlyList<(string Domain, string Status, int HttpsSwitch)>)Domains);
         }
 
-        public Task<IReadOnlyList<(string Domain, string Status, string Reason)>> UpdateHttpsCertificateAsync(DnsAuthConfig credential, IReadOnlyList<string> hosts, string certName, string scmCertId, CancellationToken ct = default)
+        public CdnBinding? UpdatedBinding { get; private set; }
+
+        public Task<IReadOnlyList<(string Domain, string Status, string Reason)>> UpdateHttpsCertificateAsync(DnsAuthConfig credential, IReadOnlyList<string> hosts, CdnBinding binding, CancellationToken ct = default)
         {
             if (UpdateThrows != null) throw UpdateThrows;
             UpdatedHosts = hosts.ToList();
-            UpdatedCertName = certName;
-            UpdatedScmCertId = scmCertId;
+            UpdatedCertName = binding.CertName;
+            UpdatedScmCertId = binding.HostingCertId;
+            UpdatedBinding = binding;
             return Task.FromResult((IReadOnlyList<(string Domain, string Status, string Reason)>)UpdateResult);
         }
     }
@@ -63,7 +85,7 @@ public class CdnTests
         new() { Id = 1, Name = name, Type = name.StartsWith("*.") ? "Wildcard" : "Single", DnsAuthConfig = Config() };
 
     private static CertificateCdnService Svc(FakeCdn cdn) =>
-        new(new CertificateSyncService(new OkScm(), NullLogger<CertificateSyncService>.Instance), cdn, NullLogger<CertificateCdnService>.Instance);
+        new(new CertificateSyncService(new[] { new OkScm() }, NullLogger<CertificateSyncService>.Instance), new[] { cdn }, NullLogger<CertificateCdnService>.Instance);
 
     [Theory]
     [InlineData("example.com", "example.com", true)]
@@ -84,8 +106,8 @@ public class CdnTests
         var cert = Cert();
         cert.KeyPem = "";
         var svc = new CertificateCdnService(
-            new CertificateSyncService(new OkScm(), NullLogger<CertificateSyncService>.Instance),
-            new FakeCdn(), NullLogger<CertificateCdnService>.Instance);
+            new CertificateSyncService(new[] { new OkScm() }, NullLogger<CertificateSyncService>.Instance),
+            new[] { new FakeCdn() }, NullLogger<CertificateCdnService>.Instance);
         var report = await svc.UpdateCdnAsync(cert, Domain("example.com"));
         Assert.False(report.Success);
         Assert.Equal(SyncCodes.SyncCdn, report.Code);

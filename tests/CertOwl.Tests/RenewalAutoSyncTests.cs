@@ -39,6 +39,13 @@ public class RenewalAutoSyncTests : System.IDisposable
 
     private sealed class RecordingScm : IScmClient
     {
+        public string ProviderType { get; set; } = "huaweicloud";
+        public bool RegionRequired => true;
+        public string EffectiveRegion(DnsAuthConfig credential) => credential.Region.Trim();
+        public string? ActionForStep(string step) => null;
+        public (string Code, Dictionary<string, string> Args) DescribeError(Exception e, string? region, string? step) =>
+            HuaweiCloudDnsProvider.DescribeError(e, region, null);
+
         public int ImportCalls;
         public Exception? ImportThrows { get; set; }
         public Task<IReadOnlyList<(string Id, string Name)>> ListAsync(DnsAuthConfig credential, CancellationToken ct = default) =>
@@ -67,7 +74,7 @@ public class RenewalAutoSyncTests : System.IDisposable
             NullLogger<IssuanceService>.Instance, config, new FakeIssuer(), new[] { new FakeProvider(providerType) });
         var svc = new CertificateService(
             db, issuance,
-            new CertificateSyncService(scm, NullLogger<CertificateSyncService>.Instance),
+            new CertificateSyncService(new[] { scm }, NullLogger<CertificateSyncService>.Instance),
             NullLogger<CertificateService>.Instance);
         return (svc, db, scm);
     }

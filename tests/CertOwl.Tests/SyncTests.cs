@@ -26,6 +26,21 @@ public class SyncTests
 
     private sealed class FakeScm : IScmClient
     {
+        public string ProviderType { get; set; } = "huaweicloud";
+        public bool RegionRequired => true;
+        public string EffectiveRegion(DnsAuthConfig credential) => credential.Region.Trim();
+        public string? ActionForStep(string step) => step switch
+        {
+            SyncCodes.StepScmList => "scm:cert:list",
+            SyncCodes.StepScmImport => "scm:cert:import",
+            SyncCodes.StepScmDeleteOld => "scm:cert:delete",
+            _ => null,
+        };
+
+        public (string Code, Dictionary<string, string> Args) DescribeError(Exception e, string? region, string? step) =>
+            HuaweiCloudDnsProvider.DescribeError(e, region?.Trim(), ActionForStep(step!),
+                $"scm.{region}.myhuaweicloud.com, iam.{region}.myhuaweicloud.com");
+
         public List<(string Id, string Name)> Hosted { get; set; } = new();
         public Exception? ListThrows { get; set; }
         public Exception? ImportThrows { get; set; }
@@ -80,7 +95,7 @@ public class SyncTests
         ExpiresAt = new DateTime(2027, 3, 1, 0, 0, 0, DateTimeKind.Utc),
     };
 
-    private static CertificateSyncService Svc(FakeScm scm) => new(scm, NullLogger<CertificateSyncService>.Instance);
+    private static CertificateSyncService Svc(FakeScm scm) => new(new[] { scm }, NullLogger<CertificateSyncService>.Instance);
 
     private static ServiceResponseException Forbidden(string action) =>
         new(403, new SdkError { ErrorCode = "APIGW.0301", ErrorMsg = $"not authorized to perform: {action} on resource: scm::x:certificate:*" });
@@ -261,6 +276,13 @@ public class CertificateSyncEndpointTests : IDisposable
 
     private sealed class FakeOkScm : IScmClient
     {
+        public string ProviderType => "huaweicloud";
+        public bool RegionRequired => true;
+        public string EffectiveRegion(DnsAuthConfig credential) => credential.Region.Trim();
+        public string? ActionForStep(string step) => null;
+        public (string Code, Dictionary<string, string> Args) DescribeError(Exception e, string? region, string? step) =>
+            HuaweiCloudDnsProvider.DescribeError(e, region, null);
+
         public Task<IReadOnlyList<(string Id, string Name)>> ListAsync(DnsAuthConfig credential, CancellationToken ct = default) =>
             Task.FromResult((IReadOnlyList<(string Id, string Name)>)new List<(string, string)>());
         public Task<string> ImportAsync(DnsAuthConfig credential, string name, string certPem, string keyPem, string chainPem, CancellationToken ct = default) =>

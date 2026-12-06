@@ -6,27 +6,33 @@ namespace CertOwl.Services;
 /// <summary>
 /// Syncs an issued certificate to the cloud provider's certificate hosting.
 /// Emits a step report in the same shape as DNS checks (business codes + args, no wording).
-/// The SCM has no update call, so the flow is: list hosted certificates by name, import the
-/// new version, delete the replaced ones. A failed delete does not undo a successful import —
-/// the report shows the leftover ids so the user can clean up.
-/// Huawei Cloud today; the provider gate mirrors the DNS provider registry.
+/// The hosting services have no update call, so the flow is: list hosted certificates by name,
+/// import the new version, delete the replaced ones. A failed delete does not undo a successful
+/// import — the report shows the leftover ids so the user can clean up.
+/// The client is picked by the config's provider type; the provider gate lists the registered
+/// hosting clients, so a new vendor is supported by registering its client.
 /// </summary>
 public class CertificateSyncService
 {
-    /// <summary>The only provider with hosting support; callers use it to gate auto-sync attempts.</summary>
-    public const string SupportedProvider = "huaweicloud";
-
-    private readonly IScmClient _scm;
+    private readonly IEnumerable<IScmClient> _clients;
     private readonly ILogger<CertificateSyncService> _logger;
 
     /// <summary>Constructor.</summary>
-    /// <param name="scm">Certificate hosting client.</param>
+    /// <param name="clients">Registered certificate hosting clients, one per supported provider.</param>
     /// <param name="logger">Logger.</param>
-    public CertificateSyncService(IScmClient scm, ILogger<CertificateSyncService> logger)
+    public CertificateSyncService(IEnumerable<IScmClient> clients, ILogger<CertificateSyncService> logger)
     {
-        _scm = scm;
+        _clients = clients;
         _logger = logger;
     }
+
+    /// <summary>Provider types with hosting support; callers use it to gate auto-sync attempts.</summary>
+    public IEnumerable<string> SupportedProviders => _clients.Select(c => c.ProviderType);
+
+    /// <summary>True when a provider has a registered hosting client.</summary>
+    /// <param name="providerType">DnsAuthConfig.ProviderType value.</param>
+    public bool IsSupported(string providerType) =>
+        _clients.Any(c => string.Equals(c.ProviderType, providerType, StringComparison.OrdinalIgnoreCase));
 
     /// <summary>Syncs one certificate to hosting of its domain's provider.</summary>
     /// <param name="cert">Certificate entity (PEM contents loaded).</param>
@@ -73,7 +79,8 @@ public class CertificateSyncService
         }
         args["configName"] = string.IsNullOrWhiteSpace(config.Name) ? $"#{config.Id}" : config.Name;
         args["provider"] = DnsProviderRegistry.GetDisplayName(config.ProviderType);
-        if (!string.Equals(config.ProviderType, SupportedProvider, StringComparison.OrdinalIgnoreCase))
+        var scm = _clients.FirstOrDefault(c => string.Equals(c.ProviderType, config.ProviderType, StringComparison.OrdinalIgnoreCase));
+        if (scm == null)
         {
             steps.Add(new DnsCheckStep(DnsCheckCodes.StepProvider, DnsCheckStatus.Failed, new Dictionary<string, string>
             {
@@ -84,8 +91,9 @@ public class CertificateSyncService
             return new DnsCheckReport(SyncCodes.SyncHosting, steps, args);
         }
 
-        // 3. region / client build
-        if (string.IsNullOrWhiteSpace(config.Region))
+        // 3. region: regional services need the credential's region; global / fixed-region
+        // services report their own service region
+        if (scm.RegionRequired && string.IsNullOrWhiteSpace(config.Region))
         {
             steps.Add(new DnsCheckStep(DnsCheckCodes.StepRegion, DnsCheckStatus.Failed, new Dictionary<string, string>
             {
@@ -96,9 +104,10 @@ public class CertificateSyncService
             SkipRest(SyncCodes.StepScmList, SyncCodes.StepScmImport, SyncCodes.StepScmDeleteOld);
             return new DnsCheckReport(SyncCodes.SyncHosting, steps, args);
         }
+        var region = scm.EffectiveRegion(config);
         steps.Add(new DnsCheckStep(DnsCheckCodes.StepRegion, DnsCheckStatus.Passed, new Dictionary<string, string>
         {
-            ["region"] = config.Region.Trim(),
+            ["region"] = region,
             ["provider"] = args["provider"],
         }));
 
@@ -106,7 +115,7 @@ public class CertificateSyncService
         IReadOnlyList<(string Id, string Name)> hosted;
         try
         {
-            hosted = await _scm.ListAsync(config, ct);
+            hosted = await scm.ListAsync(config, ct);
             var oldIds = hosted.Where(c => string.Equals(c.Name, name, StringComparison.OrdinalIgnoreCase)).Select(c => c.Id).ToList();
             var listArgs = new Dictionary<string, string> { ["certName"] = name, ["total"] = hosted.Count.ToString() };
             if (oldIds.Count > 0)
@@ -115,7 +124,7 @@ public class CertificateSyncService
         }
         catch (Exception e)
         {
-            var (_, listErrArgs) = HuaweiCloudDnsProvider.DescribeError(e, config.Region, "scm:cert:list", $"scm.{config.Region.Trim()}.myhuaweicloud.com, iam.{config.Region.Trim()}.myhuaweicloud.com");
+            var (_, listErrArgs) = scm.DescribeError(e, config.Region, SyncCodes.StepScmList);
             steps.Add(new DnsCheckStep(SyncCodes.StepScmList, DnsCheckStatus.Failed, listErrArgs));
             SkipRest(SyncCodes.StepScmImport, SyncCodes.StepScmDeleteOld);
             return new DnsCheckReport(SyncCodes.SyncHosting, steps, args);
@@ -126,7 +135,7 @@ public class CertificateSyncService
         try
         {
             var (leaf, chain) = SplitFullchain(cert.FullchainPem);
-            newId = await _scm.ImportAsync(config, name, leaf, cert.KeyPem, chain, ct);
+            newId = await scm.ImportAsync(config, name, leaf, cert.KeyPem, chain, ct);
             steps.Add(new DnsCheckStep(SyncCodes.StepScmImport, DnsCheckStatus.Passed, new Dictionary<string, string>
             {
                 ["certName"] = name,
@@ -135,7 +144,7 @@ public class CertificateSyncService
         }
         catch (Exception e)
         {
-            var (_, importArgs) = HuaweiCloudDnsProvider.DescribeError(e, config.Region, "scm:cert:import", $"scm.{config.Region.Trim()}.myhuaweicloud.com, iam.{config.Region.Trim()}.myhuaweicloud.com");
+            var (_, importArgs) = scm.DescribeError(e, config.Region, SyncCodes.StepScmImport);
             steps.Add(new DnsCheckStep(SyncCodes.StepScmImport, DnsCheckStatus.Failed, importArgs));
             SkipRest(SyncCodes.StepScmDeleteOld);
             return new DnsCheckReport(SyncCodes.SyncHosting, steps, args);
@@ -158,7 +167,7 @@ public class CertificateSyncService
         {
             try
             {
-                await _scm.DeleteAsync(config, oldId, ct);
+                await scm.DeleteAsync(config, oldId, ct);
             }
             catch (Exception e)
             {
@@ -184,7 +193,7 @@ public class CertificateSyncService
                 ["certName"] = name,
                 ["newId"] = newId,
                 ["leftoverIds"] = string.Join(", ", failedDelete),
-                ["action"] = "scm:cert:delete",
+                ["action"] = scm.ActionForStep(SyncCodes.StepScmDeleteOld) ?? string.Empty,
             };
             steps.Add(new DnsCheckStep(SyncCodes.StepScmDeleteOld, DnsCheckStatus.Failed, delArgs));
         }
