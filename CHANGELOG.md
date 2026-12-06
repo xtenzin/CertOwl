@@ -21,6 +21,10 @@ adheres to [Semantic Versioning](https://semver.org/).
   (Tencent Cloud) custom policy JSON templates, split by feature (DNS
   required, hosting, CDN) with all-domain / single-domain scope tabs, each
   carrying the Name and Description values to fill into the policy form.
+- i18n resource files: all web UI wording now lives in per-language JSON
+  resources (`wwwroot/i18n/zh.json`, `wwwroot/i18n/en.json`) that `api.js`
+  loads at startup; no bilingual literals remain embedded in pages or
+  scripts. Adding a language is adding one resource file.
 
 ### Changed
 
