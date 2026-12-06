@@ -8,6 +8,25 @@
 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循
 [语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [未发布]
+
+### 新增
+
+- 多云覆盖：在华为云之外，阿里云（云解析 DNS、CAS 证书托管、CDN）与腾讯云
+  （DNSPod、SSL 证书、CDN）全部实现。DNS-01 签发、同步到云托管、CDN HTTPS
+  证书更新三项功能三家全通，各自基于官方 SDK；面向供应商的契约（TXT 记录
+  管理、托管同步、CDN 绑定）不变。
+- DNS 认证配置表单内置按服务商的授权引导（与既有华为云引导并列）：可直接
+  粘贴的 RAM（阿里云）与 CAM（腾讯云）自定义策略 JSON 模板，按功能分立
+  （DNS 必需、托管、CDN），DNS 带所有域名/单域名作用范围页签，每份模板
+  自带要抄填的「名称」「描述」。
+
+### 变更
+
+- 凭据的「区域」字段仅华为云必填；阿里云与腾讯云各服务都在中心端点
+  （alidns/cas/cdn.aliyuncs.com、dnspod/sslv2/cdn.tencentcloudapi.com），
+  区域留空即可。
+
 ## [0.2.0] - 2026-12-04
 
 ### 新增

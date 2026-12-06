@@ -47,16 +47,16 @@ For compose-based deployment and every configuration option see
 ## Features
 
 - Domain management for single-domain and wildcard certificates.
-- DNS-01 validation through cloud DNS APIs. **Currently implemented: Huawei
-  Cloud DNS.** Aliyun and Tencent Cloud are declared in the provider registry
-  but not implemented yet.
+- DNS-01 validation through cloud DNS APIs. **Providers: Huawei Cloud,
+  Alibaba Cloud, Tencent Cloud**, each built on its official SDK.
 - Issuance through Let's Encrypt, with a configurable staging/production
   switch (staging validates the full flow without consuming production quota).
 - Scheduled automatic renewal with retry handling.
-- Push certificates to cloud certificate hosting (first implementation:
-  Huawei Cloud SCM) and update CDN accelerated-domain HTTPS certificates
-  (first implementation: Huawei Cloud CDN). Renewals sync hosting
-  automatically; pushing to CDN stays a human-triggered one-click action.
+- Push certificates to cloud certificate hosting (Huawei Cloud SCM, Alibaba
+  Cloud CAS, Tencent Cloud SSL) and update CDN accelerated-domain HTTPS
+  certificates (Huawei Cloud, Alibaba Cloud and Tencent Cloud CDN). Renewals
+  sync hosting automatically; pushing to CDN stays a human-triggered
+  one-click action.
 - Paginated lists: 10 entries per page by default, switchable to
   10/15/30/50/100.
 - Web UI served at `/ui`, REST API under `/v1/api`. All data endpoints require
@@ -87,8 +87,6 @@ Configuration reference: `deploy/.env.example` and `docs/DEPLOYMENT.md`
 
 ## Limitations you should know
 
-- Only Huawei Cloud DNS is implemented today; other providers will fail at
-  validation time.
 - CertOwl serves plain HTTP. Put it behind a reverse proxy with TLS, or keep
   it on a trusted network. The API key grants full control of the instance.
 - Single instance, SQLite backend, one issuance account key. Do not run

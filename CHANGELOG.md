@@ -6,6 +6,29 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project
 adheres to [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- Multi-cloud coverage: Alibaba Cloud (Cloud DNS, CAS certificate hosting,
+  CDN) and Tencent Cloud (DNSPod, SSL certificates, CDN) are now fully
+  implemented alongside Huawei Cloud. DNS-01 issuance, sync-to-hosting and
+  CDN HTTPS certificate update all work on the three vendors, each built on
+  its official SDK; the vendor-facing contract (TXT record management,
+  hosting sync, CDN binding) is unchanged.
+- Per-provider grant guides in the DNS credential form, alongside the
+  existing Huawei Cloud one: paste-ready RAM (Alibaba Cloud) and CAM
+  (Tencent Cloud) custom policy JSON templates, split by feature (DNS
+  required, hosting, CDN) with all-domain / single-domain scope tabs, each
+  carrying the Name and Description values to fill into the policy form.
+
+### Changed
+
+- The credential Region field is required only for Huawei Cloud; Alibaba
+  Cloud and Tencent Cloud services sit on central endpoints
+  (alidns/cas/cdn.aliyuncs.com, dnspod/sslv2/cdn.tencentcloudapi.com), so
+  the region stays empty for them.
+
 ## [0.2.0] - 2026-12-04
 
 ### Added
