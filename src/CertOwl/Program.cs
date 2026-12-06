@@ -38,6 +38,8 @@ public class Program
         builder.Services.AddScoped<CertOwl.Services.IDnsProvider, CertOwl.Services.TencentCloudDnsProvider>();
         builder.Services.AddScoped<CertOwl.Services.DnsCheckService>();
         builder.Services.AddScoped<CertOwl.Services.IScmClient, CertOwl.Services.HuaweiCloudScmClient>();
+        builder.Services.AddScoped<CertOwl.Services.IScmClient, CertOwl.Services.AliyunCasScmClient>();
+        builder.Services.AddScoped<CertOwl.Services.IScmClient, CertOwl.Services.TencentSslScmClient>();
         builder.Services.AddScoped<CertOwl.Services.CertificateSyncService>();
         builder.Services.AddScoped<CertOwl.Services.ICdnClient, CertOwl.Services.HuaweiCloudCdnClient>();
         builder.Services.AddScoped<CertOwl.Services.CertificateCdnService>();
