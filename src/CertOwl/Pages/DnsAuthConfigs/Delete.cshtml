@@ -1,4 +1,6 @@
 @page
+@{ ViewData["PageId"] = "dns.delete"; }
+
 
 <h2 data-i18n="dnsconfigs.delete.title">删除 DNS 认证配置</h2>
 
@@ -16,20 +18,7 @@
 
 @section Scripts {
 <script>
-CertOwl.addMsgs({
-    'page.title': { zh: '删除 DNS 认证配置', en: 'Delete DNS config' },
-    'dnsconfigs.delete.title': { zh: '删除 DNS 认证配置', en: 'Delete DNS config' },
-    'dnsconfigs.delete.colName': { zh: '名称', en: 'Name' },
-    'dnsconfigs.delete.colProvider': { zh: '服务商', en: 'Provider' },
-    'dnsconfigs.delete.colAccessKeyId': { zh: 'Access Key ID', en: 'Access Key ID' },
-    'dnsconfigs.delete.confirm': { zh: '确认要删除吗？此操作不可恢复。', en: 'Delete this config? This action cannot be undone.' },
-    'dnsconfigs.delete.confirmBtn': { zh: '确认删除', en: 'Confirm delete' },
-    'dnsconfigs.delete.cancel': { zh: '取消', en: 'Cancel' },
-    'dnsconfigs.delete.loadFailed': { zh: '加载失败：', en: 'Load failed: ' },
-    'dnsconfigs.delete.deleting': { zh: '删除中…', en: 'Deleting…' },
-    'dnsconfigs.delete.deleteFailed': { zh: '删除失败：', en: 'Delete failed: ' }
-});
-(async function () {
+CertOwl.ready(async function () {
     var C = CertOwl;
     var id = new URLSearchParams(location.search).get('id');
     var errorBox = document.getElementById('deleteError');
@@ -55,6 +44,6 @@ CertOwl.addMsgs({
             } catch (err) { C.showAlert(errorBox, 'danger', C.t('dnsconfigs.delete.deleteFailed') + err.message); }
         });
     });
-})();
+});
 </script>
 }

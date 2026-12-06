@@ -74,26 +74,3 @@ window.DomainForm = {
     }
 };
 </script>
-@* Self-registered messages: _Form is inlined into Create/Edit, this script runs before their Scripts sections,
-   so the domains.form.* keys are in the table before applyI18n and before any page script uses them. *@
-<script>
-CertOwl.addMsgs({
-    'domains.form.labelName': { zh: '域名', en: 'Domain' },
-    'domains.form.namePlaceholder': { zh: '如 example.com 或 *.example.com', en: 'e.g. example.com or *.example.com' },
-    'domains.form.labelType': { zh: '类型', en: 'Type' },
-    'domains.form.selectPrompt': { zh: '请选择', en: 'Select…' },
-    'domains.form.typeSingle': { zh: '单域名', en: 'Single domain' },
-    'domains.form.typeWildcard': { zh: '通配符', en: 'Wildcard' },
-    'domains.form.labelDns': { zh: 'DNS 认证配置', en: 'DNS auth config' },
-    'domains.form.loading': { zh: '加载中…', en: 'Loading…' },
-    'domains.form.labelContact': { zh: '证书联系邮箱', en: 'Certificate contact email' },
-    'domains.form.optional': { zh: '（可选）', en: '(optional)' },
-    'domains.form.contactPlaceholder': { zh: '可选，留空则自动生成 certowl 邮箱', en: 'Optional; leave empty to auto-generate a certowl email' },
-    'domains.form.save': { zh: '保存', en: 'Save' },
-    'domains.form.cancel': { zh: '取消', en: 'Cancel' },
-    'domains.form.emailHint': { zh: '留空时将使用：', en: 'Will use: ' },
-    'domains.form.required': { zh: '所有字段均为必填。', en: 'All fields are required.' },
-    'domains.form.saving': { zh: '保存中…', en: 'Saving…' },
-    'domains.form.saveFailed': { zh: '保存失败：', en: 'Save failed: ' }
-});
-</script>

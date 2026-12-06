@@ -1,6 +1,13 @@
 @using System.Reflection
+@{
+    // version from csproj <Version> (SDK's "+commit" metadata dropped): shown in the footer and
+    // exposed as <html data-app-ver> so api.js cache-busts the i18n JSON the same way here as in _Layout
+    var ver = Assembly.GetEntryAssembly()?
+        .GetCustomAttribute<AssemblyInformationalVersionAttribute>()?
+        .InformationalVersion?.Split('+')[0] ?? "dev";
+}
 <!DOCTYPE html>
-<html lang="zh-CN">
+<html lang="zh-CN" data-app-ver="@ver">
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -16,7 +23,7 @@
     </style>
 </head>
 @* sticky footer: full-height flex column, mt-auto on the footer keeps it at the viewport bottom for short content *@
-<body class="d-flex flex-column min-vh-100">
+<body class="d-flex flex-column min-vh-100" data-page="auth">
     @* container absorbs the row's negative gutter margins: a bare .row as body child overflows and adds a horizontal scrollbar *@
     <div class="container">
     <div class="row justify-content-center">
@@ -49,25 +56,12 @@
         </div>
     </div>
     </div>
-    @{
-        // footer: 'Powered by' + version + license before sign-in; NOT a © line (a deployment belongs to its deployer; version from csproj <Version>, "+commit" metadata dropped)
-        var ver = Assembly.GetEntryAssembly()?
-            .GetCustomAttribute<AssemblyInformationalVersionAttribute>()?
-            .InformationalVersion?.Split('+')[0] ?? "dev";
-    }
+    @* footer: 'Powered by' + version + license before sign-in; NOT a © line (a deployment belongs to its deployer) *@
     <div class="text-center small text-muted mt-auto pt-4 pb-4">
         Powered by CertOwl v@(ver) · Apache-2.0
     </div>
     <script>
-    CertOwl.addMsgs({
-        'page.title': { zh: '登录', en: 'Sign in' },
-        'auth.cardTitle': { zh: 'CertOwl 登录', en: 'CertOwl sign-in' },
-        'auth.signIn': { zh: '登录', en: 'Sign in' },
-        'auth.busy': { zh: '验证中…', en: 'Verifying…' },
-        'auth.needKey': { zh: '请输入 API KEY。', en: 'Please enter the API key.' },
-        'auth.badKey': { zh: 'API KEY 无效，请检查后重试。', en: 'API key is invalid; check it and try again.' }
-    });
-    (function () {
+    CertOwl.ready(function () {
         'use strict';
         // 进入登录页即视为退出：清掉旧的 API KEY
         CertOwl.clearKey();
@@ -95,7 +89,7 @@
                 }
             });
         });
-    })();
+    });
     </script>
 </body>
 </html>

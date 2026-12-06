@@ -18,80 +18,24 @@
 
     var lang = detectLang();
 
-    /** Message table: key → { zh: '…', en: '…' }. api.js keeps the shared entries; pages add their own via addMsgs. */
-    var MSGS = {
-        'nav.dash': { zh: '仪表盘', en: 'Dashboard' },
-        'nav.domains': { zh: '域名管理', en: 'Domains' },
-        'nav.certs': { zh: '证书管理', en: 'Certificates' },
-        'nav.dns': { zh: 'DNS 配置', en: 'DNS Configs' },
-        'nav.logs': { zh: '行为日志', en: 'Activity Log' },
-        'nav.logout': { zh: '重新登录', en: 'Sign in again' },
+    /** Message table: key -> localized text, loaded from /ui/i18n/<lang>.json at startup.
+     *  Adding a language = adding a resource file; wording must not be embedded in code. */
+    var MSGS = {};
 
-        'pager.prev': { zh: '上一页', en: 'Prev' },
-        'pager.next': { zh: '下一页', en: 'Next' },
-        'pager.info': { zh: '共 {total} 条 · 第 {page}/{pages} 页', en: '{total} entries · page {page}/{pages}' },
-        'pager.size': { zh: '每页', en: 'Per page' },
-
-        'common.authExpired': { zh: 'API KEY 无效或已失效，请重新登录。', en: 'API key is invalid or expired, please sign in again.' },
-        'common.httpFailed': { zh: '请求失败（HTTP {status}）', en: 'Request failed (HTTP {status})' },
-        'common.tableLoadFailed': { zh: '加载失败：', en: 'Load failed: ' },
-
-        'badge.Pending': { zh: '待签发', en: 'Pending' },
-        'badge.Issued': { zh: '已签发', en: 'Issued' },
-        'badge.Renewing': { zh: '续签中', en: 'Renewing' },
-        'badge.RenewFailed': { zh: '续签失败', en: 'Renew failed' },
-        'badge.Expired': { zh: '已过期', en: 'Expired' },
-        'badge.Success': { zh: '成功', en: 'Success' },
-        'badge.Failure': { zh: '失败', en: 'Failure' },
-
-        // API error wording by RCODE (registry: project P2-05 doc). Known codes get
-        // localized text; unknown codes fall back to the raw English message (P1-08 rule).
-        'rcode.AUTH_FAILED': { zh: 'API KEY 无效或已失效，请重新登录。', en: 'API key is invalid or expired, please sign in again.' },
-        'rcode.LOG_NOT_FOUND': { zh: '该操作日志不存在。', en: 'The activity log entry does not exist.' },
-        'rcode.CERT_NOT_FOUND': { zh: '该证书不存在。', en: 'The certificate does not exist.' },
-        'rcode.CONFIG_NOT_FOUND': { zh: '该 DNS 授权配置不存在。', en: 'The DNS auth config does not exist.' },
-        'rcode.DOMAIN_NOT_FOUND': { zh: '该域名不存在。', en: 'The domain does not exist.' },
-        'rcode.FIELD_REQUIRED': { zh: '必填项「{field}」未填写。', en: 'The required field "{field}" is missing.' },
-        'rcode.BODY_MALFORMED': { zh: '请求体缺失或不是有效的 JSON。', en: 'The request body is missing or is not valid JSON.' },
-        'rcode.REGION_REQUIRED_HUAWEI': { zh: '华为云 DNS 必须填写区域（Region）。', en: 'A region is required for Huawei Cloud DNS.' },
-        'rcode.DNS_CONFIG_NOT_FOUND': { zh: '所选 DNS 授权配置不存在，请刷新页面后重试。', en: 'The selected DNS auth config does not exist; reload the page and try again.' },
-        'rcode.PROVIDER_UNSUPPORTED': { zh: '暂不支持 DNS 服务商「{provider}」。', en: 'DNS provider "{provider}" is not supported yet.' },
-        'rcode.ISSUANCE_FAILED': { zh: '签发失败：{detail}', en: 'Issuance failed: {detail}' },
-        'rcode.ISSUANCE_OK': { zh: '证书签发成功。', en: 'The certificate was issued successfully.' },
-        'rcode.INTERNAL_ERROR': { zh: '服务器内部错误：{detail}', en: 'Internal server error: {detail}' },
-
-        // Machine field names from data.field rendered for humans.
-        'field.name': { zh: '域名', en: 'domain name' },
-        'field.type': { zh: '域名类型', en: 'domain type' },
-        'field.dnsAuthConfigId': { zh: 'DNS 授权配置', en: 'DNS auth config' },
-        'field.providerType': { zh: 'DNS 服务商', en: 'DNS provider' },
-        'field.accessKeyId': { zh: 'Access Key ID', en: 'Access Key ID' },
-        'field.accessKeySecret': { zh: 'Access Key Secret', en: 'Access Key Secret' },
-        'field.region': { zh: '区域', en: 'region' },
-        'field.contactEmail': { zh: '联系邮箱', en: 'contact email' },
-
-        'dns.allPassed': { zh: '全部通过', en: 'all checks passed' },
-        'dns.notPassed': { zh: '未通过', en: 'failed' },
-        'dns.stepPassed': { zh: '通过', en: 'Passed' },
-        'dns.stepFailed': { zh: '失败', en: 'Failed' },
-        'dns.stepSkipped': { zh: '跳过', en: 'Skipped' },
-        'dns.skippedNote': { zh: '前面的步骤失败，未执行。', en: 'Not executed: an earlier step failed.' },
-        'dns.causesLabel': { zh: '可能原因 / 需要的授权：', en: 'Possible causes / required grants: ' },
-        'dns.colon': { zh: '：', en: ': ' }
-    };
-
-    /** Merge page-local messages ({ key: { zh, en } }) into the table; call before using their keys. */
-    function addMsgs(obj) {
-        for (var key in obj) {
-            if (Object.prototype.hasOwnProperty.call(obj, key)) MSGS[key] = obj[key];
-        }
+    /** Load the locale resource; the version fingerprint keeps it in sync with the api.js cache. */
+    function loadLocale() {
+        var ver = document.documentElement.getAttribute('data-app-ver') || '';
+        var url = '/ui/i18n/' + lang + '.json' + (ver ? '?v=' + encodeURIComponent(ver) : '');
+        return fetch(url).then(function (r) {
+            if (!r.ok) throw new Error('i18n resource HTTP ' + r.status);
+            return r.json();
+        }).then(function (table) { MSGS = table; });
     }
 
-    /** Localized text for a key; falls back to the other language, then to the key itself (visible while debugging). */
+    /** Localized text for a key; falls back to the key itself (visible while debugging). */
     function t(key) {
-        var entry = MSGS[key];
-        if (!entry) return key;
-        return entry[lang] || entry.zh || entry.en || key;
+        var e = MSGS[key];
+        return typeof e === 'string' ? e : key;
     }
 
     /** Save an explicit language choice and reload; no-op when unchanged. */
@@ -102,12 +46,12 @@
     }
 
     /**
-     * Pick the current-language object from a bilingual table entry (e.g. { zh: {...}, en: {...} });
-     * used by tables whose fields are whole templates rather than single strings.
+     * Object entry for a key (report templates: fields are whole strings); null when unknown.
+     * The locale resource carries only the current language, so entries have no language layer.
      */
-    function pick(entry) {
-        if (!entry) return null;
-        return entry[lang] || entry.zh || entry.en || null;
+    function pick(key) {
+        var e = MSGS[key];
+        return (e && typeof e === 'object') ? e : null;
     }
 
     /** Replace text of [data-i18n] nodes and placeholder/title attributes under a root (default: whole document). */
@@ -135,11 +79,12 @@
         }
     }
 
-    // Page chrome driven by the language: <html lang>, document title (pages register a 'page.title'
-    // message), and the highlighted state of the language switch buttons.
+    // Page chrome driven by the language: <html lang>, document title (from the locale resource's
+    // 'page.title.<id>' key named by <body data-page>), and the language switch button states.
     function applyChrome() {
         document.documentElement.setAttribute('lang', lang === 'zh' ? 'zh-CN' : 'en');
-        if (MSGS['page.title']) document.title = t('page.title') + ' - CertOwl';
+        var pid = document.body && document.body.getAttribute('data-page');
+        if (pid && typeof MSGS['page.title.' + pid] === 'string') document.title = t('page.title.' + pid) + ' - CertOwl';
         var zh = document.getElementById('langBtnZh');
         var en = document.getElementById('langBtnEn');
         if (zh) zh.classList.toggle('active', lang === 'zh');
@@ -204,7 +149,7 @@
         var code = m[1];
         var rest = msg.slice(m[0].length);
         var entry = MSGS['rcode.' + code];
-        if (!entry) return rest || msg;
+        if (typeof entry !== 'string') return rest || msg;
         var args = {};
         if (data && data.field) {
             args.field = MSGS['field.' + data.field] ? t('field.' + data.field) : data.field;
@@ -212,7 +157,7 @@
         var quoted = /'([^']*)'/.exec(rest);
         if (code === 'PROVIDER_UNSUPPORTED' && quoted) args.provider = providerLabel(quoted[1]) || quoted[1];
         if (code === 'ISSUANCE_FAILED' || code === 'INTERNAL_ERROR') args.detail = rest;
-        return fillText(entry[lang] || entry.zh || entry.en, args);
+        return fillText(entry, args);
     }
 
     /**
@@ -330,330 +275,12 @@
 
     // ── DNS check report wording ───────────────────────────────
     // The backend sends only business codes plus args (see Services/DnsCheckModels.cs); every
-    // human-readable wording lives here, keyed by code, in both languages.
-    var PROVIDER_LABELS = {
-        huaweicloud: { zh: '华为云', en: 'Huawei Cloud' },
-        aliyun: { zh: '阿里云', en: 'Alibaba Cloud' },
-        tencentcloud: { zh: '腾讯云', en: 'Tencent Cloud' }
-    };
+    // human-readable wording lives in the locale resource files, keyed by code.
 
-    var CHECK_MSGS = {
-        'CHECK.CREDENTIAL': {
-            zh: {
-                title: 'DNS 配置「{configName}」测试',
-                note: '只验证 AK 身份和区域，不代表有 DNS 操作权限。请到「域名管理」对具体域名点击「测试」检查权限。'
-            },
-            en: {
-                title: 'DNS config "{configName}" test',
-                note: 'This only verifies the AK identity and the region; it does not prove DNS operation permissions. Use "Test" on a specific domain under Domains to check those.'
-            }
-        },
-        'CHECK.DOMAIN': {
-            zh: {
-                title: '域名 {domain} DNS 权限测试',
-                titleWithConfig: '（DNS 配置「{configName}」）'
-            },
-            en: {
-                title: 'DNS permission test for {domain}',
-                titleWithConfig: ' (DNS config "{configName}")'
-            }
-        },
-        'SYNC.HOSTING': {
-            zh: {
-                title: '证书同步到云托管（{domain}）',
-                note: '同步会导入新版证书并删除被替换的旧版，华为云需要的证书托管最小授权（自定义策略，资源为全部 *）：scm:cert:get、scm:cert:list、scm:cert:import、scm:cert:upload、scm:cert:delete。某步因权限失败时，按提示补上授权后重试；新版已导入而旧版删除失败时不影响使用，可到云控制台按遗留 id 手动清理。'
-            },
-            en: {
-                title: 'Sync {domain} to cloud hosting',
-                note: 'A sync imports the new version and deletes the replaced ones. Minimum Huawei Cloud certificate-hosting grants (custom policy, resource *): scm:cert:get, scm:cert:list, scm:cert:import, scm:cert:upload, scm:cert:delete. When a step fails on permissions, add the shown grant and retry; if the import succeeded but deleting the old version failed, nothing breaks — clean up the leftover ids in the cloud console.'
-            }
-        },
-        'STEP.CERT_DATA': {
-            zh: {
-                label: '证书数据',
-                passed: '证书与私钥已就绪（签发 {issuedAt}，到期 {expiresAt}）。',
-                failed: '证书库中缺少证书或私钥内容，无法同步。'
-            },
-            en: {
-                label: 'Certificate data',
-                passed: 'Certificate and private key ready (issued {issuedAt}, expires {expiresAt}).',
-                failed: 'Certificate or private key content is missing in the store; cannot sync.'
-            }
-        },
-        'STEP.SCM_LIST': {
-            zh: {
-                label: '查询已托管证书',
-                passed: '托管列表已取回（共 {total} 条）。',
-                failed: '无法查询云托管列表。'
-            },
-            en: {
-                label: 'List hosted certificates',
-                passed: 'Hosted list fetched ({total} entries).',
-                failed: 'Cannot list hosted certificates.'
-            }
-        },
-        'STEP.SCM_IMPORT': {
-            zh: {
-                label: '导入新版',
-                passed: '已导入为「{certName}」（id {newId}）。',
-                failed: '导入云托管失败。'
-            },
-            en: {
-                label: 'Import new version',
-                passed: 'Imported as "{certName}" (id {newId}).',
-                failed: 'Import into cloud hosting failed.'
-            }
-        },
-        'STEP.SCM_DELETE_OLD': {
-            zh: {
-                label: '删除旧版',
-                passed: '被替换的旧版已删除（{replaced} 条）。',
-                failed: '新版已导入（id {newId}），但旧版删除失败，遗留 {leftoverIds}，请在云控制台清理。'
-            },
-            en: {
-                label: 'Delete replaced versions',
-                passed: 'Replaced versions deleted ({replaced}).',
-                failed: 'New version imported (id {newId}), but deleting the old one failed; leftovers {leftoverIds} — clean them up in the cloud console.'
-            }
-        },
-        'SYNC.CDN': {
-            zh: {
-                title: 'CDN 证书更新（{domain}）',
-                note: '先把最新证书同步到云托管（CDN 按证书名绑定托管证书），再把 CDN 上落在本域名覆盖范围内、处于启用状态的加速域名更新为该托管证书：HTTPS 未启用的域名会自动启用 HTTPS，绑自有证书的域名被接管，已绑托管证书的域名被续期，全程无需去 CDN 控制台手工操作。华为云 CDN 需要的授权：cdn:configuration:queryDomainList（查询）与 cdn:configuration:batchModifyHttpsConf（更新）。CDN API 是全局端点（cdn.myhuaweicloud.com），与 DNS 区域无关；网络不通时请在服务器出网防火墙放通报告列出的域名。没有可更新的域名是正常结果：加速域名不在证书覆盖范围内，或域名不在启用状态。'
-            },
-            en: {
-                title: 'CDN certificate update ({domain})',
-                note: 'First the latest certificate is synced to hosting (CDN binds hosted certificates by name), then running CDN accelerated domains within this domain\'s coverage are updated to it: domains with HTTPS off get HTTPS enabled automatically, self-managed certificates are taken over, hosted ones are renewed — no console work needed. Huawei Cloud CDN grants needed: cdn:configuration:queryDomainList (query) and cdn:configuration:batchModifyHttpsConf (update). The CDN API is a global endpoint (cdn.myhuaweicloud.com), independent of the DNS region; on network failures, open the listed domains in the server egress firewall. Finding no updatable domain is a normal outcome: the accelerated domains fall outside the certificate coverage, or are not in running state.'
-            }
-        },
-        'STEP.CDN_MATCH': {
-            zh: {
-                label: '匹配 CDN 加速域名',
-                passed: '{matched} 个 CDN 加速域名落在 {domain} 的覆盖范围：{hosts}。带 * 的域名 HTTPS 尚未启用，将自动启用并绑定托管证书。',
-                failed: 'CDN 上没有可应用本证书的加速域名。',
-                failedReasons: {
-                    'no-cdn-domain': 'CDN 的 {total} 个加速域名（{cdnHosts}）都不在 {domain} 的覆盖范围内（通配符只覆盖主域名与单级子域名）。',
-                    'not-running': '落在 {domain} 覆盖范围内的 CDN 域名当前不是启用状态：{cdnHosts}。'
-                },
-                failedHints: {
-                    'no-cdn-domain': '证书只会应用到其覆盖范围内的 CDN 域名；确认加速域名拼写与证书域名一致。',
-                    'not-running': '先在 CDN 控制台启用这些域名（或为它们配置证书后移除本域名的 CDN 更新需求），再重试。'
-                }
-            },
-            en: {
-                label: 'Match CDN accelerated domains',
-                passed: '{matched} CDN accelerated domain(s) fall within the coverage of {domain}: {hosts}. Domains marked * do not have HTTPS on yet — it will be enabled and the hosted certificate bound.',
-                failed: 'No CDN accelerated domain to apply this certificate to.',
-                failedReasons: {
-                    'no-cdn-domain': 'None of the {total} CDN accelerated domain(s) ({cdnHosts}) fall within the coverage of {domain} (a wildcard covers the apex and single-level subdomains only).',
-                    'not-running': 'The CDN domains within the coverage of {domain} are not in running state: {cdnHosts}.'
-                },
-                failedHints: {
-                    'no-cdn-domain': 'The certificate only applies to CDN domains it covers; check that the accelerated domain names match the certificate domain.',
-                    'not-running': 'Enable these domains in the CDN console first, then retry.'
-                }
-            }
-        },
-        'STEP.CDN_HTTPS': {
-            zh: {
-                label: '更新 CDN HTTPS 证书',
-                passed: '已为 {count} 个加速域名绑定证书「{certName}」：{hosts}。',
-                failed: '部分域名更新失败：{failed}。'
-            },
-            en: {
-                label: 'Update CDN HTTPS certificate',
-                passed: 'Bound certificate "{certName}" on {count} accelerated domain(s): {hosts}.',
-                failed: 'Some domains failed to update: {failed}.'
-            }
-        },
-        'STEP.REGION': {
-            zh: {
-                label: '区域',
-                passed: '{region} 是 {provider} DNS 支持的区域。'
-            },
-            en: {
-                label: 'Region',
-                passed: '{region} is a region supported by {provider} DNS.'
-            }
-        },
-        'STEP.AK_AUTH': {
-            zh: {
-                label: 'AK 身份认证',
-                passed: 'AK/SK 有效，身份认证通过。',
-                passedNote: '（服务商已识别该用户，但它没有列出全部 zone 的授权（{missingAction}），签发证书时需要。）'
-            },
-            en: {
-                label: 'AK identity',
-                passed: 'AK/SK valid; identity authentication passed.',
-                passedNote: ' (The provider recognized this user, but it lacks the grant to list all zones ({missingAction}), which certificate issuance needs.)'
-            }
-        },
-        'STEP.ZONE_FIND': {
-            zh: {
-                label: '定位根域名 zone',
-                passed: '{domain} 归属 zone {zoneName}（ID {zoneId}）。',
-                failed: '依次查找 {tried}，在区域 {region} 下都没有对应的公网 zone。',
-                failedHint: '确认该域名已添加到 {provider} 云解析的公网域名中，且 AK 属于该域名所在的账号。'
-            },
-            en: {
-                label: 'Locate root zone',
-                passed: '{domain} belongs to zone {zoneName} (ID {zoneId}).',
-                failed: 'Searched {tried} in region {region}; none has a matching public zone.',
-                failedHint: 'Check that this domain is added to {provider} public DNS, and that the AK belongs to the account owning the domain.'
-            }
-        },
-        'STEP.RECORD_LIST': {
-            zh: {
-                label: '读取解析记录列表',
-                passed: '可以读取 zone {zoneName} 的解析记录。',
-                passedCount: '共 {count} 条。'
-            },
-            en: {
-                label: 'Read record list',
-                passed: 'Records of zone {zoneName} can be read.',
-                passedCount: ' {count} records in total.'
-            }
-        },
-        'STEP.TXT_ADD': {
-            zh: {
-                label: '添加测试 TXT 记录',
-                passed: '已添加 TXT {record}，值 "{value}"。'
-            },
-            en: {
-                label: 'Add test TXT record',
-                passed: 'Added TXT {record} with value "{value}".'
-            }
-        },
-        'STEP.TXT_FIND': {
-            zh: {
-                label: '按记录名查到测试记录',
-                passed: '查到 {record}，值与写入一致。',
-                failed: '添加成功后按记录名查不到 {record}，或值不一致。',
-                failedHint: '{provider} 记录列表可能有延迟，可稍后重试；多次出现说明查找逻辑与 {provider} 返回格式不匹配。'
-            },
-            en: {
-                label: 'Find test record by name',
-                passed: 'Found {record}; the value matches what was written.',
-                failed: 'After adding, {record} could not be found by name, or its value differs.',
-                failedHint: '{provider} record lists may lag; retry later. Repeated failures suggest the lookup does not match {provider} response formats.'
-            }
-        },
-        'STEP.TXT_DELETE': {
-            zh: {
-                label: '删除测试 TXT 记录',
-                passed: '已删除测试记录 {record}。',
-                failedHint: '测试记录未删除，请到 {provider} 控制台手工删除 TXT 记录 {record}。'
-            },
-            en: {
-                label: 'Delete test TXT record',
-                passed: 'Deleted test record {record}.',
-                failedHint: 'The test record was not deleted; delete TXT record {record} manually in the {provider} console.'
-            }
-        },
-        'STEP.DNS_CONFIG': {
-            zh: {
-                label: 'DNS 配置',
-                failed: '该域名没有关联 DNS 配置。',
-                failedHint: '请先编辑域名，选择一个 DNS 配置。'
-            },
-            en: {
-                label: 'DNS config',
-                failed: 'This domain has no associated DNS config.',
-                failedHint: 'Edit the domain and choose a DNS config first.'
-            }
-        },
-        'STEP.PROVIDER': {
-            zh: {
-                label: '服务商',
-                failed: '暂不支持服务商「{provider}」的 DNS 操作。',
-                failedHint: '目前只实现了华为云。'
-            },
-            en: {
-                label: 'Provider',
-                failed: 'DNS operations for provider "{provider}" are not supported yet.',
-                failedHint: 'Only Huawei Cloud is implemented so far.'
-            }
-        },
-        'ERR.HTTP_FORBIDDEN': {
-            zh: {
-                detail: '{provider} 拒绝访问（{httpStatus} {providerErrorCode}）：{errorDetail}',
-                hintAction: 'IAM 用户缺少 {action} 授权。',
-                hint: 'IAM 用户缺少该操作的授权。',
-                hintAllResources: '该授权的资源需为全部（*），列表类操作不能只授权给单个域名。'
-            },
-            en: {
-                detail: '{provider} denied the request ({httpStatus} {providerErrorCode}): {errorDetail}',
-                hintAction: 'The IAM user lacks the {action} grant.',
-                hint: 'The IAM user lacks the grant for this operation.',
-                hintAllResources: 'The grant must cover all resources (*); list operations cannot be scoped to a single domain.'
-            }
-        },
-        'ERR.HTTP_UNAUTHORIZED': {
-            zh: {
-                detail: '身份认证失败（{httpStatus} {providerErrorCode}）：{errorDetail}',
-                hintAk: 'AK 不存在或已停用，请在 {provider}「我的凭证 → 访问密钥」确认 AK 状态。',
-                hintSk: 'AK 存在，但签名校验失败：Secret（SK）填写错误，或与 AK 不是同一对。'
-            },
-            en: {
-                detail: 'Authentication failed ({httpStatus} {providerErrorCode}): {errorDetail}',
-                hintAk: 'The AK does not exist or is disabled; check its status under "My Credentials → Access Keys" in {provider}.',
-                hintSk: 'The AK exists but signature verification failed: the Secret (SK) is wrong or does not pair with this AK.'
-            }
-        },
-        'ERR.HTTP': {
-            zh: {
-                detail: '{provider} 返回错误（{httpStatus} {providerErrorCode}）：{errorDetail}'
-            },
-            en: {
-                detail: '{provider} returned an error ({httpStatus} {providerErrorCode}): {errorDetail}'
-            }
-        },
-        'ERR.NETWORK': {
-            zh: {
-                detail: '网络错误（{errorType}）：{errorDetail}',
-                hint: '检查本机能否访问 {endpoints}（DNS、代理、防火墙）。'
-            },
-            en: {
-                detail: 'Network error ({errorType}): {errorDetail}',
-                hint: 'Check whether this machine can reach {endpoints} (DNS, proxy, firewall).'
-            }
-        },
-        'ERR.CREDENTIAL': {
-            zh: {
-                detail: '身份认证失败：{errorDetail}',
-                hintAk: 'AK 不存在或已停用，请在 {provider}「我的凭证 → 访问密钥」确认 AK 状态。',
-                hintSk: 'AK 存在，但签名校验失败：Secret（SK）填写错误，或与 AK 不是同一对。'
-            },
-            en: {
-                detail: 'Authentication failed: {errorDetail}',
-                hintAk: 'The AK does not exist or is disabled; check its status under "My Credentials → Access Keys" in {provider}.',
-                hintSk: 'The AK exists but signature verification failed: the Secret (SK) is wrong or does not pair with this AK.'
-            }
-        },
-        'ERR.REGION_UNSUPPORTED': {
-            zh: {
-                detail: '区域「{region}」不是 {provider} DNS 支持的区域。',
-                hint: '区域请填区域 ID，如 cn-north-4、cn-east-3、cn-south-1，不要填中文名称。'
-            },
-            en: {
-                detail: 'Region "{region}" is not a region supported by {provider} DNS.',
-                hint: 'Use a region ID such as cn-north-4, cn-east-3 or cn-south-1, not a localized name.'
-            }
-        },
-        'ERR.STATE': {
-            zh: { detail: '{errorDetail}' },
-            en: { detail: '{errorDetail}' }
-        },
-        'ERR.UNKNOWN': {
-            zh: { detail: '{errorType}：{errorDetail}' },
-            en: { detail: '{errorType}: {errorDetail}' }
-        }
-    };
-
-    /** zh-CN/label for a provider key in the current language; null when unknown (callers fall back to the API display name). */
+    /** Localized label for a provider key; null when unknown (callers fall back to the API display name). */
     function providerLabel(key) {
-        var entry = PROVIDER_LABELS[key];
-        return entry ? (entry[lang] || entry.zh || entry.en) : null;
+        var e = MSGS['provider.' + key];
+        return typeof e === 'string' ? e : null;
     }
 
     /** Fill a template with args, HTML-escaping every substituted value (args may contain raw provider errors). */
@@ -665,7 +292,7 @@
 
     /** Render a DNS check report: per step a passed/failed/skipped badge, what happened, and any missing grant. */
     function renderDnsCheckReport(report) {
-        var rmsg = pick(CHECK_MSGS[report.code]) || {};
+        var rmsg = pick(report.code) || {};
         var rargs = report.args || {};
         var title = fill(rmsg.title || report.code || '', rargs);
         if (rmsg.titleWithConfig && rargs.configName) title += fill(rmsg.titleWithConfig, rargs);
@@ -673,7 +300,7 @@
             var badge = s.status === 'passed' ? '<span class="badge bg-success">' + t('dns.stepPassed') + '</span>'
                 : s.status === 'failed' ? '<span class="badge bg-danger">' + t('dns.stepFailed') + '</span>'
                 : '<span class="badge bg-secondary">' + t('dns.stepSkipped') + '</span>';
-            var m = pick(CHECK_MSGS[s.code]) || {};
+            var m = pick(s.code) || {};
             var args = s.args || {};
             var body = '';
             var hint = '';
@@ -684,8 +311,8 @@
             } else if (s.status === 'skipped') {
                 body = t('dns.skippedNote');
             } else {
-                if (args.errorCode && CHECK_MSGS[args.errorCode]) {
-                    var e = pick(CHECK_MSGS[args.errorCode]);
+                if (args.errorCode && MSGS[args.errorCode]) {
+                    var e = pick(args.errorCode);
                     body = fill(e.detail || '', args);
                     hint = (args.action && e.hintAction) ? fill(e.hintAction, args) : (e.hint ? fill(e.hint, args) : '');
                     if (args.scopeAll && e.hintAllResources) hint += fill(e.hintAllResources, args);
@@ -760,12 +387,29 @@
         });
     }
 
-    // Static text in the page body is translated once the DOM is ready; page scripts registered
-    // their own messages by then (they run inline, before DOMContentLoaded fires).
-    document.addEventListener('DOMContentLoaded', function () {
-        applyI18n(document);
-        applyChrome();
+    // Startup: static text is translated once BOTH the DOM is ready and the locale resource has
+    // loaded; page scripts register their init with ready() and run afterwards in registration
+    // order. A failed load still starts the app: t() then shows raw keys.
+    var readyFns = [];
+
+    /** Register a page init function; it runs when the DOM is ready and the locale is loaded. */
+    function ready(fn) { readyFns.push(fn); }
+
+    function flushReady(err) {
+        if (err) console.error('CertOwl: locale resource failed to load; raw keys will show', err);
+        var fns = readyFns.splice(0);
+        for (var i = 0; i < fns.length; i++) {
+            try { fns[i](); } catch (e) { console.error(e); }
+        }
+    }
+
+    var domReady = new Promise(function (res) {
+        if (document.readyState !== 'loading') res();
+        else document.addEventListener('DOMContentLoaded', res);
     });
+    Promise.all([domReady, loadLocale()])
+        .then(function () { applyI18n(document); applyChrome(); flushReady(null); },
+              function (err) { applyChrome(); flushReady(err); });
 
     window.CertOwl = {
         getKey: getKey, setKey: setKey, clearKey: clearKey, logout: logout, requireLogin: requireLogin,
@@ -779,6 +423,6 @@
         providerLabel: providerLabel, renderDnsCheckReport: renderDnsCheckReport, withBusy: withBusy,
         pager: pager, pagerState: pagerState,
         localizeErrorText: localizeErrorText,
-        lang: function () { return lang; }, t: t, addMsgs: addMsgs, applyI18n: applyI18n, setLang: setLang
+        lang: function () { return lang; }, t: t, ready: ready, applyI18n: applyI18n, setLang: setLang
     };
 })();

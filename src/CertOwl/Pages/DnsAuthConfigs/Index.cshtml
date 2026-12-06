@@ -1,4 +1,6 @@
 @page
+@{ ViewData["PageId"] = "dns"; }
+
 
 <h2 data-i18n="dnsconfigs.index.title">DNS 认证配置</h2>
 
@@ -23,25 +25,7 @@
 
 @section Scripts {
 <script>
-CertOwl.addMsgs({
-    'page.title': { zh: 'DNS 认证配置', en: 'DNS Configs' },
-    'dnsconfigs.index.title': { zh: 'DNS 认证配置', en: 'DNS Configs' },
-    'dnsconfigs.index.create': { zh: '新建配置', en: 'New config' },
-    'dnsconfigs.index.colName': { zh: '名称', en: 'Name' },
-    'dnsconfigs.index.colProvider': { zh: '服务商类型', en: 'Provider type' },
-    'dnsconfigs.index.colRegion': { zh: '区域', en: 'Region' },
-    'dnsconfigs.index.colAccessKeyId': { zh: 'Access Key ID', en: 'Access Key ID' },
-    'dnsconfigs.index.colUpdated': { zh: '更新时间', en: 'Updated' },
-    'dnsconfigs.index.colActions': { zh: '操作', en: 'Actions' },
-    'dnsconfigs.index.loading': { zh: '加载中…', en: 'Loading…' },
-    'dnsconfigs.index.empty': { zh: '暂无配置', en: 'No configs yet' },
-    'dnsconfigs.index.test': { zh: '测试', en: 'Test' },
-    'dnsconfigs.index.edit': { zh: '编辑', en: 'Edit' },
-    'dnsconfigs.index.delete': { zh: '删除', en: 'Delete' },
-    'dnsconfigs.index.testing': { zh: '测试中…', en: 'Testing…' },
-    'dnsconfigs.index.testFailed': { zh: '测试失败：', en: 'Test failed: ' }
-});
-(async function () {
+CertOwl.ready(async function () {
     var C = CertOwl;
     var tbody = document.getElementById('configRows');
     var reportBox = document.getElementById('checkReport');
@@ -79,6 +63,6 @@ CertOwl.addMsgs({
             } catch (err) { C.showAlert(reportBox, 'danger', C.t('dnsconfigs.index.testFailed') + err.message); }
         });
     });
-})();
+});
 </script>
 }

@@ -1,5 +1,6 @@
 @page
 @{
+    ViewData["PageId"] = "dns.edit";
     ViewData["SecretPlaceholder"] = "留空则不变更";
 }
 
@@ -9,12 +10,7 @@
 
 @section Scripts {
 <script>
-CertOwl.addMsgs({
-    'page.title': { zh: '编辑 DNS 认证配置', en: 'Edit DNS config' },
-    'dnsconfigs.edit.title': { zh: '编辑 DNS 认证配置', en: 'Edit DNS config' },
-    'dnsconfigs.edit.loadFailed': { zh: '加载失败：', en: 'Load failed: ' }
-});
-(async function () {
+CertOwl.ready(async function () {
     var C = CertOwl;
     var id = new URLSearchParams(location.search).get('id');
     try {
@@ -27,6 +23,6 @@ CertOwl.addMsgs({
     }
     // with an empty secret the API keeps the existing value
     DnsConfigForm.bind(false, function (d) { return C.put('/dnsauthconfigs/' + encodeURIComponent(id), d); });
-})();
+});
 </script>
 }

@@ -1,9 +1,18 @@
+@{
+    // version from csproj <Version>; the SDK appends "+commit" metadata, drop it. Shown in the
+    // footer and exposed as <html data-app-ver> so api.js cache-busts the i18n JSON the same way
+    // asp-append-version fingerprints the script tags.
+    var ver = Assembly.GetEntryAssembly()?
+        .GetCustomAttribute<AssemblyInformationalVersionAttribute>()?
+        .InformationalVersion?.Split('+')[0] ?? "dev";
+}
 <!DOCTYPE html>
-<html lang="zh-CN">
+<html lang="zh-CN" data-app-ver="@ver">
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    @* the actual title is set client-side from the registered 'page.title' message (api.js) *@
+    @* the actual title is set client-side from the locale resource's 'page.title.<id>' key,
+       the id named by <body data-page> (api.js) *@
     <title>CertOwl</title>
     <link rel="icon" type="image/svg+xml" href="~/img/logo.svg" />
     <link href="~/lib/bootstrap/css/bootstrap.min.css" rel="stylesheet" asp-append-version="true" />
@@ -13,7 +22,7 @@
     <script>CertOwl.requireLogin();</script>
 </head>
 @* sticky footer: body is a full-height flex column, the content div grows so the footer always sits at the viewport bottom (and flows naturally when content is taller) *@
-<body class="d-flex flex-column min-vh-100">
+<body class="d-flex flex-column min-vh-100" data-page="@ViewData["PageId"]">
     @{
         // current request path, used for nav highlighting: a section root and its child pages (e.g. /ui/Domains/Create) all light up the owning item.
         // UsePathBase moves /ui into PathBase, so Request.Path lacks the prefix; rejoin the full path before comparing
@@ -26,10 +35,6 @@
                 : current.StartsWith(href + "/", StringComparison.OrdinalIgnoreCase) || current.Equals(href, StringComparison.OrdinalIgnoreCase);
             return on ? "nav-link active" : "nav-link";
         }
-        // footer version: informational version from csproj <Version>; the SDK appends "+commit" metadata, drop it
-        var ver = Assembly.GetEntryAssembly()?
-            .GetCustomAttribute<AssemblyInformationalVersionAttribute>()?
-            .InformationalVersion?.Split('+')[0] ?? "dev";
     }
     <style>
         /* underline on the active item is more visible than bootstrap's default opacity difference */

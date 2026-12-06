@@ -1,4 +1,6 @@
 @page
+@{ ViewData["PageId"] = "dash"; }
+
 
 <h2 data-i18n="dash.title">仪表盘</h2>
 
@@ -44,42 +46,24 @@
 
 @section Scripts {
 <script>
-CertOwl.addMsgs({
-    'page.title': { zh: '仪表盘', en: 'Dashboard' },
-    'dash.title': { zh: '仪表盘', en: 'Dashboard' },
-    'dash.statDomains': { zh: '域名总数', en: 'Domains' },
-    'dash.statIssued': { zh: '已签发证书', en: 'Issued certificates' },
-    'dash.statPending': { zh: '待处理证书', en: 'Pending certificates' },
-    'dash.statLogs': { zh: '操作日志', en: 'Activity log entries' },
-    'dash.recentLogs': { zh: '最近操作日志', en: 'Recent activity' },
-    'dash.colTime': { zh: '时间', en: 'Time' },
-    'dash.colAction': { zh: '操作类型', en: 'Action' },
-    'dash.colResult': { zh: '结果', en: 'Result' },
-    'dash.colDetail': { zh: '详情', en: 'Details' },
-    'dash.loading': { zh: '加载中…', en: 'Loading…' },
-    'dash.empty': { zh: '暂无记录', en: 'No entries yet' }
-});
-(function () {
-    'use strict';
+CertOwl.ready(async function () {
     var C = CertOwl;
-    document.addEventListener('DOMContentLoaded', async function () {
-        try {
-            var stats = (await C.get('/dashboard')).data;
-            document.getElementById('statDomains').textContent = stats.totalDomains;
-            document.getElementById('statIssued').textContent = stats.issuedCerts;
-            document.getElementById('statPending').textContent = stats.pendingCerts;
-            document.getElementById('statLogs').textContent = stats.totalLogs;
-        } catch (err) { /* stats failure doesn't affect the log table */ }
+    try {
+        var stats = (await C.get('/dashboard')).data;
+        document.getElementById('statDomains').textContent = stats.totalDomains;
+        document.getElementById('statIssued').textContent = stats.issuedCerts;
+        document.getElementById('statPending').textContent = stats.pendingCerts;
+        document.getElementById('statLogs').textContent = stats.totalLogs;
+    } catch (err) { /* stats failure doesn't affect the log table */ }
 
-        var tbody = document.getElementById('logRows');
-        try {
-            var logs = (await C.get('/activitylogs?page_size=10')).data.items;
-            tbody.innerHTML = logs.length ? logs.map(function (l) {
-                return '<tr><td>' + C.h(C.fmt(l.createdAt)) + '</td><td>' + C.h(l.actionType) + '</td><td>'
-                    + C.resultBadge(l.result) + '</td><td>' + C.h(l.errorMessage || '-') + '</td></tr>';
-            }).join('') : '<tr><td colspan="4" class="text-muted">' + C.t('dash.empty') + '</td></tr>';
-        } catch (err) { C.tableError(tbody, 4, err); }
-    });
-})();
+    var tbody = document.getElementById('logRows');
+    try {
+        var logs = (await C.get('/activitylogs?page_size=10')).data.items;
+        tbody.innerHTML = logs.length ? logs.map(function (l) {
+            return '<tr><td>' + C.h(C.fmt(l.createdAt)) + '</td><td>' + C.h(l.actionType) + '</td><td>'
+                + C.resultBadge(l.result) + '</td><td>' + C.h(l.errorMessage || '-') + '</td></tr>';
+        }).join('') : '<tr><td colspan="4" class="text-muted">' + C.t('dash.empty') + '</td></tr>';
+    } catch (err) { C.tableError(tbody, 4, err); }
+});
 </script>
 }

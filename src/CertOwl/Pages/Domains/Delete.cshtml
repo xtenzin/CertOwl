@@ -1,4 +1,6 @@
 @page
+@{ ViewData["PageId"] = "domains.delete"; }
+
 
 <h2 data-i18n="domains.delete.title">删除域名</h2>
 
@@ -10,18 +12,7 @@
 
 @section Scripts {
 <script>
-CertOwl.addMsgs({
-    'page.title': { zh: '删除域名', en: 'Delete domain' },
-    'domains.delete.title': { zh: '删除域名', en: 'Delete domain' },
-    'domains.delete.confirmPre': { zh: '确认要删除域名 ', en: 'Delete domain ' },
-    'domains.delete.confirmPost': { zh: ' 吗？', en: '?' },
-    'domains.delete.confirm': { zh: '确认删除', en: 'Confirm delete' },
-    'domains.delete.cancel': { zh: '取消', en: 'Cancel' },
-    'domains.delete.loadFailed': { zh: '加载失败：', en: 'Load failed: ' },
-    'domains.delete.deleting': { zh: '删除中…', en: 'Deleting…' },
-    'domains.delete.deleteFailed': { zh: '删除失败：', en: 'Delete failed: ' }
-});
-(async function () {
+CertOwl.ready(async function () {
     var C = CertOwl;
     var id = new URLSearchParams(location.search).get('id');
     var errorBox = document.getElementById('deleteError');
@@ -42,6 +33,6 @@ CertOwl.addMsgs({
             } catch (err) { C.showAlert(errorBox, 'danger', C.t('domains.delete.deleteFailed') + err.message); }
         });
     });
-})();
+});
 </script>
 }

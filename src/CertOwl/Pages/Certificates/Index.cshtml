@@ -1,4 +1,6 @@
 @page
+@{ ViewData["PageId"] = "certs"; }
+
 
 <h2 data-i18n="certs.title">证书管理</h2>
 
@@ -68,45 +70,7 @@
 
 @section Scripts {
 <script>
-CertOwl.addMsgs({
-    'page.title': { zh: '证书管理', en: 'Certificates' },
-    'certs.title': { zh: '证书管理', en: 'Certificates' },
-    'certs.colDomain': { zh: '域名', en: 'Domain' },
-    'certs.colType': { zh: '类型', en: 'Type' },
-    'certs.colIssuer': { zh: '签发机构', en: 'Issuer' },
-    'certs.colIssuedAt': { zh: '签发日期', en: 'Issued' },
-    'certs.colExpiresAt': { zh: '过期日期', en: 'Expires' },
-    'certs.colStatus': { zh: '状态', en: 'Status' },
-    'certs.colRenewals': { zh: '续签次数', en: 'Renewals' },
-    'certs.colActions': { zh: '操作', en: 'Actions' },
-    'certs.loading': { zh: '加载中…', en: 'Loading…' },
-    'certs.empty': { zh: '暂无证书', en: 'No certificates' },
-    'certs.view': { zh: '查看', en: 'View' },
-    'certs.download': { zh: '下载', en: 'Download' },
-    'certs.detail': { zh: '证书详情', en: 'Certificate details' },
-    'certs.close': { zh: '关闭', en: 'Close' },
-    'certs.fullchainLabel': { zh: '公钥 / 证书链（fullchain.pem）', en: 'Public key / certificate chain (fullchain.pem)' },
-    'certs.keyLabel': { zh: '私钥（key.pem）', en: 'Private key (key.pem)' },
-    'certs.downloadBtn': { zh: '⬇ 下载 ZIP（ssl/域名/ 证书+私钥+nginx 配置，解压到 /etc/nginx 即用）', en: '⬇ Download ZIP (cert + key + nginx config under ssl/<domain>/; extract to /etc/nginx and it just works)' },
-    'certs.daysLeft': { zh: '剩余 {days} 天', en: '{days} days left' },
-    'certs.infoType': { zh: '类型', en: 'Type' },
-    'certs.infoIssuer': { zh: '签发机构', en: 'Issuer' },
-    'certs.infoIssuedAt': { zh: '签发日期（UTC）', en: 'Issued (UTC)' },
-    'certs.infoExpiresAt': { zh: '过期日期（UTC）', en: 'Expires (UTC)' },
-    'certs.infoStatus': { zh: '状态', en: 'Status' },
-    'certs.infoRenewals': { zh: '续签次数', en: 'Renewals' },
-    'certs.infoCertPath': { zh: '证书目录', en: 'Cert directory' },
-    'certs.downloading': { zh: '下载中…', en: 'Downloading…' },
-    'certs.downloadFailed': { zh: '下载失败：', en: 'Download failed: ' },
-    'certs.sync': { zh: '同步', en: 'Sync' },
-    'certs.syncTitle': { zh: '同步到云托管', en: 'Sync to cloud hosting' },
-    'certs.syncing': { zh: '同步中…', en: 'Syncing…' },
-    'certs.syncFailed': { zh: '同步请求失败：', en: 'Sync request failed: ' },
-    'certs.cdn': { zh: 'CDN', en: 'CDN' },
-    'certs.cdnUpdating': { zh: 'CDN 更新中…', en: 'CDN updating…' },
-    'certs.cdnFailed': { zh: 'CDN 更新请求失败：', en: 'CDN update request failed: ' }
-});
-(function () {
+CertOwl.ready(function () {
     var C = CertOwl;
     var tbody = document.getElementById('certRows');
     var pagerBox = document.getElementById('pager');
@@ -221,6 +185,6 @@ CertOwl.addMsgs({
     });
 
     load();
-})();
+});
 </script>
 }

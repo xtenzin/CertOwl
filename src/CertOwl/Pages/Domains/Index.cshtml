@@ -1,4 +1,6 @@
 @page
+@{ ViewData["PageId"] = "domains"; }
+
 
 <h2 data-i18n="domains.index.title">域名管理</h2>
 
@@ -45,38 +47,7 @@
 
 @section Scripts {
 <script>
-CertOwl.addMsgs({
-    'page.title': { zh: '域名管理', en: 'Domains' },
-    'domains.index.title': { zh: '域名管理', en: 'Domains' },
-    'domains.index.createBtn': { zh: '新建域名', en: 'New domain' },
-    'domains.index.colId': { zh: 'ID', en: 'ID' },
-    'domains.index.colDomain': { zh: '域名', en: 'Domain' },
-    'domains.index.colType': { zh: '类型', en: 'Type' },
-    'domains.index.colDns': { zh: 'DNS 配置', en: 'DNS config' },
-    'domains.index.colStatus': { zh: '状态', en: 'Status' },
-    'domains.index.colCreated': { zh: '创建时间', en: 'Created' },
-    'domains.index.colActions': { zh: '操作', en: 'Actions' },
-    'domains.index.loading': { zh: '加载中…', en: 'Loading…' },
-    'domains.index.empty': { zh: '暂无域名', en: 'No domains yet' },
-    'domains.index.issue': { zh: '签发', en: 'Issue' },
-    'domains.index.test': { zh: '测试', en: 'Test' },
-    'domains.index.edit': { zh: '编辑', en: 'Edit' },
-    'domains.index.delete': { zh: '删除', en: 'Delete' },
-    'domains.index.issuing': { zh: '签发中…', en: 'Issuing…' },
-    'domains.index.issueOk': { zh: '签发/续签成功：', en: 'Issued/renewed successfully: ' },
-    'domains.index.issueFailed': { zh: '签发/续签失败：', en: 'Issue/renew failed: ' },
-    'domains.index.testing': { zh: '测试中…', en: 'Testing…' },
-    'domains.index.testFailed': { zh: '测试失败：', en: 'Test failed: ' },
-    'domains.index.certExpiredTitle': { zh: '证书已到期', en: 'Certificate expired' },
-    'domains.index.certValidTitle': { zh: '证书未到期', en: 'Certificate not expired' },
-    'domains.index.certExpiredText': { zh: '域名 <strong>{name}</strong> 的证书已于 <strong>{expires}</strong>（UTC）到期。', en: 'The certificate for domain <strong>{name}</strong> expired on <strong>{expires}</strong> (UTC).' },
-    'domains.index.certValidText': { zh: '域名 <strong>{name}</strong> 已有证书，截止时间：<strong>{expires}</strong>（UTC），尚未到期。', en: 'Domain <strong>{name}</strong> already has a certificate, expiring at <strong>{expires}</strong> (UTC), not expired yet.' },
-    'domains.index.reissueConfirm': { zh: '是否要重新签发？', en: 'Reissue the certificate?' },
-    'domains.index.cancel': { zh: '取消', en: 'Cancel' },
-    'domains.index.reissue': { zh: '重新签发', en: 'Reissue' },
-    'domains.index.closeAria': { zh: '关闭', en: 'Close' }
-});
-(function () {
+CertOwl.ready(function () {
     var C = CertOwl;
     var tbody = document.getElementById('domainRows');
     var reportBox = document.getElementById('checkReport');
@@ -169,6 +140,6 @@ CertOwl.addMsgs({
     });
 
     load();
-})();
+});
 </script>
 }
