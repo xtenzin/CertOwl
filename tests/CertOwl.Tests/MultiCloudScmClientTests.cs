@@ -211,6 +211,7 @@ public class MultiCloudScmClientTests
         private int _thrown;
         public string? UploadedAlias { get; private set; }
         public string? UploadedPublicKey { get; private set; }
+        public string? UploadedPrivateKey { get; private set; }
         public string? DeletedCertificateId { get; private set; }
 
         public Task<object> Handle(object request)
@@ -232,6 +233,7 @@ public class MultiCloudScmClientTests
                 case UploadCertificateRequest u:
                     UploadedAlias = u.Alias;
                     UploadedPublicKey = u.CertificatePublicKey;
+                    UploadedPrivateKey = u.CertificatePrivateKey;
                     return Task.FromResult<object>(new UploadCertificateResponse { CertificateId = "cert-abc" });
                 case DeleteCertificateRequest del:
                     DeletedCertificateId = del.CertificateId;
@@ -278,7 +280,7 @@ public class MultiCloudScmClientTests
         Assert.Equal("cert-abc", id);
         var up = Assert.Single(fake.Of<UploadCertificateRequest>().Cast<UploadCertificateRequest>());
         Assert.Equal("certowl-example.com", up.Alias);
-        Assert.Equal("LEAFCHAIN", up.CertificatePublicKey);
+        Assert.Equal("LEAF\nCHAIN", up.CertificatePublicKey);
         Assert.Equal("KEY", up.CertificatePrivateKey);
     }
 
@@ -379,6 +381,18 @@ public class MultiCloudScmClientTests
         await Assert.ThrowsAsync<TencentCloudSDKException>(() => scm.ListAsync(Cred()));
         Assert.Equal(0, delays);
         Assert.Single(fake.Of<DescribeCertificatesRequest>());
+    }
+
+    // S10: PEM blocks are joined with newlines and CRLF is normalised to LF on the wire
+    [Fact]
+    public async Task S10_Ssl_Import_NormalizesPemBlocks()
+    {
+        var fake = new FakeSsl();
+        var key = "-----BEGIN EC PRIVATE KEY-----\r\nQUJD\r\n-----END EC PRIVATE KEY-----\r\n";
+        await SslSvc(fake).ImportAsync(Cred(), "n", "LEAF", key, "CHAIN");
+        var up = Assert.Single(fake.Of<UploadCertificateRequest>().Cast<UploadCertificateRequest>());
+        Assert.Equal("LEAF\nCHAIN", up.CertificatePublicKey);
+        Assert.Equal("-----BEGIN EC PRIVATE KEY-----\nQUJD\n-----END EC PRIVATE KEY-----", up.CertificatePrivateKey);
     }
 
     // ---------- DI ----------

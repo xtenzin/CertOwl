@@ -109,12 +109,15 @@ public class TencentSslScmClient : IScmClient
     /// <inheritdoc />
     public async Task<string> ImportAsync(DnsAuthConfig credential, string name, string certPem, string keyPem, string chainPem, CancellationToken ct = default)
     {
-        // one public-key field carries the full chain (leaf first); there is no separate chain field
+        // one public-key field carries the full chain (leaf first); there is no separate chain
+        // field. The vendor parser rejects PEM blocks glued on one line (the caller trims each
+        // part), so join with explicit newlines and normalise CRLF (the signer's PEM writer
+        // emits CRLF for the key).
         var resp = await Send<UploadCertificateResponse>(credential, new UploadCertificateRequest
         {
             Alias = name,
-            CertificatePublicKey = certPem + (chainPem ?? string.Empty),
-            CertificatePrivateKey = keyPem,
+            CertificatePublicKey = JoinPemBlocks(certPem, chainPem),
+            CertificatePrivateKey = JoinPemBlocks(keyPem),
             Repeatable = false,
         });
         if (string.IsNullOrEmpty(resp.CertificateId))
@@ -127,6 +130,16 @@ public class TencentSslScmClient : IScmClient
     {
         await Send<DeleteCertificateResponse>(credential, new DeleteCertificateRequest { CertificateId = id, IsCheckResource = false });
     }
+
+    // Joins PEM blocks for the wire: each part is trimmed, CRLF becomes LF and empty parts are
+    // dropped, so two trimmed blocks can never end up on the same line (FailedOperation.
+    // CertificateParseError otherwise).
+    // <param name="blocks">PEM blocks in order.</param>
+    // <returns>Blocks joined by single newlines.</returns>
+    private static string JoinPemBlocks(params string?[] blocks) =>
+        string.Join("\n", blocks
+            .Where(b => !string.IsNullOrWhiteSpace(b))
+            .Select(b => b!.Replace("\r\n", "\n").Replace("\r", "\n").Trim()));
 
     // Sends one request: through the recording seam in tests, through the SDK client otherwise.
     // Egress TLS drops surface as SDK exceptions without a business ErrorCode; retry those a few
