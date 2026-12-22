@@ -28,17 +28,32 @@ public class TencentCdnClient : ICdnClient
 {
     private const string ServiceRegion = "ap-guangzhou";
 
+    // Transient egress failures (TLS drops) are retried a bounded number of times,
+    // matching TencentCloudDnsProvider: one blip must not fail an otherwise valid call.
+    private const int NetworkRetryAttempts = 3;
+    private const int NetworkRetrySeconds = 2;
+
+    // Test seam for the pause between retries; defaults to the real Task.Delay.
+    internal Func<TimeSpan, CancellationToken, Task> RetryDelay { get; set; } = Task.Delay;
+
     // Which hosts to open in the server's egress firewall.
     internal const string NetEndpoints = "cdn.tencentcloudapi.com";
 
     // Test seam: receives each request object and returns its response (recording fake).
     internal delegate Task<object> SendHandler(object request);
 
+    private readonly ILogger<TencentCdnClient>? _logger;
     private readonly SendHandler? _sender;
 
     /// <summary>Constructor.</summary>
     public TencentCdnClient()
     {
+    }
+
+    // DI constructor: the logger records transient network retries.
+    public TencentCdnClient(ILogger<TencentCdnClient> logger)
+    {
+        _logger = logger;
     }
 
     // Test seam: records requests and replays canned responses instead of calling the network.
@@ -136,10 +151,30 @@ public class TencentCdnClient : ICdnClient
     }
 
     // Sends one request: through the recording seam in tests, through the SDK client otherwise.
+    // Egress TLS drops surface as SDK exceptions without a business ErrorCode; retry those a few
+    // times so a transient network blip does not fail an otherwise valid call.
     private async Task<T> Send<T>(DnsAuthConfig credential, object request)
     {
-        if (_sender != null)
-            return (T)await _sender(request);
+        for (var attempt = 1; ; attempt++)
+        {
+            try
+            {
+                if (_sender != null)
+                    return (T)await _sender(request);
+                return await SendViaSdkAsync<T>(credential, request);
+            }
+            catch (Exception e) when (attempt < NetworkRetryAttempts && TencentCloudDnsProvider.IsTransientNetwork(e))
+            {
+                _logger?.LogWarning("Tencent Cloud {Request} hit a transient network error (attempt {Attempt}/{Max}): {Msg}",
+                    request.GetType().Name, attempt, NetworkRetryAttempts, e.Message);
+                await RetryDelay(TimeSpan.FromSeconds(NetworkRetrySeconds), CancellationToken.None);
+            }
+        }
+    }
+
+    // One call through the real SDK client; CDN is global, so the region is fixed.
+    private async Task<T> SendViaSdkAsync<T>(DnsAuthConfig credential, object request)
+    {
         var client = new CdnClient(
             new Credential { SecretId = credential.AccessKeyId, SecretKey = credential.AccessKeySecret },
             ServiceRegion,

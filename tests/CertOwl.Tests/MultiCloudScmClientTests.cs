@@ -207,6 +207,8 @@ public class MultiCloudScmClientTests
         public Func<DescribeCertificatesRequest, Certificates[]> Responder { get; set; } = _ => Array.Empty<Certificates>();
         public Exception? ThrowOn { get; set; }
         public Type? ThrowOnType { get; set; }
+        public int ThrowTimes { get; set; } = 1;
+        private int _thrown;
         public string? UploadedAlias { get; private set; }
         public string? UploadedPublicKey { get; private set; }
         public string? DeletedCertificateId { get; private set; }
@@ -214,8 +216,11 @@ public class MultiCloudScmClientTests
         public Task<object> Handle(object request)
         {
             Sent.Add(request);
-            if (ThrowOn != null && request.GetType() == ThrowOnType)
+            if (ThrowOn != null && request.GetType() == ThrowOnType && _thrown < ThrowTimes)
+            {
+                _thrown++;
                 throw ThrowOn;
+            }
             switch (request)
             {
                 case DescribeCertificatesRequest d:
@@ -320,6 +325,60 @@ public class MultiCloudScmClientTests
         var (netCode, netArgs) = new TencentSslScmClient().DescribeError(net, null, SyncCodes.StepScmList);
         Assert.Equal(DnsCheckCodes.ErrNetwork, netCode);
         Assert.Equal("sslv2.tencentcloudapi.com", netArgs["endpoints"]);
+    }
+
+    // S7: a transient network drop on the SSL store call is retried, not surfaced
+    [Fact]
+    public async Task S7_Ssl_List_TransientNetwork_RetriesThenPasses()
+    {
+        var fake = new FakeSsl
+        {
+            ThrowOn = new TencentCloudSDKException("API request failed", new System.Net.Http.HttpRequestException("ssl drop")),
+            ThrowOnType = typeof(DescribeCertificatesRequest),
+            ThrowTimes = 2,
+        };
+        var delays = 0;
+        var scm = SslSvc(fake);
+        scm.RetryDelay = (_, _) => { delays++; return Task.CompletedTask; };
+        var list = await scm.ListAsync(Cred());
+        Assert.Empty(list);
+        Assert.Equal(2, delays);
+        Assert.Equal(3, fake.Of<DescribeCertificatesRequest>().Count);
+    }
+
+    // S8: when the retries are exhausted the network failure still surfaces
+    [Fact]
+    public async Task S8_Ssl_List_NetworkDown_FailsAfterRetries()
+    {
+        var fake = new FakeSsl
+        {
+            ThrowOn = new TencentCloudSDKException("API request failed", new System.Net.Http.HttpRequestException("ssl drop")),
+            ThrowOnType = typeof(DescribeCertificatesRequest),
+            ThrowTimes = int.MaxValue,
+        };
+        var delays = 0;
+        var scm = SslSvc(fake);
+        scm.RetryDelay = (_, _) => { delays++; return Task.CompletedTask; };
+        await Assert.ThrowsAsync<TencentCloudSDKException>(() => scm.ListAsync(Cred()));
+        Assert.Equal(2, delays);
+        Assert.Equal(3, fake.Of<DescribeCertificatesRequest>().Count);
+    }
+
+    // S9: API-level errors (an ErrorCode present) are never retried
+    [Fact]
+    public async Task S9_Ssl_List_ApiError_NotRetried()
+    {
+        var fake = new FakeSsl
+        {
+            ThrowOn = new TencentCloudSDKException("inner error", "InternalError", "req-10"),
+            ThrowOnType = typeof(DescribeCertificatesRequest),
+        };
+        var delays = 0;
+        var scm = SslSvc(fake);
+        scm.RetryDelay = (_, _) => { delays++; return Task.CompletedTask; };
+        await Assert.ThrowsAsync<TencentCloudSDKException>(() => scm.ListAsync(Cred()));
+        Assert.Equal(0, delays);
+        Assert.Single(fake.Of<DescribeCertificatesRequest>());
     }
 
     // ---------- DI ----------

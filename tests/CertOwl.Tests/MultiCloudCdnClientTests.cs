@@ -136,6 +136,10 @@ public class MultiCloudCdnClientTests
     private sealed class FakeTxCdn
     {
         public List<object> Sent { get; } = new();
+        public Exception? ThrowOn { get; set; }
+        public Type? ThrowOnType { get; set; }
+        public int ThrowTimes { get; set; } = 1;
+        private int _thrown;
         public List<BriefDomain> Brief { get; set; } = new();
         public List<DetailDomain> Details { get; set; } = new();
         public UpdateDomainConfigRequest? LastUpdate { get; private set; }
@@ -143,6 +147,11 @@ public class MultiCloudCdnClientTests
         public Task<object> Handle(object request)
         {
             Sent.Add(request);
+            if (ThrowOn != null && request.GetType() == ThrowOnType && _thrown < ThrowTimes)
+            {
+                _thrown++;
+                throw ThrowOn;
+            }
             switch (request)
             {
                 case DescribeDomainsRequest:
@@ -261,6 +270,25 @@ public class MultiCloudCdnClientTests
         var (c2, a2) = cdn.DescribeError(net, SyncCodes.StepCdnMatch);
         Assert.Equal(DnsCheckCodes.ErrNetwork, c2);
         Assert.Equal("cdn.tencentcloudapi.com", a2["endpoints"]);
+    }
+
+    // TC6: a transient network drop on a CDN read is retried, not surfaced
+    [Fact]
+    public async Task TC6_TxCdn_Query_TransientNetwork_RetriesThenPasses()
+    {
+        var fake = new FakeTxCdn
+        {
+            ThrowOn = new TencentCloudSDKException("API request failed", new System.Net.Http.HttpRequestException("ssl drop")),
+            ThrowOnType = typeof(DescribeDomainsConfigRequest),
+            ThrowTimes = 2,
+        };
+        var delays = 0;
+        var cdn = TxSvc(fake);
+        cdn.RetryDelay = (_, _) => { delays++; return Task.CompletedTask; };
+        var list = await cdn.QueryDomainsAsync(Cred());
+        Assert.Empty(list);
+        Assert.Equal(2, delays);
+        Assert.Equal(3, fake.Of<DescribeDomainsConfigRequest>().Count);
     }
 
     // ---------- DI ----------
