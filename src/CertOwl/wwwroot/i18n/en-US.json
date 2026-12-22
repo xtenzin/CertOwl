@@ -272,7 +272,7 @@
   "dnsconfigs.form.saveFailed": "Save failed: ",
   "dnsconfigs.form.saving": "Saving…",
   "dnsconfigs.form.secretKeepBlank": "Leave blank to keep unchanged",
-  "dnsconfigs.form.txCdnNote": "Needed by \"CDN certificate update\" on the certificate page: list CDN accelerated domains and their current configuration, then point HTTPS at the hosted certificate (UpdateDomainConfig is read-modify-write, so the full config must be read first).",
+  "dnsconfigs.form.txCdnNote": "Needed by \"CDN certificate update\" on the certificate page: list CDN accelerated domains and their current configuration, then point HTTPS at the hosted certificate (UpdateDomainConfig is read-modify-write, so the full config must be read first). The policy matches the console-confirmed CDN HTTPS grant template: UpdateDomainHttps and UpdateDomainsCertificate come with the template; CertOwl itself calls the query actions and UpdateDomainConfig.",
   "dnsconfigs.form.txCdnTitle": "④ CDN certificate update (needed by \"CDN certificate update\")",
   "dnsconfigs.form.txDescCdn": "CertOwl: query CDN domains and update HTTPS certificate configuration",
   "dnsconfigs.form.txDescDnsAll": "CertOwl: manage TXT validation records, scope = all domains in the account",

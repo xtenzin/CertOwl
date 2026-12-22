@@ -272,7 +272,7 @@
   "dnsconfigs.form.saveFailed": "保存失败：",
   "dnsconfigs.form.saving": "保存中…",
   "dnsconfigs.form.secretKeepBlank": "留空则不变更",
-  "dnsconfigs.form.txCdnNote": "证书页「CDN 证书更新」需要：查询账号下的 CDN 加速域名及其当前配置，并把 HTTPS 证书指向托管证书（UpdateDomainConfig 是读改写，需先读全量配置）。",
+  "dnsconfigs.form.txCdnNote": "证书页「CDN 证书更新」需要：查询账号下的 CDN 加速域名及其当前配置，并把 HTTPS 证书指向托管证书（UpdateDomainConfig 是读改写，需先读全量配置）。策略条目与控制台确认的 CDN HTTPS 授权模板一致：UpdateDomainHttps、UpdateDomainsCertificate 为模板自带项，CertOwl 实际调用查询动作与 UpdateDomainConfig。",
   "dnsconfigs.form.txCdnTitle": "④ CDN 证书更新（「CDN 证书更新」需要）",
   "dnsconfigs.form.txDescCdn": "CertOwl：CDN 加速域名查询与 HTTPS 证书配置更新",
   "dnsconfigs.form.txDescDnsAll": "CertOwl：TXT 验证记录增删查改，范围＝账号下所有域名",
