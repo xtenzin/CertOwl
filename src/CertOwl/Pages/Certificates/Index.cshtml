@@ -128,7 +128,9 @@ CertOwl.ready(function () {
                 + infoRow(C.t('certs.infoExpiresAt'), C.h(C.fmt(c.expiresAt, true)) + expiry)
                 + infoRow(C.t('certs.infoStatus'), C.statusBadge(c.status))
                 + infoRow(C.t('certs.infoRenewals'), String(c.renewalCount))
-                + infoRow(C.t('certs.infoCertPath'), '<code>' + C.h(c.certPath) + '</code>');
+                // the stored path mixes the forward-slash config root with the platform-native
+                // Path.Combine separator; normalize to '/' for a consistent display
+                + infoRow(C.t('certs.infoCertPath'), '<code>' + C.h(String(c.certPath).replace(/\\/g, '/')) + '</code>');
             document.getElementById('certModalFullchain').value = c.fullchainPem || '';
             document.getElementById('certModalKey').value = c.keyPem || '';
         } catch (err) {
