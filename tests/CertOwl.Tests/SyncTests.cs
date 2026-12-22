@@ -137,6 +137,20 @@ public class SyncTests
     }
 
     [Fact]
+    public async Task Deduplicated_import_keeps_existing_certificate()
+    {
+        // Tencent Cloud returns the existing id when identical content is uploaded again;
+        // the old-version cleanup must not delete that id.
+        var scm = new FakeScm { Hosted = new List<(string, string)> { ("new-1", "certowl-example.com") }, NextId = "new-1" };
+        var report = await Svc(scm).SyncToHostingAsync(Cert(), DomainWith(Config()));
+
+        Assert.True(report.Success);
+        Assert.Empty(scm.Deleted);
+        var del = report.Steps.First(s => s.Code == SyncCodes.StepScmDeleteOld);
+        Assert.Equal("0", del.Args!["replaced"]);
+    }
+
+    [Fact]
     public async Task Missing_pem_fails_first_step_and_skips_rest()
     {
         var cert = Cert();

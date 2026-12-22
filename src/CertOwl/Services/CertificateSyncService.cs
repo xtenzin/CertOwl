@@ -150,8 +150,14 @@ public class CertificateSyncService
             return new DnsCheckReport(SyncCodes.SyncHosting, steps, args);
         }
 
-        // 6. delete replaced versions (import already succeeded: a failure here is reported, not fatal)
-        var replaced = hosted.Where(c => string.Equals(c.Name, name, StringComparison.OrdinalIgnoreCase)).Select(c => c.Id).ToList();
+        // 6. delete replaced versions (import already succeeded: a failure here is reported, not
+        // fatal). The vendor may deduplicate identical uploads and return the id of the existing
+        // certificate; that id must never enter the delete list, or the sync would remove the
+        // certificate it just "imported" (seen live on Tencent Cloud SSL 2.0).
+        var replaced = hosted
+            .Where(c => string.Equals(c.Name, name, StringComparison.OrdinalIgnoreCase) && !string.Equals(c.Id, newId, StringComparison.Ordinal))
+            .Select(c => c.Id)
+            .ToList();
         if (replaced.Count == 0)
         {
             steps.Add(new DnsCheckStep(SyncCodes.StepScmDeleteOld, DnsCheckStatus.Passed, new Dictionary<string, string>
