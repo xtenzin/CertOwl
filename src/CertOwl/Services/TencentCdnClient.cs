@@ -124,7 +124,10 @@ public class TencentCdnClient : ICdnClient
             // read the current full config: UpdateDomainConfig resets omitted sections
             var cfg = await Send<DescribeDomainsConfigResponse>(credential, new DescribeDomainsConfigRequest
             {
-                Filters = new[] { new DomainFilter { Name = "name", Fuzzy = false, Value = new[] { host } } },
+                // the config API rejects the filter field name "name" (InvalidParameter.CdnParamError
+                // echoes the bad value back); the accepted name for a domain filter is "domain",
+                // verified against the live API
+                Filters = new[] { new DomainFilter { Name = "domain", Fuzzy = false, Value = new[] { host } } },
                 Offset = 0,
                 Limit = 1,
             });

@@ -143,6 +143,7 @@ public class MultiCloudCdnClientTests
         public List<BriefDomain> Brief { get; set; } = new();
         public List<DetailDomain> Details { get; set; } = new();
         public UpdateDomainConfigRequest? LastUpdate { get; private set; }
+        public DomainFilter[]? LastConfigFilters { get; private set; }
 
         public Task<object> Handle(object request)
         {
@@ -160,9 +161,10 @@ public class MultiCloudCdnClientTests
                         Domains = Brief.ToArray(),
                         TotalNumber = (long)Brief.Count,
                     });
-                case DescribeDomainsConfigRequest:
+                case DescribeDomainsConfigRequest dcfg:
+                    LastConfigFilters = dcfg.Filters;
                     // a filtered single-domain read returns just that domain; paged reads return all
-                    var host = ((DescribeDomainsConfigRequest)request).Filters?.FirstOrDefault()?.Value?.FirstOrDefault();
+                    var host = dcfg.Filters?.FirstOrDefault()?.Value?.FirstOrDefault();
                     var hits = host == null
                         ? Details
                         : Details.Where(d => string.Equals(d.Domain, host, StringComparison.OrdinalIgnoreCase)).ToList();
@@ -237,6 +239,9 @@ public class MultiCloudCdnClientTests
         };
         var results = await TxSvc(fake).UpdateHttpsCertificateAsync(Cred(), new[] { "a.example.com" }, new CdnBinding("certowl-a", "cert-abc", "FULL", "KEY"));
         Assert.Equal("success", results[0].Status);
+        // the live API only accepts the filter field name "domain"; "name" is rejected
+        Assert.Equal("domain", fake.LastConfigFilters![0].Name);
+        Assert.Equal(new[] { "a.example.com" }, fake.LastConfigFilters[0].Value);
         var u = fake.LastUpdate!;
         Assert.Equal("a.example.com", u.Domain);
         Assert.Equal("global", u.Area);
