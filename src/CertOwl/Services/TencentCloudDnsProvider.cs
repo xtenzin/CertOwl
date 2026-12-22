@@ -22,7 +22,22 @@ namespace CertOwl.Services;
 /// </summary>
 public class TencentCloudDnsProvider : IDnsProvider
 {
-    private const ulong TxtTtl = 300;
+    // DNSPod free zones enforce a 600s minimum TTL (LimitExceeded.RecordTtlLimit);
+    // 600 is also accepted by the paid plans, so one value covers every zone.
+    private const ulong TxtTtl = 600;
+
+    // DNSPod's default record line. CreateRecord must carry it explicitly:
+    // the API rejects the call with MissingParameter RecordLine when it is absent.
+    private const string TxtRecordLine = "默认";
+
+    // DNSPod reads can lag writes: a just-created row may still be missing from
+    // DescribeRecordList for a moment (CreateRecord already returned success). The
+    // check's find step re-queries a few times before declaring failure.
+    private const int FindAttempts = 3;
+    private const int FindRetrySeconds = 2;
+
+    // Test seam for the pause between find lookups; defaults to the real Task.Delay.
+    internal Func<TimeSpan, CancellationToken, Task> FindDelay { get; set; } = Task.Delay;
 
     // DNSPod serves all accounts through this single region.
     private const string ServiceRegion = "ap-guangzhou";
@@ -70,6 +85,7 @@ public class TencentCloudDnsProvider : IDnsProvider
             RecordType = "TXT",
             Value = value,
             TTL = TxtTtl,
+            RecordLine = TxtRecordLine,
         }, ct);
         _logger.LogInformation("Tencent Cloud TXT row written: {Record} (row id={RowId})", recordName, resp.RecordId);
     }
@@ -176,6 +192,7 @@ public class TencentCloudDnsProvider : IDnsProvider
                 RecordType = "TXT",
                 Value = value,
                 TTL = TxtTtl,
+                RecordLine = TxtRecordLine,
             }, ct);
             rowId = add.RecordId ?? 0;
             steps.Add(new DnsCheckStep(DnsCheckCodes.StepTxtAdd, DnsCheckStatus.Passed, new Dictionary<string, string>
@@ -192,16 +209,33 @@ public class TencentCloudDnsProvider : IDnsProvider
             return new DnsCheckReport(string.Empty, steps);
         }
 
-        // 4. confirm the row exists using the same lookup as issuance
+        // 4. confirm the row exists using the same lookup as issuance; DNSPod is
+        // eventually consistent, so re-query a few times before declaring failure
         try
         {
-            var rows = await ListTxtRowsAsync(credential, zone, recordName, ct);
-            if (rows.Any(r => SameValue(r.Value, value)))
+            List<RecordListItem> rows = new();
+            var found = false;
+            for (var attempt = 1; attempt <= FindAttempts; attempt++)
+            {
+                rows = await ListTxtRowsAsync(credential, zone, recordName, ct);
+                found = rows.Any(r => SameValue(r.Value, value));
+                if (found || attempt == FindAttempts)
+                    break;
+                await FindDelay(TimeSpan.FromSeconds(FindRetrySeconds), ct);
+            }
+            if (found)
+            {
                 steps.Add(new DnsCheckStep(DnsCheckCodes.StepTxtFind, DnsCheckStatus.Passed,
                     new Dictionary<string, string> { ["record"] = recordName }));
+            }
             else
+            {
+                _logger.LogWarning(
+                    "Tencent Cloud TXT row not visible after {Attempts} lookups: {Record}; saw {Count} row(s): {Names}",
+                    FindAttempts, recordName, rows.Count, string.Join(", ", rows.Select(r => r.Name)));
                 steps.Add(new DnsCheckStep(DnsCheckCodes.StepTxtFind, DnsCheckStatus.Failed,
                     new Dictionary<string, string> { ["record"] = recordName, ["provider"] = ProviderName }));
+            }
         }
         catch (Exception e)
         {
@@ -271,7 +305,9 @@ public class TencentCloudDnsProvider : IDnsProvider
     }
 
     // Lists the TXT rows of one full record name (each row carries a single value).
-    // The API's Subdomain filter narrows by prefix; rows are additionally matched by full name.
+    // The API's Subdomain filter narrows by the host record. DNSPod reports each row's Name as
+    // that host record (the prefix, "@" at the zone apex) rather than the full name, so rows
+    // are additionally matched against the prefix, not the full record name.
     internal async Task<List<RecordListItem>> ListTxtRowsAsync(DnsAuthConfig credential, string zone, string recordName, CancellationToken ct)
     {
         var prefix = AliyunDnsProvider.RecordPrefix(recordName, zone);
@@ -289,7 +325,7 @@ public class TencentCloudDnsProvider : IDnsProvider
                 Limit = size,
             }, ct);
             var page = resp.RecordList ?? Array.Empty<RecordListItem>();
-            rows.AddRange(page.Where(r => HuaweiCloudDnsProvider.SameName(r.Name, recordName)));
+            rows.AddRange(page.Where(r => HuaweiCloudDnsProvider.SameName(r.Name, prefix)));
             if ((ulong)page.Length < size)
                 break;
             offset += size;

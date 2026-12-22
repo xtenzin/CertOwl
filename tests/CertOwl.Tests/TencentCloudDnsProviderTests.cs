@@ -137,7 +137,7 @@ public class TencentCloudDnsProviderTests
         Assert.Equal("no zone", args["errorDetail"]);
     }
 
-    // T8: AddTxtAsync inserts a row with zone + subdomain prefix + single value, TTL 300
+    // T8: AddTxtAsync inserts a row with zone + subdomain prefix + single value, TTL 600, default line
     [Fact]
     public async Task T8_AddTxt_AbsentValue_InsertsSingleRow()
     {
@@ -149,14 +149,15 @@ public class TencentCloudDnsProviderTests
         Assert.Equal("_acme-challenge.www", add.SubDomain);
         Assert.Equal("TXT", add.RecordType);
         Assert.Equal("tok", add.Value);
-        Assert.Equal((ulong?)300, add.TTL);
+        Assert.Equal((ulong?)600, add.TTL);
+        Assert.Equal("默认", add.RecordLine);
     }
 
     // T9: AddTxtAsync is a no-op when a row already carries the value
     [Fact]
     public async Task T9_AddTxt_ValuePresent_NoWrite()
     {
-        var fake = new FakeDnspod { Responder = _ => FakeDnspod.Rows((7, "_acme-challenge.www.example.com", "tok")) };
+        var fake = new FakeDnspod { Responder = _ => FakeDnspod.Rows((7, "_acme-challenge.www", "tok")) };
         await Svc(fake).AddTxtAsync("www.example.com", "_acme-challenge.www.example.com", "tok", Cred());
         Assert.Empty(fake.Of<CreateRecordRequest>());
     }
@@ -168,23 +169,23 @@ public class TencentCloudDnsProviderTests
         var fake = new FakeDnspod
         {
             Responder = _ => FakeDnspod.Rows(
-                (1, "_acme-challenge.www.example.com", "tok"),
-                (2, "_acme-challenge.www.example.com", "other"),
-                (3, "_acme-challenge.www.example.com", "tok")),
+                (1, "_acme-challenge.www", "tok"),
+                (2, "_acme-challenge.www", "other"),
+                (3, "_acme-challenge.www", "tok")),
         };
         await Svc(fake).RemoveTxtAsync("www.example.com", "_acme-challenge.www.example.com", "tok", Cred());
         Assert.Equal(new ulong?[] { 1, 3 }, fake.DeletedRecordIds);
     }
 
-    // T11: row lookup ignores rows the Subdomain prefix filter drags in (other names, same prefix shape)
+    // T11: row lookup ignores sibling host records the Subdomain filter could drag in (DNSPod reports rows by host record)
     [Fact]
     public async Task T11_RemoveTxt_ForeignNameFromFilter_NotDeleted()
     {
         var fake = new FakeDnspod
         {
             Responder = _ => FakeDnspod.Rows(
-                (1, "_acme-challenge.shop.example.com", "tok"),
-                (2, "_acme-challenge.www.example.com", "tok")),
+                (1, "_acme-challenge.shop", "tok"),
+                (2, "_acme-challenge.www", "tok")),
         };
         await Svc(fake).RemoveTxtAsync("www.example.com", "_acme-challenge.www.example.com", "tok", Cred());
         Assert.Equal(new ulong?[] { 2 }, fake.DeletedRecordIds);
@@ -223,8 +224,8 @@ public class TencentCloudDnsProviderTests
     public async Task T15_CheckDomain_HappyPath_AllPassed()
     {
         var fake = new FakeDnspod();
-        // the find step must see the value the add step wrote, under the generated record name
-        fake.Responder = r => FakeDnspod.Rows((42, $"{r.Subdomain}.example.com", fake.AddedValue));
+        // the find step must see the value the add step wrote; DNSPod reports rows by host record
+        fake.Responder = r => FakeDnspod.Rows((42, r.Subdomain, fake.AddedValue));
         var report = await Svc(fake).CheckDomainAsync("www.example.com", Cred());
         Assert.Equal(DnsCheckStatus.Passed, Step(report, DnsCheckCodes.StepZoneFind)!.Status);
         Assert.Equal("example.com", Step(report, DnsCheckCodes.StepZoneFind)!.Args!["zoneName"]);
@@ -233,6 +234,7 @@ public class TencentCloudDnsProviderTests
         Assert.Equal(DnsCheckStatus.Passed, Step(report, DnsCheckCodes.StepTxtFind)!.Status);
         Assert.Equal(DnsCheckStatus.Passed, Step(report, DnsCheckCodes.StepTxtDelete)!.Status);
         Assert.Equal(new ulong?[] { 42 }, fake.DeletedRecordIds);
+        Assert.Equal("默认", Assert.Single(fake.Of<CreateRecordRequest>().Cast<CreateRecordRequest>()).RecordLine);
     }
 
     // T16: CheckDomainAsync reports the zone miss with the tried candidates and skips the rest
@@ -270,7 +272,7 @@ public class TencentCloudDnsProviderTests
             ThrowOn = new TencentCloudSDKException("denied", "UnauthorizedOperation", "req-8"),
             ThrowOnType = typeof(DeleteRecordRequest),
         };
-        fake.Responder = r => FakeDnspod.Rows((42, $"{r.Subdomain}.example.com", fake.AddedValue));
+        fake.Responder = r => FakeDnspod.Rows((42, r.Subdomain, fake.AddedValue));
         var report = await Svc(fake).CheckDomainAsync("www.example.com", Cred());
         var del = Step(report, DnsCheckCodes.StepTxtDelete)!;
         Assert.Equal(DnsCheckStatus.Failed, del.Status);
@@ -303,4 +305,40 @@ public class TencentCloudDnsProviderTests
         Assert.Contains(list, p => p.ProviderType == "aliyun");
         Assert.Contains(list, p => p.ProviderType == "tencentcloud");
     }
+
+    // T21: the find step re-queries when a just-written row is not visible yet (eventual consistency)
+    [Fact]
+    public async Task T21_CheckDomain_FindLagsFirstLook_RetriesAndPasses()
+    {
+        var fake = new FakeDnspod();
+        var lookups = 0;
+        fake.Responder = r =>
+        {
+            if (r.Subdomain == null || !r.Subdomain.StartsWith("_certowl-check"))
+                return Array.Empty<RecordListItem>();
+            return ++lookups == 1
+                ? Array.Empty<RecordListItem>()
+                : FakeDnspod.Rows((42, r.Subdomain, fake.AddedValue));
+        };
+        var delays = 0;
+        var svc = Svc(fake);
+        svc.FindDelay = (_, _) => { delays++; return Task.CompletedTask; };
+        var report = await svc.CheckDomainAsync("www.example.com", Cred());
+        Assert.Equal(DnsCheckStatus.Passed, Step(report, DnsCheckCodes.StepTxtFind)!.Status);
+        Assert.Equal(1, delays);
+    }
+
+    // T22: the find step fails only after exhausting the retries
+    [Fact]
+    public async Task T22_CheckDomain_FindNeverVisible_FailsAfterRetries()
+    {
+        var fake = new FakeDnspod { Responder = _ => Array.Empty<RecordListItem>() };
+        var delays = 0;
+        var svc = Svc(fake);
+        svc.FindDelay = (_, _) => { delays++; return Task.CompletedTask; };
+        var report = await svc.CheckDomainAsync("www.example.com", Cred());
+        Assert.Equal(DnsCheckStatus.Failed, Step(report, DnsCheckCodes.StepTxtFind)!.Status);
+        Assert.Equal(2, delays);
+    }
+
 }
