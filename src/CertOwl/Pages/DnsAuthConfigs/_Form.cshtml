@@ -112,7 +112,7 @@
         "dns:recordset:update",
         "dns:recordset:delete"
       ],
-      "Resource": ["dns:*:&lt;账号ID&gt;:zone:&lt;zoneID&gt;"]
+      "Resource": ["dns:*:&lt;AccountID&gt;:zone:&lt;zoneID&gt;"]
     }
   ]
 }</pre>
@@ -245,7 +245,7 @@
         "alidns:UpdateDomainRecord",
         "alidns:DeleteDomainRecord"
       ],
-      "Resource": "acs:alidns:*:&lt;账号ID&gt;:domain/&lt;根域名&gt;"
+      "Resource": "acs:alidns:*:&lt;AccountID&gt;:domain/&lt;RootDomain&gt;"
     }
   ]
 }</pre>
@@ -326,7 +326,7 @@
       "action": [
         "dnspod:DescribeDomainList"
       ],
-      "resource": ["qcs::dnspod::uin/&lt;用户ID&gt;:domain/*"]
+      "resource": ["qcs::dnspod::uin/&lt;UIN&gt;:domain/*"]
     }
   ]
 }</pre>
@@ -390,7 +390,7 @@
         "dnspod:ModifyRecord",
         "dnspod:DeleteRecord"
       ],
-      "resource": ["qcs::dnspod::uin/&lt;用户ID&gt;:domain/&lt;根域名&gt;"]
+      "resource": ["qcs::dnspod::uin/&lt;UIN&gt;:domain/&lt;RootDomain&gt;"]
     }
   ]
 }</pre>
