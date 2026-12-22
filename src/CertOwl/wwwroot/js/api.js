@@ -333,7 +333,11 @@
             return '<li class="mb-1">' + badge + ' <strong>' + h(m.label || s.code) + '</strong>' +
                 (body ? t('dns.colon') + body : '') + hintHtml + '</li>';
         }).join('');
-        var note = rmsg.note ? '<hr /><p class="mb-0 small">' + fill(rmsg.note, rargs) + '</p>' : '';
+        // Provider-specific wording wins when the report carries a provider key (SYNC.* reports);
+        // the plain note stays the fallback for unknown providers or reports without one.
+        var pkNote = rargs.providerKey ? MSGS[report.code + '.note.' + rargs.providerKey] : null;
+        var noteTpl = typeof pkNote === 'string' ? pkNote : rmsg.note;
+        var note = noteTpl ? '<hr /><p class="mb-0 small">' + fill(noteTpl, rargs) + '</p>' : '';
         return '<div class="alert ' + (report.success ? 'alert-success' : 'alert-danger') + ' dns-check-report" role="alert">'
             + '<h5 class="alert-heading">' + title + t('dns.colon') + (report.success ? t('dns.allPassed') : t('dns.notPassed')) + '</h5>'
             + '<ol class="mb-0 ps-3">' + steps + '</ol>' + note + '</div>';

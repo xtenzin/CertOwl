@@ -127,6 +127,7 @@ public class SyncTests
 
         Assert.True(report.Success);
         Assert.Equal(SyncCodes.SyncHosting, report.Code);
+        Assert.Equal("huaweicloud", report.Args["providerKey"]);
         Assert.Equal(new[] { SyncCodes.StepCertData, DnsCheckCodes.StepRegion, SyncCodes.StepScmList, SyncCodes.StepScmImport, SyncCodes.StepScmDeleteOld },
             report.Steps.Select(s => s.Code).ToArray());
         Assert.All(report.Steps, s => Assert.Equal(DnsCheckStatus.Passed, s.Status));

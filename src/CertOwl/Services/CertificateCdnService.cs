@@ -67,11 +67,12 @@ public class CertificateCdnService
             SkipCdnRest();
             return new DnsCheckReport(SyncCodes.SyncCdn, steps, args);
         }
+        // the report args carry the provider so the dialog wording can follow the actual cloud
+        args["providerKey"] = config.ProviderType;
+        args["provider"] = DnsProviderRegistry.GetDisplayName(config.ProviderType);
         var cdn = _clients.FirstOrDefault(c => string.Equals(c.ProviderType, config.ProviderType, StringComparison.OrdinalIgnoreCase));
         if (cdn == null)
         {
-            args["providerKey"] = config.ProviderType;
-            args["provider"] = DnsProviderRegistry.GetDisplayName(config.ProviderType);
             steps.Add(new DnsCheckStep(DnsCheckCodes.StepProvider, DnsCheckStatus.Failed, new Dictionary<string, string>
             {
                 ["providerKey"] = config.ProviderType,

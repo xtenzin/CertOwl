@@ -78,6 +78,7 @@ public class CertificateSyncService
             return new DnsCheckReport(SyncCodes.SyncHosting, steps, args);
         }
         args["configName"] = string.IsNullOrWhiteSpace(config.Name) ? $"#{config.Id}" : config.Name;
+        args["providerKey"] = config.ProviderType;
         args["provider"] = DnsProviderRegistry.GetDisplayName(config.ProviderType);
         var scm = _clients.FirstOrDefault(c => string.Equals(c.ProviderType, config.ProviderType, StringComparison.OrdinalIgnoreCase));
         if (scm == null)

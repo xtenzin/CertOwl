@@ -124,6 +124,7 @@ public class CdnTests
         Assert.Equal(DnsCheckStatus.Failed, match.Status);
         Assert.Equal("no-cdn-domain", match.Args!["reason"]);
         Assert.Equal("example.com", match.Args["domain"]);
+        Assert.Equal("huaweicloud", report.Args["providerKey"]);
         Assert.Equal(DnsCheckStatus.Skipped, report.Steps.First(s => s.Code == SyncCodes.StepCdnHttps).Status);
         Assert.Equal(0, cdn.UpdatedHosts?.Count ?? 0);
     }
