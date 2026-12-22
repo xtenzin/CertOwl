@@ -315,6 +315,28 @@
     <p class="small mb-3" data-i18n="dnsconfigs.form.txIntro"></p>
 
     <div class="d-flex justify-content-between align-items-center mb-1">
+        <strong class="small" data-i18n="dnsconfigs.form.txZoneTitle"></strong>
+        <button type="button" class="btn btn-sm btn-outline-primary" data-copy="txPolicyZone" data-i18n="dnsconfigs.form.guideCopy"></button>
+    </div>
+    <pre id="txPolicyZone" class="small mb-1 bg-white border rounded p-2">{
+  "version": "2.0",
+  "statement": [
+    {
+      "effect": "allow",
+      "action": [
+        "dnspod:DescribeDomainList"
+      ],
+      "resource": ["qcs::dnspod::uin/&lt;用户ID&gt;:domain/*"]
+    }
+  ]
+}</pre>
+    <p class="small mb-1" data-i18n="dnsconfigs.form.txZoneNote"></p>
+    <ul class="small mb-3">
+        <li><strong data-i18n="dnsconfigs.form.guideLabelName"></strong>: <code>CertOwl-DNS-zone-list</code></li>
+        <li><strong data-i18n="dnsconfigs.form.guideLabelDesc"></strong>: <code data-i18n="dnsconfigs.form.guideDescZone"></code></li>
+    </ul>
+
+    <div class="d-flex justify-content-between align-items-center mb-1">
         <strong class="small" data-i18n="dnsconfigs.form.txDnsTitle"></strong>
     </div>
     <p class="small mb-2" data-i18n="dnsconfigs.form.txDnsNote"></p>
@@ -329,7 +351,7 @@
     <div class="tab-content border border-top-0 rounded-bottom p-2" style="background-color:#fef9e0">
         <div class="tab-pane fade show active" id="txDnsAllPane" role="tabpanel">
             <div class="d-flex justify-content-between align-items-center gap-2">
-                <span class="small text-muted" data-i18n="dnsconfigs.form.txDnsAllNote"></span>
+                <span class="small text-muted" data-i18n="dnsconfigs.form.guideTabAllNote"></span>
                 <button type="button" class="btn btn-sm btn-outline-primary flex-shrink-0" data-copy="txPolicyDnsAll" data-i18n="dnsconfigs.form.guideCopy"></button>
             </div>
             <pre id="txPolicyDnsAll" class="small mb-1 mt-1 bg-white border rounded p-2">{
@@ -338,7 +360,6 @@
     {
       "effect": "allow",
       "action": [
-        "dnspod:DescribeDomainList",
         "dnspod:DescribeRecordList",
         "dnspod:CreateRecord",
         "dnspod:ModifyRecord",
@@ -355,7 +376,7 @@
         </div>
         <div class="tab-pane fade" id="txDnsZonePane" role="tabpanel">
             <div class="d-flex justify-content-between align-items-center gap-2">
-                <span class="small text-muted" data-i18n="dnsconfigs.form.txDnsZoneNote"></span>
+                <span class="small text-muted" data-i18n="dnsconfigs.form.guideTabZoneNote"></span>
                 <button type="button" class="btn btn-sm btn-outline-primary flex-shrink-0" data-copy="txPolicyDnsZone" data-i18n="dnsconfigs.form.guideCopy"></button>
             </div>
             <pre id="txPolicyDnsZone" class="small mb-1 mt-1 bg-white border rounded p-2">{
@@ -364,13 +385,12 @@
     {
       "effect": "allow",
       "action": [
-        "dnspod:DescribeDomainList",
         "dnspod:DescribeRecordList",
         "dnspod:CreateRecord",
         "dnspod:ModifyRecord",
         "dnspod:DeleteRecord"
       ],
-      "resource": ["qcs::dnspod::uin/&lt;账号Uin&gt;:domain/&lt;根域名&gt;"]
+      "resource": ["qcs::dnspod::uin/&lt;用户ID&gt;:domain/&lt;根域名&gt;"]
     }
   ]
 }</pre>
