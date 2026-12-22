@@ -36,8 +36,12 @@ public class TencentCloudDnsProvider : IDnsProvider
     private const int FindAttempts = 3;
     private const int FindRetrySeconds = 2;
 
-    // Test seam for the pause between find lookups; defaults to the real Task.Delay.
-    internal Func<TimeSpan, CancellationToken, Task> FindDelay { get; set; } = Task.Delay;
+    // Transient egress failures (TLS drops) are retried a bounded number of times.
+    private const int NetworkRetryAttempts = 3;
+    private const int NetworkRetrySeconds = 2;
+
+    // Test seam for the pause between retries; defaults to the real Task.Delay.
+    internal Func<TimeSpan, CancellationToken, Task> RetryDelay { get; set; } = Task.Delay;
 
     // DNSPod serves all accounts through this single region.
     private const string ServiceRegion = "ap-guangzhou";
@@ -221,7 +225,7 @@ public class TencentCloudDnsProvider : IDnsProvider
                 found = rows.Any(r => SameValue(r.Value, value));
                 if (found || attempt == FindAttempts)
                     break;
-                await FindDelay(TimeSpan.FromSeconds(FindRetrySeconds), ct);
+                await RetryDelay(TimeSpan.FromSeconds(FindRetrySeconds), ct);
             }
             if (found)
             {
@@ -261,11 +265,36 @@ public class TencentCloudDnsProvider : IDnsProvider
     }
 
     // Sends one request: through the recording seam in tests, through the SDK client otherwise.
-    // DNSPod is global: the client region is fixed, the credential's Region is not required.
+    // Egress TLS drops surface as SDK exceptions without a business ErrorCode; retry those a few
+    // times so a transient network blip does not fail an otherwise valid call.
     private async Task<T> Send<T>(DnsAuthConfig credential, object request, CancellationToken ct)
     {
-        if (_sender != null)
-            return (T)await _sender(request);
+        for (var attempt = 1; ; attempt++)
+        {
+            try
+            {
+                if (_sender != null)
+                    return (T)await _sender(request);
+                return await SendViaSdkAsync<T>(credential, request, ct);
+            }
+            catch (Exception e) when (attempt < NetworkRetryAttempts && IsTransientNetwork(e))
+            {
+                _logger.LogWarning("Tencent Cloud {Action} hit a transient network error (attempt {Attempt}/{Max}): {Msg}",
+                    request.GetType().Name, attempt, NetworkRetryAttempts, e.Message);
+                await RetryDelay(TimeSpan.FromSeconds(NetworkRetrySeconds), ct);
+            }
+        }
+    }
+
+    // True for SDK exceptions that wrap a transport failure and carry no business ErrorCode;
+    // API-level errors (RecordLine, CAM denials, ...) are never retried here.
+    internal static bool IsTransientNetwork(Exception e) =>
+        e is TencentCloudSDKException { ErrorCode: null or "" } t
+        && (t.InnerException is System.Net.Http.HttpRequestException or System.Net.Sockets.SocketException);
+
+    // One call through the real SDK client; DNSPod is global, so the region is fixed.
+    private async Task<T> SendViaSdkAsync<T>(DnsAuthConfig credential, object request, CancellationToken ct)
+    {
         var client = new DnspodClient(
             new Credential { SecretId = credential.AccessKeyId, SecretKey = credential.AccessKeySecret },
             ServiceRegion,
@@ -308,6 +337,8 @@ public class TencentCloudDnsProvider : IDnsProvider
     // The API's Subdomain filter narrows by the host record. DNSPod reports each row's Name as
     // that host record (the prefix, "@" at the zone apex) rather than the full name, so rows
     // are additionally matched against the prefix, not the full record name.
+    // A host record with no matching rows is answered with the business error
+    // ResourceNotFound.NoDataOfRecord, which reads as an empty result here.
     internal async Task<List<RecordListItem>> ListTxtRowsAsync(DnsAuthConfig credential, string zone, string recordName, CancellationToken ct)
     {
         var prefix = AliyunDnsProvider.RecordPrefix(recordName, zone);
@@ -316,14 +347,22 @@ public class TencentCloudDnsProvider : IDnsProvider
         const ulong size = 200;
         while (true)
         {
-            var resp = await Send<DescribeRecordListResponse>(credential, new DescribeRecordListRequest
+            DescribeRecordListResponse resp;
+            try
             {
-                Domain = zone,
-                Subdomain = prefix,
-                RecordType = "TXT",
-                Offset = offset,
-                Limit = size,
-            }, ct);
+                resp = await Send<DescribeRecordListResponse>(credential, new DescribeRecordListRequest
+                {
+                    Domain = zone,
+                    Subdomain = prefix,
+                    RecordType = "TXT",
+                    Offset = offset,
+                    Limit = size,
+                }, ct);
+            }
+            catch (TencentCloudSDKException e) when (e.ErrorCode.Equals("ResourceNotFound.NoDataOfRecord", StringComparison.OrdinalIgnoreCase))
+            {
+                break; // no row matches: DNSPod answers an empty match with a business error
+            }
             var page = resp.RecordList ?? Array.Empty<RecordListItem>();
             rows.AddRange(page.Where(r => HuaweiCloudDnsProvider.SameName(r.Name, prefix)));
             if ((ulong)page.Length < size)

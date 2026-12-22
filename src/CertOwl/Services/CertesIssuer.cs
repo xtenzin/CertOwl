@@ -45,6 +45,10 @@ public class CertesIssuer : IIssuer
                 addedValues.Add(value);
                 await Task.Delay(TimeSpan.FromSeconds(request.DnsPropagationSeconds), ct);
                 await challenge.Validate();
+                // Validate() completes even when the CA rejects the challenge; re-read the
+                // authorization so the rejection (and its reason) surfaces here instead of as
+                // an opaque finalize failure minutes later.
+                await ThrowIfInvalidAsync(authz, recordName, ct);
             }
 
             var certKey = KeyFactory.NewKey(KeyAlgorithm.ES256);
@@ -55,8 +59,8 @@ public class CertesIssuer : IIssuer
         }
         catch (Exception ex)
         {
-            _logger.LogWarning("Certificate issuance failed for {Domain}: {Msg}", baseDomain, ex.Message);
-            return new IssueOutcome(false, ex.Message);
+            _logger.LogWarning(ex, "Certificate issuance failed for {Domain}", baseDomain);
+            return new IssueOutcome(false, Flatten(ex));
         }
         finally
         {
@@ -73,6 +77,60 @@ public class CertesIssuer : IIssuer
                 }
             }
         }
+    }
+
+    /// <summary>Throws when the CA marked the authorization invalid, carrying the challenge error detail.</summary>
+    /// <param name="authz">Authorization just validated.</param>
+    /// <param name="recordName">TXT record name used for the challenge.</param>
+    /// <param name="ct">Cancellation token.</param>
+    private async Task ThrowIfInvalidAsync(Certes.Acme.IAuthorizationContext authz, string recordName, CancellationToken ct)
+    {
+        string status;
+        try
+        {
+            dynamic resource = await authz.Resource();
+            status = resource.status;
+        }
+        catch (Exception e)
+        {
+            // A failed status re-read must not mask the issuance result; the finalize step still reports.
+            _logger.LogDebug(e, "Could not re-read the authorization status for {Record}", recordName);
+            return;
+        }
+        if (!"invalid".Equals(status, StringComparison.OrdinalIgnoreCase))
+            return;
+        var detail = string.Empty;
+        try
+        {
+            dynamic resource = await authz.Resource();
+            foreach (dynamic ch in resource.challenges)
+            {
+                if ("invalid".Equals((string)ch.status, StringComparison.OrdinalIgnoreCase) && ch.error != null)
+                    detail = $"{ch.error.type}: {ch.error.detail}";
+            }
+        }
+        catch
+        {
+            // Keep whatever detail was collected; shape differences must not hide the failure.
+        }
+        throw new InvalidOperationException(
+            $"DNS-01 validation failed for {recordName}" + (detail.Length > 0 ? $" ({detail})" : string.Empty));
+    }
+
+    /// <summary>Joins an exception and its inner exceptions into one message, so the root cause
+    /// (often wrapped inside a provider SDK exception) reaches the UI and the log.</summary>
+    /// <param name="ex">Failure to flatten.</param>
+    /// <returns>Messages joined outermost-first with " | " separators.</returns>
+    internal static string Flatten(Exception ex)
+    {
+        var parts = new List<string>();
+        for (var e = ex; e != null; e = e.InnerException)
+        {
+            var msg = e.Message.Trim();
+            if (msg.Length > 0 && !parts.Contains(msg))
+                parts.Add(msg);
+        }
+        return string.Join(" | ", parts);
     }
 
     /// <summary>Loads the account key PEM; when missing, generates a new ES256 key and persists it (the path must live inside the /data volume — recreating the account risks CA rate limits).</summary>

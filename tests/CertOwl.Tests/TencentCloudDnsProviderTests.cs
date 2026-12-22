@@ -18,6 +18,9 @@ public class TencentCloudDnsProviderTests
         public Func<DescribeRecordListRequest, RecordListItem[]> Responder { get; set; } = _ => Array.Empty<RecordListItem>();
         public Exception? ThrowOn { get; set; }
         public Type? ThrowOnType { get; set; }
+        // How many times ThrowOn fires before the fake recovers (default 1: it always throws).
+        public int ThrowTimes { get; set; } = 1;
+        private int thrown;
         public string AddedValue { get; private set; } = string.Empty;
         public string AddedSubDomain { get; private set; } = string.Empty;
         public List<ulong?> DeletedRecordIds { get; } = new();
@@ -25,8 +28,11 @@ public class TencentCloudDnsProviderTests
         public Task<object> Handle(object request)
         {
             Sent.Add(request);
-            if (ThrowOn != null && request.GetType() == ThrowOnType)
+            if (ThrowOn != null && request.GetType() == ThrowOnType && thrown < ThrowTimes)
+            {
+                thrown++;
                 throw ThrowOn;
+            }
             switch (request)
             {
                 case DescribeDomainListRequest d:
@@ -322,7 +328,7 @@ public class TencentCloudDnsProviderTests
         };
         var delays = 0;
         var svc = Svc(fake);
-        svc.FindDelay = (_, _) => { delays++; return Task.CompletedTask; };
+        svc.RetryDelay = (_, _) => { delays++; return Task.CompletedTask; };
         var report = await svc.CheckDomainAsync("www.example.com", Cred());
         Assert.Equal(DnsCheckStatus.Passed, Step(report, DnsCheckCodes.StepTxtFind)!.Status);
         Assert.Equal(1, delays);
@@ -335,10 +341,61 @@ public class TencentCloudDnsProviderTests
         var fake = new FakeDnspod { Responder = _ => Array.Empty<RecordListItem>() };
         var delays = 0;
         var svc = Svc(fake);
-        svc.FindDelay = (_, _) => { delays++; return Task.CompletedTask; };
+        svc.RetryDelay = (_, _) => { delays++; return Task.CompletedTask; };
         var report = await svc.CheckDomainAsync("www.example.com", Cred());
         Assert.Equal(DnsCheckStatus.Failed, Step(report, DnsCheckCodes.StepTxtFind)!.Status);
         Assert.Equal(2, delays);
+    }
+
+
+    // T23: a transient network drop (SDK exception without ErrorCode) is retried, not surfaced
+    [Fact]
+    public async Task T23_CheckCredential_TransientNetwork_RetriesThenPasses()
+    {
+        var fake = new FakeDnspod
+        {
+            ThrowOn = new TencentCloudSDKException("API request failed", new HttpRequestException("ssl drop")),
+            ThrowOnType = typeof(DescribeDomainListRequest),
+            ThrowTimes = 2,
+        };
+        var svc = Svc(fake);
+        svc.RetryDelay = (_, _) => Task.CompletedTask;
+        var step = Step(await svc.CheckCredentialAsync(Cred()), DnsCheckCodes.StepAkAuth)!;
+        Assert.Equal(DnsCheckStatus.Passed, step.Status);
+        Assert.Equal(3, fake.Of<DescribeDomainListRequest>().Count);
+    }
+
+    // T24: when the retries are exhausted the network failure still surfaces as a failure
+    [Fact]
+    public async Task T24_CheckCredential_NetworkDown_FailsAfterRetries()
+    {
+        var fake = new FakeDnspod
+        {
+            ThrowOn = new TencentCloudSDKException("API request failed", new HttpRequestException("ssl drop")),
+            ThrowOnType = typeof(DescribeDomainListRequest),
+            ThrowTimes = 99,
+        };
+        var svc = Svc(fake);
+        svc.RetryDelay = (_, _) => Task.CompletedTask;
+        var step = Step(await svc.CheckCredentialAsync(Cred()), DnsCheckCodes.StepAkAuth)!;
+        Assert.Equal(DnsCheckStatus.Failed, step.Status);
+        Assert.Equal(3, fake.Of<DescribeDomainListRequest>().Count);
+    }
+
+
+    // T25: DNSPod answers a host record with no rows as a business error; the lookup reads it as empty
+    [Fact]
+    public async Task T25_AddTxt_NoDataRowError_TreatedAsEmptyAndInserts()
+    {
+        var fake = new FakeDnspod
+        {
+            ThrowOn = new TencentCloudSDKException("记录列表为空。", "ResourceNotFound.NoDataOfRecord", "req-9"),
+            ThrowOnType = typeof(DescribeRecordListRequest),
+        };
+        await Svc(fake).AddTxtAsync("www.example.com", "_acme-challenge.www.example.com", "tok", Cred());
+        var add = Assert.Single(fake.Of<CreateRecordRequest>().Cast<CreateRecordRequest>());
+        Assert.Equal("tok", add.Value);
+        Assert.Equal("_acme-challenge.www", add.SubDomain);
     }
 
 }
