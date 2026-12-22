@@ -25,11 +25,12 @@
     /** Resource files are named with standard BCP 47 locale tags; map the UI language to its file. */
     var LOCALE_FILE = { zh: 'zh-CN', en: 'en-US' };
 
-    /** Load the locale resource; the version fingerprint keeps it in sync with the api.js cache. */
+    /** Load the locale resource; revalidate on every load because the version fingerprint
+        only changes on release, so wording fixes between releases must not be served stale. */
     function loadLocale() {
         var ver = document.documentElement.getAttribute('data-app-ver') || '';
         var url = '/ui/i18n/' + (LOCALE_FILE[lang] || lang) + '.json' + (ver ? '?v=' + encodeURIComponent(ver) : '');
-        return fetch(url).then(function (r) {
+        return fetch(url, { cache: 'no-cache' }).then(function (r) {
             if (!r.ok) throw new Error('i18n resource HTTP ' + r.status);
             return r.json();
         }).then(function (table) { MSGS = table; });
