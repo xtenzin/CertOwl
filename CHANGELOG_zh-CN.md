@@ -8,7 +8,7 @@
 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循
 [语义化版本](https://semver.org/lang/zh-CN/)。
 
-## [未发布]
+## [0.3.0] - 2026-12-24
 
 ### 新增
 
@@ -30,6 +30,8 @@
 - 凭据的「区域」字段仅华为云必填；阿里云与腾讯云各服务都在中心端点
   （alidns/cas/cdn.aliyuncs.com、dnspod/sslv2/cdn.tencentcloudapi.com），
   区域留空即可。
+- 阿里云 CAS 没有证书更新操作、且拒绝同名证书，托管同步改为导入前
+  先替换已有同名证书；华为云与腾讯云维持原有行为。
 
 ## [0.2.0] - 2026-12-04
 
@@ -101,3 +103,4 @@
 
 [0.1.0]: https://github.com/xtenzin/CertOwl/compare/4b26205...v0.1.0
 [0.2.0]: https://github.com/xtenzin/CertOwl/compare/v0.1.0...v0.2.0
+[0.3.0]: https://github.com/xtenzin/CertOwl/compare/v0.2.0...v0.3.0

@@ -6,7 +6,7 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project
 adheres to [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [0.3.0] - 2026-12-24
 
 ### Added
 
@@ -32,6 +32,10 @@ adheres to [Semantic Versioning](https://semver.org/).
   Cloud and Tencent Cloud services sit on central endpoints
   (alidns/cas/cdn.aliyuncs.com, dnspod/sslv2/cdn.tencentcloudapi.com), so
   the region stays empty for them.
+- Alibaba Cloud CAS offers no update-certificate operation and rejects
+  duplicate certificate names, so hosting sync now replaces an existing
+  same-name certificate before importing the new one; Huawei Cloud and
+  Tencent Cloud keep their previous behavior.
 
 ## [0.2.0] - 2026-12-04
 
@@ -119,3 +123,4 @@ adheres to [Semantic Versioning](https://semver.org/).
 
 [0.1.0]: https://github.com/xtenzin/CertOwl/compare/4b26205...v0.1.0
 [0.2.0]: https://github.com/xtenzin/CertOwl/compare/v0.1.0...v0.2.0
+[0.3.0]: https://github.com/xtenzin/CertOwl/compare/v0.2.0...v0.3.0
