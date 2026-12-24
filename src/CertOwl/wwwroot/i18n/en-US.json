@@ -233,7 +233,7 @@
   "dnsconfigs.form.aliDescDnsSingle": "CertOwl: manage TXT validation records, scope = one domain (placeholders replaced)",
   "dnsconfigs.form.aliDnsAllNote": "Record management for every domain in the account.",
   "dnsconfigs.form.aliDnsIdsNote": "AccountID is the account id under your avatar in the top-right of the Alibaba Cloud console (digits only); RootDomain is the zone itself (e.g. example.com).",
-  "dnsconfigs.form.aliDnsNote": "Manages TXT validation records inside a domain. Pick a scope in the tabs below: all domains in the account, or a single domain.",
+  "dnsconfigs.form.aliDnsNote": "Manages TXT validation records inside a domain. Pick a scope in the tabs below: all domains in the account, or a single domain. The policy lists the console template's full CRUD actions; CertOwl itself only adds, deletes and queries TXT records.",
   "dnsconfigs.form.aliDnsTitle": "② DNS record management (required)",
   "dnsconfigs.form.aliDnsZoneNote": "Scopes Resource to one domain: replace the placeholders with real values; if the console rejects this resource format, fall back to \"All domains\".",
   "dnsconfigs.form.aliEndpoints": "Endpoints: alidns.aliyuncs.com / cas.aliyuncs.com / cdn.aliyuncs.com, all central endpoints, independent of the region. On a restricted network, allow these domains in the server egress firewall.",

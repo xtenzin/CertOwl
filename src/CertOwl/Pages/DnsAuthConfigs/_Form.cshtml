@@ -229,14 +229,15 @@
     {
       "Effect": "Allow",
       "Action": [
-        "alidns:DescribeDomainRecords",
-        "alidns:DescribeSubDomainRecords",
-        "alidns:DescribeDomainRecordInfo",
         "alidns:AddDomainRecord",
+        "alidns:DescribeDomainRecords",
+        "alidns:DescribeDomainRecordInfo",
+        "alidns:DescribeSubDomainRecords",
         "alidns:UpdateDomainRecord",
-        "alidns:DeleteDomainRecord"
+        "alidns:DeleteDomainRecord",
+        "alidns:DeleteSubDomainRecords"
       ],
-      "Resource": "*"
+      "Resource": "acs:alidns::&lt;AccountID&gt;:domain/*"
     }
   ]
 }</pre>
@@ -256,14 +257,15 @@
     {
       "Effect": "Allow",
       "Action": [
-        "alidns:DescribeDomainRecords",
-        "alidns:DescribeSubDomainRecords",
-        "alidns:DescribeDomainRecordInfo",
         "alidns:AddDomainRecord",
+        "alidns:DescribeDomainRecords",
+        "alidns:DescribeDomainRecordInfo",
+        "alidns:DescribeSubDomainRecords",
         "alidns:UpdateDomainRecord",
-        "alidns:DeleteDomainRecord"
+        "alidns:DeleteDomainRecord",
+        "alidns:DeleteSubDomainRecords"
       ],
-      "Resource": "acs:alidns:*:&lt;AccountID&gt;:domain/&lt;RootDomain&gt;"
+      "Resource": "acs:alidns::&lt;AccountID&gt;:domain/&lt;RootDomain&gt;"
     }
   ]
 }</pre>

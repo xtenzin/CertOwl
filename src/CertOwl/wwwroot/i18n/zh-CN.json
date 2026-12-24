@@ -233,7 +233,7 @@
   "dnsconfigs.form.aliDescDnsSingle": "CertOwl：TXT 验证记录增删查，范围＝单个域名（占位符已替换）",
   "dnsconfigs.form.aliDnsAllNote": "覆盖账号下全部域名的解析操作。",
   "dnsconfigs.form.aliDnsIdsNote": "AccountID 是阿里云控制台右上角头像下的账号 ID（纯数字）；RootDomain 填 zone 本身（如 example.com）。",
-  "dnsconfigs.form.aliDnsNote": "用于在域名内增删查 TXT 验证记录。作用范围用下方页签二选一：覆盖账号下所有域名，或收窄到单个域名。",
+  "dnsconfigs.form.aliDnsNote": "用于在域名内增删查 TXT 验证记录。作用范围用下方页签二选一：覆盖账号下所有域名，或收窄到单个域名。策略条目为控制台模板的完整 CRUD 动作，CertOwl 实际只调用 TXT 记录的增、删、查。",
   "dnsconfigs.form.aliDnsTitle": "② DNS 记录操作（必需）",
   "dnsconfigs.form.aliDnsZoneNote": "把 Resource 收窄到一个域名：把占位符替换成实际值；若控制台校验不接受该资源格式，改用「所有域名」。",
   "dnsconfigs.form.aliEndpoints": "端点：alidns.aliyuncs.com / cas.aliyuncs.com / cdn.aliyuncs.com，均为中心端点，与「区域」无关。内网服务器请在出网防火墙放通这些域名。",
