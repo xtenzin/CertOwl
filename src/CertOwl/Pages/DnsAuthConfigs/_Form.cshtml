@@ -186,6 +186,26 @@
     <p class="small mb-3" data-i18n="dnsconfigs.form.aliIntro"></p>
 
     <div class="d-flex justify-content-between align-items-center mb-1">
+        <strong class="small" data-i18n="dnsconfigs.form.aliZoneTitle"></strong>
+        <button type="button" class="btn btn-sm btn-outline-primary" data-copy="aliPolicyZone" data-i18n="dnsconfigs.form.guideCopy"></button>
+    </div>
+    <pre id="aliPolicyZone" class="small mb-1 bg-white border rounded p-2">{
+  "Version": "1",
+  "Statement": [
+    {
+      "Effect": "Allow",
+      "Action": ["alidns:DescribeDomains"],
+      "Resource": "*"
+    }
+  ]
+}</pre>
+    <p class="small mb-1" data-i18n="dnsconfigs.form.aliZoneNote"></p>
+    <ul class="small mb-3">
+        <li><strong data-i18n="dnsconfigs.form.guideLabelName"></strong>: <code>CertOwl-DNS-zone-list</code></li>
+        <li><strong data-i18n="dnsconfigs.form.guideLabelDesc"></strong>: <code data-i18n="dnsconfigs.form.guideDescZone"></code></li>
+    </ul>
+
+    <div class="d-flex justify-content-between align-items-center mb-1">
         <strong class="small" data-i18n="dnsconfigs.form.aliDnsTitle"></strong>
     </div>
     <p class="small mb-2" data-i18n="dnsconfigs.form.aliDnsNote"></p>
@@ -209,7 +229,6 @@
     {
       "Effect": "Allow",
       "Action": [
-        "alidns:DescribeDomains",
         "alidns:DescribeDomainRecords",
         "alidns:DescribeSubDomainRecords",
         "alidns:DescribeDomainRecordInfo",
@@ -237,7 +256,6 @@
     {
       "Effect": "Allow",
       "Action": [
-        "alidns:DescribeDomains",
         "alidns:DescribeDomainRecords",
         "alidns:DescribeSubDomainRecords",
         "alidns:DescribeDomainRecordInfo",
