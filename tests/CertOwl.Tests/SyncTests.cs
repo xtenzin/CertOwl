@@ -42,6 +42,10 @@ public class SyncTests
                 $"scm.{region}.myhuaweicloud.com, iam.{region}.myhuaweicloud.com");
 
         public List<(string Id, string Name)> Hosted { get; set; } = new();
+        // When set, the first ListAsync answer is replaced by this one (models a client that
+        // mutates the store during import, e.g. Aliyun CAS deleting same-name certificates).
+        public List<(string Id, string Name)>? RelistHosted { get; set; }
+        private int listCalls;
         public Exception? ListThrows { get; set; }
         public Exception? ImportThrows { get; set; }
         public Exception? DeleteThrows { get; set; }
@@ -54,7 +58,9 @@ public class SyncTests
         public Task<IReadOnlyList<(string Id, string Name)>> ListAsync(DnsAuthConfig credential, CancellationToken ct = default)
         {
             if (ListThrows != null) throw ListThrows;
-            return Task.FromResult((IReadOnlyList<(string Id, string Name)>)Hosted);
+            listCalls++;
+            var source = listCalls > 1 && RelistHosted != null ? RelistHosted : Hosted;
+            return Task.FromResult((IReadOnlyList<(string Id, string Name)>)source);
         }
 
         public Task<string> ImportAsync(DnsAuthConfig credential, string name, string certPem, string keyPem, string chainPem, CancellationToken ct = default)
@@ -144,6 +150,25 @@ public class SyncTests
         // the old-version cleanup must not delete that id.
         var scm = new FakeScm { Hosted = new List<(string, string)> { ("new-1", "certowl-example.com") }, NextId = "new-1" };
         var report = await Svc(scm).SyncToHostingAsync(Cert(), DomainWith(Config()));
+
+        Assert.True(report.Success);
+        Assert.Empty(scm.Deleted);
+        var del = report.Steps.First(s => s.Code == SyncCodes.StepScmDeleteOld);
+        Assert.Equal("0", del.Args!["replaced"]);
+    }
+
+    [Fact]
+    public async Task Import_removes_old_versions_itself_nothing_left_to_delete()
+    {
+        // Alibaba Cloud CAS rejects duplicate names, so its client deletes the same-name
+        // certificates during the import; the delete step must see the live (empty) state.
+        var scm = new FakeScm
+        {
+            ProviderType = "aliyun",
+            Hosted = new List<(string, string)> { ("old-1", "certowl-example.com") },
+            RelistHosted = new List<(string, string)>(),
+        };
+        var report = await Svc(scm).SyncToHostingAsync(Cert(), DomainWith(Config("aliyun", "cn-hangzhou")));
 
         Assert.True(report.Success);
         Assert.Empty(scm.Deleted);

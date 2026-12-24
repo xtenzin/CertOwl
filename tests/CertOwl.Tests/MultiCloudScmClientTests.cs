@@ -106,6 +106,21 @@ public class MultiCloudScmClientTests
         Assert.Equal("KEY", up.Key);
     }
 
+    // C3b: Import removes the same-name certificates first - CAS rejects a duplicate upload name
+    [Fact]
+    public async Task C3b_Cas_Import_DeletesSameNameFirst()
+    {
+        var fake = new FakeCas
+        {
+            ListResponder = _ => FakeCas.OrderPage((7001, "certowl-example.com"), (7002, "other.com")),
+        };
+        var id = await CasSvc(fake).ImportAsync(Cred(), "certowl-example.com", "LEAF", "KEY", "CHAIN");
+        Assert.Equal("9001", id);
+        Assert.Equal(7001, fake.DeletedId);
+        var up = Assert.Single(fake.Of<UploadUserCertificateRequest>().Cast<UploadUserCertificateRequest>());
+        Assert.Equal("certowl-example.com", up.Name);
+    }
+
     // C4: ListAsync pages over the UPLOAD order list
     [Fact]
     public async Task C4_Cas_List_Paginates()
@@ -158,6 +173,21 @@ public class MultiCloudScmClientTests
         var (code, args) = AliyunCasScmClient.DescribeErrorStatic(ex, "yundun-cert:UploadUserCertificate");
         Assert.Equal(DnsCheckCodes.ErrHttpForbidden, code);
         Assert.Equal("yundun-cert:UploadUserCertificate", args["action"]);
+    }
+
+    // C6b: a duplicate upload name maps to ERR.NAME_REPEAT (the import already retries around it)
+    [Fact]
+    public void C6b_Cas_DescribeError_NameRepeat()
+    {
+        var ex = new TeaException(new Dictionary<string, object>
+        {
+            ["code"] = "NameRepeat",
+            ["message"] = "\u540d\u79f0\u91cd\u590d",
+            ["statusCode"] = 400,
+        });
+        var (code, args) = AliyunCasScmClient.DescribeErrorStatic(ex, "yundun-cert:UploadUserCertificate");
+        Assert.Equal(DnsCheckCodes.ErrNameRepeat, code);
+        Assert.Equal("NameRepeat", args["providerErrorCode"]);
     }
 
     // C7: Tea ak/sk errors map to ERR.CREDENTIAL with cause

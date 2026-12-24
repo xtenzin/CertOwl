@@ -59,6 +59,7 @@ public static class DnsCheckCodes
     public const string ErrHttpForbidden = "ERR.HTTP_FORBIDDEN";
     public const string ErrHttpUnauthorized = "ERR.HTTP_UNAUTHORIZED";
     public const string ErrHttp = "ERR.HTTP";
+    public const string ErrNameRepeat = "ERR.NAME_REPEAT";
     public const string ErrNetwork = "ERR.NETWORK";
     public const string ErrCredential = "ERR.CREDENTIAL";
     public const string ErrRegionUnsupported = "ERR.REGION_UNSUPPORTED";

@@ -8,8 +8,10 @@ namespace CertOwl.Services;
 /// SDK (AlibabaCloud.SDK.Cas20200407). Request and response shapes verified against SDK 3.3.0
 /// by reflection. CAS is a central service (endpoint cas.aliyuncs.com, profile region
 /// cn-hangzhou): the credential's Region field is not used, unlike Huawei Cloud's per-region SCM.
-/// The store has no "update" call either, so a sync imports the new version and deletes the old
-/// one, matching the Huawei Cloud flow. UploadUserCertificate{Name, Cert, Key} returns the numeric
+/// The store has no "update" call either. Huawei Cloud and Tencent Cloud allow two hosted
+/// certificates to share a name, but CAS rejects a duplicate upload with 400 NameRepeat, so the
+/// import deletes the same-name certificates first (they are already listed by the orchestration).
+/// UploadUserCertificate{Name, Cert, Key} returns the numeric
 /// CertId; Cert must carry the FULL chain (leaf first, intermediates appended).
 /// ListUserCertificateOrder{OrderType=UPLOAD} lists uploaded certificates with Name and
 /// CertificateId, which is how the orchestration finds the previous certificate by its stable
@@ -92,6 +94,11 @@ public class AliyunCasScmClient : IScmClient
     /// <inheritdoc />
     public async Task<string> ImportAsync(DnsAuthConfig credential, string name, string certPem, string keyPem, string chainPem, CancellationToken ct = default)
     {
+        // CAS rejects a duplicate name with 400 NameRepeat (no update call exists either),
+        // so remove the same-name certificates first; the caller then deletes nothing.
+        foreach (var (oldId, oldName) in await ListAsync(credential, ct))
+            if (string.Equals(oldName, name, StringComparison.OrdinalIgnoreCase))
+                await DeleteAsync(credential, oldId, ct);
         // Cert carries the full chain (leaf first); a leaf-only upload yields a chain that
         // CDNs and browsers will reject, mirroring the Huawei Cloud SCM requirement
         var resp = await Send<UploadUserCertificateResponse>(credential, new UploadUserCertificateRequest

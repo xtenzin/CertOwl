@@ -34,6 +34,9 @@
     "detail": "区域「{region}」不是 {provider} DNS 支持的区域。",
     "hint": "区域请填区域 ID，如 cn-north-4、cn-east-3、cn-south-1，不要填中文名称。"
   },
+  "ERR.NAME_REPEAT": {
+    "detail": "{provider} 返回名称重复（{httpStatus} {providerErrorCode}）：{errorDetail}"
+  },
   "ERR.STATE": {
     "detail": "{errorDetail}"
   },

@@ -52,6 +52,15 @@ public static class AliyunTeaErrors
                 args["cause"] = "ak";
                 return (DnsCheckCodes.ErrCredential, args);
             }
+            if (code.Equals("NameRepeat", StringComparison.OrdinalIgnoreCase))
+            {
+                var args = CommonArgs(DnsCheckCodes.ErrNameRepeat);
+                args["providerErrorCode"] = code;
+                args["httpStatus"] = t.StatusCode.ToString();
+                args["errorDetail"] = Clip(t.Message);
+                args["requestId"] = RequestIdOf(t);
+                return (DnsCheckCodes.ErrNameRepeat, args);
+            }
             {
                 var args = CommonArgs(DnsCheckCodes.ErrHttp);
                 args["providerErrorCode"] = code;

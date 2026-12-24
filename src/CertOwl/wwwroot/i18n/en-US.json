@@ -34,6 +34,9 @@
     "detail": "Region \"{region}\" is not a region supported by {provider} DNS.",
     "hint": "Use a region ID such as cn-north-4, cn-east-3 or cn-south-1, not a localized name."
   },
+  "ERR.NAME_REPEAT": {
+    "detail": "{provider} rejected a duplicate name ({httpStatus} {providerErrorCode}): {errorDetail}"
+  },
   "ERR.STATE": {
     "detail": "{errorDetail}"
   },

@@ -154,8 +154,20 @@ public class CertificateSyncService
         // 6. delete replaced versions (import already succeeded: a failure here is reported, not
         // fatal). The vendor may deduplicate identical uploads and return the id of the existing
         // certificate; that id must never enter the delete list, or the sync would remove the
-        // certificate it just "imported" (seen live on Tencent Cloud SSL 2.0).
-        var replaced = hosted
+        // certificate it just "imported" (seen live on Tencent Cloud SSL 2.0). The Aliyun import
+        // deletes the replaced versions itself (CAS rejects duplicate names), so re-list to get
+        // the live state; a failed re-list keeps the stale pre-import list, which can only name
+        // certificates that no longer exist (their deletes then fail harmlessly).
+        IReadOnlyList<(string Id, string Name)> current = hosted;
+        try
+        {
+            current = await scm.ListAsync(config, ct);
+        }
+        catch (Exception e)
+        {
+            _logger.LogWarning(e, "Could not re-list hosted certificates after importing {Domain}; deleting from the pre-import list", domain.Name);
+        }
+        var replaced = current
             .Where(c => string.Equals(c.Name, name, StringComparison.OrdinalIgnoreCase) && !string.Equals(c.Id, newId, StringComparison.Ordinal))
             .Select(c => c.Id)
             .ToList();
