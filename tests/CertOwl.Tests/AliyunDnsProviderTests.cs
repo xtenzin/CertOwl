@@ -17,8 +17,8 @@ public class AliyunDnsProviderTests
     {
         public List<HttpRequest> Sent { get; } = new();
         public List<string> DomainNames { get; set; } = new() { "example.com" };
-        public Func<DescribeSubDomainRecordsRequest, DescribeSubDomainRecordsResponse> SubResponder { get; set; }
-            = _ => Rows();
+        public Func<DescribeDomainRecordsRequest, DescribeDomainRecordsResponse> RecResponder { get; set; }
+            = _ => new DescribeDomainRecordsResponse { TotalCount = 3, PageSize = 20, PageNumber = 1 };
         public Exception? ThrowOn { get; set; }
         public Type? ThrowOnType { get; set; }
         public string AddedValue { get; private set; } = string.Empty;
@@ -38,12 +38,10 @@ public class AliyunDnsProviderTests
                     domains.TotalCount = domains.Domains.Count;
                     return domains;
                 case DescribeDomainRecordsRequest d:
-                    return new DescribeDomainRecordsResponse { TotalCount = 3, PageSize = d.PageSize, PageNumber = d.PageNumber };
+                    return RecResponder(d);
                 case AddDomainRecordRequest a:
                     AddedValue = a._Value;
                     return new AddDomainRecordResponse { RecordId = "row-42" };
-                case DescribeSubDomainRecordsRequest s:
-                    return SubResponder(s);
                 case DeleteDomainRecordRequest del:
                     DeletedRecordId = del.RecordId;
                     return new DeleteDomainRecordResponse { RecordId = del.RecordId };
@@ -54,25 +52,25 @@ public class AliyunDnsProviderTests
 
         public List<HttpRequest> Of<T>() => Sent.Where(r => r is T).ToList();
 
-        private static DescribeSubDomainRecordsResponse Rows(params (string Id, string Value)[] rows)
+        private static DescribeDomainRecordsResponse Rows(string rr, params (string Id, string Value)[] rows)
         {
-            var resp = new DescribeSubDomainRecordsResponse
+            var resp = new DescribeDomainRecordsResponse
             {
                 TotalCount = rows.Length,
-                DomainRecords = new List<DescribeSubDomainRecordsResponse.DescribeSubDomainRecords_Record>(),
+                DomainRecords = new List<DescribeDomainRecordsResponse.DescribeDomainRecords_Record>(),
             };
             foreach (var (id, value) in rows)
-                resp.DomainRecords.Add(new DescribeSubDomainRecordsResponse.DescribeSubDomainRecords_Record
+                resp.DomainRecords.Add(new DescribeDomainRecordsResponse.DescribeDomainRecords_Record
                 {
                     RecordId = id,
                     _Value = value,
-                    RR = "_acme-challenge",
+                    RR = rr,
                     Type = "TXT",
                 });
             return resp;
         }
 
-        public static DescribeSubDomainRecordsResponse RowSet(params (string Id, string Value)[] rows) => Rows(rows);
+        public static DescribeDomainRecordsResponse RowSet(string rr, params (string Id, string Value)[] rows) => Rows(rr, rows);
     }
 
     private static AliyunDnsProvider Svc(FakeAlidns fake) =>
@@ -174,7 +172,7 @@ public class AliyunDnsProviderTests
     [Fact]
     public async Task A11_AddTxt_AbsentValue_InsertsSingleRow()
     {
-        var fake = new FakeAlidns { SubResponder = _ => FakeAlidns.RowSet(("row-1", "old")) };
+        var fake = new FakeAlidns { RecResponder = r => FakeAlidns.RowSet(r.KeyWord!, ("row-1", "old")) };
         await Svc(fake).AddTxtAsync("www.example.com", "_acme-challenge.www.example.com", "tok", Cred());
         var adds = fake.Of<AddDomainRecordRequest>().Cast<AddDomainRecordRequest>().ToList();
         var add = Assert.Single(adds);
@@ -190,7 +188,7 @@ public class AliyunDnsProviderTests
     [Fact]
     public async Task A12_AddTxt_ValuePresent_NoWrite()
     {
-        var fake = new FakeAlidns { SubResponder = _ => FakeAlidns.RowSet(("row-1", "tok")) };
+        var fake = new FakeAlidns { RecResponder = r => FakeAlidns.RowSet(r.KeyWord!, ("row-1", "tok")) };
         await Svc(fake).AddTxtAsync("www.example.com", "_acme-challenge.www.example.com", "tok", Cred());
         Assert.Empty(fake.Of<AddDomainRecordRequest>());
     }
@@ -199,7 +197,7 @@ public class AliyunDnsProviderTests
     [Fact]
     public async Task A13_RemoveTxt_DeletesOnlyMatchingRows()
     {
-        var fake = new FakeAlidns { SubResponder = _ => FakeAlidns.RowSet(("row-1", "tok"), ("row-2", "other"), ("row-3", "tok")) };
+        var fake = new FakeAlidns { RecResponder = r => FakeAlidns.RowSet(r.KeyWord!, ("row-1", "tok"), ("row-2", "other"), ("row-3", "tok")) };
         await Svc(fake).RemoveTxtAsync("www.example.com", "_acme-challenge.www.example.com", "tok", Cred());
         var dels = fake.Of<DeleteDomainRecordRequest>().Cast<DeleteDomainRecordRequest>().ToList();
         Assert.Equal(new[] { "row-1", "row-3" }, dels.Select(d => d.RecordId));
@@ -211,25 +209,31 @@ public class AliyunDnsProviderTests
     {
         var fake = new FakeAlidns
         {
-            SubResponder = r =>
+            RecResponder = r =>
             {
-                var resp = new DescribeSubDomainRecordsResponse
+                var resp = new DescribeDomainRecordsResponse
                 {
                     TotalCount = 600,
                     PageNumber = r.PageNumber,
                     PageSize = r.PageSize,
-                    DomainRecords = new List<DescribeSubDomainRecordsResponse.DescribeSubDomainRecords_Record>(),
+                    DomainRecords = new List<DescribeDomainRecordsResponse.DescribeDomainRecords_Record>(),
                 };
                 var n = r.PageNumber == 1 ? 500 : 100;
                 for (var i = 0; i < n; i++)
-                    resp.DomainRecords.Add(new DescribeSubDomainRecordsResponse.DescribeSubDomainRecords_Record { RecordId = $"{r.PageNumber}-{i}", _Value = "x" });
+                    resp.DomainRecords.Add(new DescribeDomainRecordsResponse.DescribeDomainRecords_Record { RecordId = $"{r.PageNumber}-{i}", _Value = "x", RR = "_acme-challenge.www" });
                 return resp;
             },
         };
         await Svc(fake).RemoveTxtAsync("www.example.com", "_acme-challenge.www.example.com", "x", Cred());
-        var lists = fake.Of<DescribeSubDomainRecordsRequest>().Cast<DescribeSubDomainRecordsRequest>().ToList();
+        var lists = fake.Of<DescribeDomainRecordsRequest>().Cast<DescribeDomainRecordsRequest>().ToList();
         Assert.Equal(2, lists.Count);
         Assert.Equal(new long?[] { 1, 2 }, lists.Select(r => r.PageNumber));
+        Assert.All(lists, r =>
+        {
+            Assert.Equal("_acme-challenge.www", r.KeyWord);
+            Assert.Equal("EXACT", r.SearchMode);
+            Assert.Equal("TXT", r.Type);
+        });
     }
 
     // A15: CheckCredentialAsync passes when the identity call succeeds
@@ -266,7 +270,7 @@ public class AliyunDnsProviderTests
     {
         var fake = new FakeAlidns();
         // the find step must see the value the add step wrote
-        fake.SubResponder = _ => FakeAlidns.RowSet(("row-42", fake.AddedValue));
+        fake.RecResponder = r => FakeAlidns.RowSet(r.KeyWord!, ("row-42", fake.AddedValue));
         var report = await Svc(fake).CheckDomainAsync("www.example.com", Cred());
         Assert.Equal(DnsCheckStatus.Passed, Step(report, DnsCheckCodes.StepZoneFind)!.Status);
         Assert.Equal("example.com", Step(report, DnsCheckCodes.StepZoneFind)!.Args!["zoneName"]);
@@ -312,7 +316,7 @@ public class AliyunDnsProviderTests
             ThrowOn = new ServerException("Forbidden.RAM", "no delete", "req-8"),
             ThrowOnType = typeof(DeleteDomainRecordRequest),
         };
-        fake.SubResponder = _ => FakeAlidns.RowSet(("row-42", fake.AddedValue));
+        fake.RecResponder = r => FakeAlidns.RowSet(r.KeyWord!, ("row-42", fake.AddedValue));
         var report = await Svc(fake).CheckDomainAsync("www.example.com", Cred());
         var del = Step(report, DnsCheckCodes.StepTxtDelete)!;
         Assert.Equal(DnsCheckStatus.Failed, del.Status);
@@ -342,5 +346,39 @@ public class AliyunDnsProviderTests
         Assert.Equal(2, list.Count);
         Assert.Contains(list, p => p.ProviderType == "huaweicloud");
         Assert.Contains(list, p => p.ProviderType == "aliyun");
+    }
+    // A24: the find step re-queries when a just-written row is not visible yet (read lag)
+    [Fact]
+    public async Task A24_CheckDomain_FindLagsFirstLook_RetriesAndPasses()
+    {
+        var fake = new FakeAlidns();
+        var lookups = 0;
+        fake.RecResponder = r =>
+            r.KeyWord == null
+                ? new DescribeDomainRecordsResponse { TotalCount = 3 }
+                : ++lookups == 1
+                    ? FakeAlidns.RowSet(r.KeyWord!)
+                    : FakeAlidns.RowSet(r.KeyWord!, ("row-42", fake.AddedValue));
+        var pauses = 0;
+        var svc = Svc(fake);
+        svc.FindPause = _ => pauses++;
+        var report = await svc.CheckDomainAsync("www.example.com", Cred());
+        Assert.Equal(DnsCheckStatus.Passed, Step(report, DnsCheckCodes.StepTxtFind)!.Status);
+        Assert.Equal(1, pauses);
+    }
+
+    // A25: the find step fails only after exhausting the retries
+    [Fact]
+    public async Task A25_CheckDomain_FindNeverVisible_FailsAfterRetries()
+    {
+        var fake = new FakeAlidns { RecResponder = r => r.KeyWord == null
+            ? new DescribeDomainRecordsResponse { TotalCount = 3 }
+            : FakeAlidns.RowSet(r.KeyWord!) };
+        var pauses = 0;
+        var svc = Svc(fake);
+        svc.FindPause = _ => pauses++;
+        var report = await svc.CheckDomainAsync("www.example.com", Cred());
+        Assert.Equal(DnsCheckStatus.Failed, Step(report, DnsCheckCodes.StepTxtFind)!.Status);
+        Assert.Equal(2, pauses);
     }
 }

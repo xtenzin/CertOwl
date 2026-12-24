@@ -30,6 +30,16 @@ public class AliyunDnsProvider : IDnsProvider
     // the same value the Tencent Cloud provider uses for its 600s-minimum zones.
     private const long TxtTtl = 600;
 
+    // Alidns read models can lag writes: a just-created row may still be missing
+    // from record queries for a moment. The check's find step re-queries a few
+    // times before declaring failure, like the Tencent Cloud provider does.
+    private const int FindAttempts = 3;
+    private const int FindRetrySeconds = 2;
+
+    // Test seam for the pause between find lookups; the check body runs
+    // synchronously inside Task.Run, so the default pause blocks the thread.
+    internal Action<TimeSpan> FindPause { get; set; } = ts => Thread.Sleep(ts);
+
     // Central-service profile region: only resolves the endpoint map (alidns.aliyuncs.com),
     // not a user-facing setting; the credential's Region is not used by Alidns.
     private const string ProfileRegion = "cn-hangzhou";
@@ -71,7 +81,7 @@ public class AliyunDnsProvider : IDnsProvider
         return Task.Run(() =>
         {
             var zone = FindZoneDomain(credential, domain);
-            var rows = ListTxtRows(credential, recordName);
+            var rows = ListTxtRows(credential, zone, recordName);
             if (rows.Any(r => SameValue(r._Value, value)))
                 return; // same value already present; rows are per-value, nothing to merge
             var resp = Send<AddDomainRecordResponse>(credential, new AddDomainRecordRequest
@@ -92,7 +102,8 @@ public class AliyunDnsProvider : IDnsProvider
     {
         return Task.Run(() =>
         {
-            var rows = ListTxtRows(credential, recordName);
+            var zone = FindZoneDomain(credential, domain);
+            var rows = ListTxtRows(credential, zone, recordName);
             foreach (var row in rows.Where(r => SameValue(r._Value, value)))
                 Send<DeleteDomainRecordResponse>(credential, new DeleteDomainRecordRequest { RecordId = row.RecordId });
             // the record itself disappears once its last row is deleted; no extra call exists
@@ -216,20 +227,35 @@ public class AliyunDnsProvider : IDnsProvider
                 return new DnsCheckReport(string.Empty, steps);
             }
 
-            // 4. confirm the row exists using the same lookup as issuance
+            // 4. confirm the row exists using the same lookup as issuance; alidns read
+            //    models can lag writes, so re-query a few times before declaring failure
             try
             {
-                var rows = ListTxtRows(credential, recordName);
-                if (rows.Any(r => SameValue(r._Value, value)))
+                var rows = new List<DescribeDomainRecordsResponse.DescribeDomainRecords_Record>();
+                var found = false;
+                for (var attempt = 1; attempt <= FindAttempts; attempt++)
+                {
+                    rows = ListTxtRows(credential, zone, recordName);
+                    found = rows.Any(r => SameValue(r._Value, value));
+                    if (found || attempt == FindAttempts)
+                        break;
+                    FindPause(TimeSpan.FromSeconds(FindRetrySeconds));
+                }
+                if (found)
                     steps.Add(new DnsCheckStep(DnsCheckCodes.StepTxtFind, DnsCheckStatus.Passed,
                         new Dictionary<string, string> { ["record"] = recordName }));
                 else
+                {
+                    _logger.LogWarning(
+                        "Alibaba Cloud TXT row not visible after {Attempts} lookups: {Record}; saw {Count} row(s)",
+                        FindAttempts, recordName, rows.Count);
                     steps.Add(new DnsCheckStep(DnsCheckCodes.StepTxtFind, DnsCheckStatus.Failed,
                         new Dictionary<string, string> { ["record"] = recordName, ["provider"] = ProviderName }));
+                }
             }
             catch (Exception e)
             {
-                var (_, args) = DescribeError(e, null, "alidns:DescribeSubDomainRecords");
+                var (_, args) = DescribeError(e, null, "alidns:DescribeDomainRecords");
                 steps.Add(new DnsCheckStep(DnsCheckCodes.StepTxtFind, DnsCheckStatus.Failed, args));
             }
 
@@ -292,22 +318,29 @@ public class AliyunDnsProvider : IDnsProvider
     }
 
     // Lists the TXT rows of one full record name (each row carries a single value).
-    internal List<DescribeSubDomainRecordsResponse.DescribeSubDomainRecords_Record> ListTxtRows(DnsAuthConfig credential, string recordName)
+    // The legacy DescribeSubDomainRecords exact-FQDN lookup missed a just-written row
+    // in a live check, so the query mirrors the Tencent Cloud provider: ask the zone
+    // for TXT records narrowed by the RR prefix (EXACT) and match the RR client-side.
+    internal List<DescribeDomainRecordsResponse.DescribeDomainRecords_Record> ListTxtRows(DnsAuthConfig credential, string zone, string recordName)
     {
-        var rows = new List<DescribeSubDomainRecordsResponse.DescribeSubDomainRecords_Record>();
+        var prefix = RecordPrefix(recordName, zone);
+        var rows = new List<DescribeDomainRecordsResponse.DescribeDomainRecords_Record>();
         var page = 1L;
         const long size = 500;
         while (true)
         {
-            var resp = Send<DescribeSubDomainRecordsResponse>(credential, new DescribeSubDomainRecordsRequest
+            var resp = Send<DescribeDomainRecordsResponse>(credential, new DescribeDomainRecordsRequest
             {
-                SubDomain = HuaweiCloudDnsProvider.Fqdn(recordName),
+                DomainName = zone,
+                KeyWord = prefix,
+                SearchMode = "EXACT",
                 Type = "TXT",
                 PageNumber = page,
                 PageSize = size,
             });
-            rows.AddRange(resp.DomainRecords ?? new List<DescribeSubDomainRecordsResponse.DescribeSubDomainRecords_Record>());
-            if (page * size >= (resp.TotalCount ?? 0) || (resp.DomainRecords?.Count ?? 0) == 0)
+            var pageRows = resp.DomainRecords ?? new List<DescribeDomainRecordsResponse.DescribeDomainRecords_Record>();
+            rows.AddRange(pageRows.Where(r => HuaweiCloudDnsProvider.SameName(r.RR, prefix)));
+            if (page * size >= (resp.TotalCount ?? 0) || pageRows.Count == 0)
                 break;
             page++;
         }
