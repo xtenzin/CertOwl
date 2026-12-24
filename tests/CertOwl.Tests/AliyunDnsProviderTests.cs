@@ -170,7 +170,7 @@ public class AliyunDnsProviderTests
         Assert.Equal("no zone", args["errorDetail"]);
     }
 
-    // A11: AddTxtAsync inserts a row with zone + RR prefix + single value, TTL 300, default line
+    // A11: AddTxtAsync inserts a row with zone + RR prefix + single value, TTL 600, default line
     [Fact]
     public async Task A11_AddTxt_AbsentValue_InsertsSingleRow()
     {
@@ -182,7 +182,7 @@ public class AliyunDnsProviderTests
         Assert.Equal("_acme-challenge.www", add.RR);
         Assert.Equal("TXT", add.Type);
         Assert.Equal("tok", add._Value);
-        Assert.Equal((long?)300, add.TTL);
+        Assert.Equal((long?)600, add.TTL);
         Assert.Equal("default", add.Line);
     }
 

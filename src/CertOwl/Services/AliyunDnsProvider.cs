@@ -26,7 +26,9 @@ namespace CertOwl.Services;
 /// </summary>
 public class AliyunDnsProvider : IDnsProvider
 {
-    private const long TxtTtl = 300;
+    // Alidns enforces a 600-86400s TTL range and rejects 300; 600 is the minimum,
+    // the same value the Tencent Cloud provider uses for its 600s-minimum zones.
+    private const long TxtTtl = 600;
 
     // Central-service profile region: only resolves the endpoint map (alidns.aliyuncs.com),
     // not a user-facing setting; the credential's Region is not used by Alidns.
