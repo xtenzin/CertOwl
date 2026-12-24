@@ -371,9 +371,12 @@ public class AliyunDnsProviderTests
     [Fact]
     public async Task A25_CheckDomain_FindNeverVisible_FailsAfterRetries()
     {
-        var fake = new FakeAlidns { RecResponder = r => r.KeyWord == null
+        var fake = new FakeAlidns
+        {
+            RecResponder = r => r.KeyWord == null
             ? new DescribeDomainRecordsResponse { TotalCount = 3 }
-            : FakeAlidns.RowSet(r.KeyWord!) };
+            : FakeAlidns.RowSet(r.KeyWord!)
+        };
         var pauses = 0;
         var svc = Svc(fake);
         svc.FindPause = _ => pauses++;
