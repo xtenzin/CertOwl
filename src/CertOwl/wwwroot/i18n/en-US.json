@@ -241,7 +241,7 @@
   "dnsconfigs.form.aliSecret": "Create a dedicated RAM sub-account for CertOwl and attach the policies above only as needed; keep keys out of the repo, logs and chat messages.",
   "dnsconfigs.form.aliTitle": "Alibaba Cloud grant guidance",
   "dnsconfigs.form.aliVerify": "After saving, verify step by step: \"DNS check\" on the domain page, \"Sync to hosting\" and \"CDN certificate update\" on the certificate page; a missing grant is reported with the exact action name to add.",
-  "dnsconfigs.form.aliZoneNote": "Locates the hosted zone by domain name (CertOwl calls alidns:DescribeDomains, walking labels upwards). Resource must be \"*\": the zone is located before any zone is known, so it cannot be scoped in advance.",
+  "dnsconfigs.form.aliZoneNote": "Locates the hosted zone by domain name (CertOwl calls alidns:DescribeDomains, walking labels upwards). Resource stays acs:alidns::<AccountID>:domain/* (every domain in the account; replace the placeholder with the real account id): the zone is located before any zone is known, so it cannot be narrowed to a single domain; if the console rejects the format, fall back to *.",
   "dnsconfigs.form.aliZoneTitle": "① DNS zone listing (required)",
   "dnsconfigs.form.cancel": "Cancel",
   "dnsconfigs.form.guideCdnNote": "Needed by \"CDN certificate update\" on the certificate page: query CDN accelerated domains bound to this hosted certificate and update their HTTPS certificate configuration. CDN uses the global endpoint cdn.myhuaweicloud.com, independent of the region.",

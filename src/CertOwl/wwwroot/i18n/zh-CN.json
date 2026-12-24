@@ -241,7 +241,7 @@
   "dnsconfigs.form.aliSecret": "建议为 CertOwl 建专用 RAM 子账号，只按上面策略按需授予最小权限；密钥不进仓库、日志和聊天消息。",
   "dnsconfigs.form.aliTitle": "阿里云授权引导",
   "dnsconfigs.form.aliVerify": "保存后可到域名页用「DNS 检查」、证书页用「同步到云托管」「CDN 证书更新」逐项验证；缺哪条权限，报告会点名对应的 action 让你去补。",
-  "dnsconfigs.form.aliZoneNote": "用于按域名定位公网 zone（CertOwl 调 alidns:DescribeDomains 沿域名逐级向上找托管 zone）。Resource 必须为 *：定位 zone 发生在拿到任何 zone 之前，无法预先收窄。",
+  "dnsconfigs.form.aliZoneNote": "用于按域名定位公网 zone（CertOwl 调 alidns:DescribeDomains 沿域名逐级向上找托管 zone）。Resource 保持 acs:alidns::<AccountID>:domain/*（账号下全部域名，把占位符替换成实际账号 ID）：定位 zone 先于任何 zone 确定，无法预先收窄到单个域名；若控制台校验不接受该格式，改用 *。",
   "dnsconfigs.form.aliZoneTitle": "① DNS zone 枚举（必需）",
   "dnsconfigs.form.cancel": "取消",
   "dnsconfigs.form.guideCdnNote": "证书页「CDN 证书更新」需要：查询绑定到本托管证书的 CDN 加速域名，并更新其 HTTPS 证书配置。CDN 是全局端点 cdn.myhuaweicloud.com，与区域无关。",
