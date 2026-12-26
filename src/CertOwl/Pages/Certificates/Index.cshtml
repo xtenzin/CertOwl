@@ -193,7 +193,7 @@ CertOwl.ready(function () {
         targetModal.show();
         try {
             var d = (await C.get('/domains/' + cert.domainId)).data;
-            var all = (await C.get('/dns-auth-configs')).data.items;
+            var all = (await C.get('/dnsauthconfigs')).data.items;
             var bound = all.filter(function (c) { return c.id === d.dnsAuthConfigId; })[0];
             var others = all.filter(function (c) { return c.id !== d.dnsAuthConfigId; });
             var html = '';
@@ -203,7 +203,8 @@ CertOwl.ready(function () {
             if (others.length) {
                 html += others.map(function (c) { return targetRowHtml(c, false); }).join('');
             }
-            listBox.innerHTML = html || '<p class="text-muted">' + C.t('certs.targetsEmpty') + '</p>';
+            listBox.innerHTML = html || '<p class="text-muted">' + C.t('certs.targetsEmpty') + '</p>'
+            document.getElementById('syncTargetGo').disabled = false;
         } catch (err) {
             listBox.innerHTML = '';
             C.showAlert(errBox, 'danger', C.t('common.tableLoadFailed') + err.message);
