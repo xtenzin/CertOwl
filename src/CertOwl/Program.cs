@@ -27,7 +27,13 @@ public class Program
             options.UseSqlite(dbConn));
 
         // Controllers and Razor Pages
-        builder.Services.AddControllersWithViews();
+        builder.Services.AddControllersWithViews()
+    .AddJsonOptions(o =>
+    {
+        // P1-05/P1-06: the JSON wire protocol uses snake_case field names regardless of
+        // the implementation language; .NET members stay PascalCase and are mapped here.
+        o.JsonSerializerOptions.PropertyNamingPolicy = System.Text.Json.JsonNamingPolicy.SnakeCaseLower;
+    });
         builder.Services.AddUnifiedApiErrors();
         builder.Services.AddRazorPages();
         builder.Services.AddScoped<CertOwl.Services.IIssuer, CertOwl.Services.CertesIssuer>();

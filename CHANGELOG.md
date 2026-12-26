@@ -13,12 +13,22 @@ adheres to [Semantic Versioning](https://semver.org/).
 - Certificate hosting sync and CDN HTTPS update can now target several DNS
   credential configs in one call: `POST /v1/api/certificates/{id}/sync` and
   `POST /v1/api/certificates/{id}/cdn-update` accept an optional
-  `dnsConfigIds` body and run the action once per config, answering with a
+  `dns_config_ids` body and run the action once per config, answering with a
   list of step reports (a single target keeps the historical object shape).
   Without a body the domain's bound credential is used, as before.
 - The certificate page's sync and CDN buttons now open a target picker: the
   credential bound to the domain is preselected and credentials of other
   platforms can be checked to act on several clouds at once.
+
+### Changed
+
+- **Breaking (wire protocol):** all JSON request and response field names now
+  follow the snake_case wire convention mandated by the P1 standards (e.g.
+  `providerType` becomes `provider_type`, `dnsAuthConfigId` becomes
+  `dns_auth_config_id`, the sync request body field becomes `dns_config_ids`).
+  .NET member names are unchanged; the mapping happens at serialization. The
+  P2-05 API definition was corrected to match. Callers of the public API must
+  adopt the snake_case names.
 
 ## [0.3.0] - 2026-12-24
 

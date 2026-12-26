@@ -26,11 +26,11 @@ public class DnsAuthConfigsController : ControllerBase
     public async Task<IActionResult> Create([FromBody] CreateOrUpdateDnsAuthConfigRequest dto)
     {
         if (string.IsNullOrWhiteSpace(dto.ProviderType))
-            return BadRequest(new { code = 400, message = Rcodes.Msg(Rcodes.FieldRequired, "provider_type is required."), data = new { field = "providerType" } });
+            return BadRequest(new { code = 400, message = Rcodes.Msg(Rcodes.FieldRequired, "provider_type is required."), data = new { field = "provider_type" } });
         if (string.IsNullOrWhiteSpace(dto.AccessKeyId))
-            return BadRequest(new { code = 400, message = Rcodes.Msg(Rcodes.FieldRequired, "access_key_id is required."), data = new { field = "accessKeyId" } });
+            return BadRequest(new { code = 400, message = Rcodes.Msg(Rcodes.FieldRequired, "access_key_id is required."), data = new { field = "access_key_id" } });
         if (string.IsNullOrWhiteSpace(dto.AccessKeySecret))
-            return BadRequest(new { code = 400, message = Rcodes.Msg(Rcodes.FieldRequired, "access_key_secret is required."), data = new { field = "accessKeySecret" } });
+            return BadRequest(new { code = 400, message = Rcodes.Msg(Rcodes.FieldRequired, "access_key_secret is required."), data = new { field = "access_key_secret" } });
         if (dto.ProviderType.Trim().Equals("huaweicloud", System.StringComparison.OrdinalIgnoreCase) && string.IsNullOrWhiteSpace(dto.Region))
             return BadRequest(new { code = 400, message = Rcodes.Msg(Rcodes.RegionRequiredHuawei, "region is required for huaweicloud."), data = new { field = "region" } });
         if (string.IsNullOrWhiteSpace(dto.Name))
@@ -62,7 +62,7 @@ public class DnsAuthConfigsController : ControllerBase
             return NotFound(new { code = 404, message = Rcodes.Msg(Rcodes.ConfigNotFound, "dns auth config not found."), data = (object)null });
 
         if (string.IsNullOrWhiteSpace(dto.ProviderType))
-            return BadRequest(new { code = 400, message = Rcodes.Msg(Rcodes.FieldRequired, "provider_type is required."), data = new { field = "providerType" } });
+            return BadRequest(new { code = 400, message = Rcodes.Msg(Rcodes.FieldRequired, "provider_type is required."), data = new { field = "provider_type" } });
         if (dto.ProviderType.Trim().Equals("huaweicloud", System.StringComparison.OrdinalIgnoreCase) && string.IsNullOrWhiteSpace(dto.Region))
             return BadRequest(new { code = 400, message = Rcodes.Msg(Rcodes.RegionRequiredHuawei, "region is required for huaweicloud."), data = new { field = "region" } });
         if (string.IsNullOrWhiteSpace(dto.Name))

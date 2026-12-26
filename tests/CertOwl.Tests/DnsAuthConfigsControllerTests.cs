@@ -52,7 +52,8 @@ public class DnsAuthConfigsControllerTests : IDisposable
             options.UseSqlite(_sqlite.ConnString));
 
         // Controllers and Razor Pages
-        builder.Services.AddControllers();
+        builder.Services.AddControllers()
+            .AddJsonOptions(o => o.JsonSerializerOptions.PropertyNamingPolicy = System.Text.Json.JsonNamingPolicy.SnakeCaseLower);
         builder.Services.AddUnifiedApiErrors();
         builder.Services.AddRazorPages();
 
@@ -111,7 +112,7 @@ public class DnsAuthConfigsControllerTests : IDisposable
     [Fact]
     public async Task POST_CreateValid_Returns201()
     {
-        var json = """{"providerType":"Aliyun","accessKeyId":"AK123","accessKeySecret":"SK456","name":"测试配置"}""";
+        var json = """{"provider_type":"Aliyun","access_key_id":"AK123","access_key_secret":"SK456","name":"测试配置"}""";
         var response = await CreateClient("your-api-key-here").PostAsync("/v1/api/DnsAuthConfigs", new StringContent(json, Encoding.UTF8, "application/json"));
         Assert.True(response.StatusCode == HttpStatusCode.Created || response.StatusCode == HttpStatusCode.OK);
     }
@@ -119,7 +120,7 @@ public class DnsAuthConfigsControllerTests : IDisposable
     [Fact]
     public async Task POST_CreateMissingField_Returns400()
     {
-        var json = """{"providerType":"","accessKeyId":"","accessKeySecret":"","name":""}""";
+        var json = """{"provider_type":"","access_key_id":"","access_key_secret":"","name":""}""";
         var response = await CreateClient("your-api-key-here").PostAsync("/v1/api/DnsAuthConfigs", new StringContent(json, Encoding.UTF8, "application/json"));
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
     }
@@ -142,7 +143,7 @@ public class DnsAuthConfigsControllerTests : IDisposable
     public async Task PUT_Update_Returns200()
     {
         // First create
-        var createJson = """{"providerType":"Aliyun","accessKeyId":"AK999","accessKeySecret":"SK999","name":"测试配置"}""";
+        var createJson = """{"provider_type":"Aliyun","access_key_id":"AK999","access_key_secret":"SK999","name":"测试配置"}""";
         var createResp = await CreateClient("your-api-key-here").PostAsync("/v1/api/DnsAuthConfigs", new StringContent(createJson, Encoding.UTF8, "application/json"));
         var createBody = await createResp.Content.ReadAsStringAsync();
         var createDoc = JsonDocument.Parse(createBody);
@@ -151,7 +152,7 @@ public class DnsAuthConfigsControllerTests : IDisposable
         if (id == 0) throw new Exception($"Create response body: {createBody}");
 
         // Then update
-        var updateJson = """{"providerType":"AliyunUpdated","accessKeyId":"AK999Updated","accessKeySecret":"SK999Updated","name":"测试配置更新"}""";
+        var updateJson = """{"provider_type":"AliyunUpdated","access_key_id":"AK999Updated","access_key_secret":"SK999Updated","name":"测试配置更新"}""";
         var updateResp = await CreateClient("your-api-key-here").PutAsync($"/v1/api/DnsAuthConfigs/{id}", new StringContent(updateJson, Encoding.UTF8, "application/json"));
         Assert.Equal(HttpStatusCode.OK, updateResp.StatusCode);
     }
@@ -160,7 +161,7 @@ public class DnsAuthConfigsControllerTests : IDisposable
     public async Task DELETE_Delete_Returns200()
     {
         // First create
-        var createJson = """{"providerType":"TencentCloud","accessKeyId":"AK888","accessKeySecret":"SK888","name":"测试配置"}""";
+        var createJson = """{"provider_type":"TencentCloud","access_key_id":"AK888","access_key_secret":"SK888","name":"测试配置"}""";
         var createResp = await CreateClient("your-api-key-here").PostAsync("/v1/api/DnsAuthConfigs", new StringContent(createJson, Encoding.UTF8, "application/json"));
         var createBody = await createResp.Content.ReadAsStringAsync();
         var createDoc = JsonDocument.Parse(createBody);
@@ -177,7 +178,7 @@ public class DnsAuthConfigsControllerTests : IDisposable
     [Fact]
     public async Task POST_HuaweiCloud_NoRegion_Returns400()
     {
-        var json = """{"providerType":"huaweicloud","accessKeyId":"AK123","accessKeySecret":"SK456"}""";
+        var json = """{"provider_type":"huaweicloud","access_key_id":"AK123","access_key_secret":"SK456"}""";
         var response = await CreateClient("your-api-key-here").PostAsync("/v1/api/DnsAuthConfigs", new StringContent(json, Encoding.UTF8, "application/json"));
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         var body = await response.Content.ReadAsStringAsync();
@@ -193,7 +194,7 @@ public class DnsAuthConfigsControllerTests : IDisposable
     [Fact]
     public async Task POST_HuaweiCloud_WithRegion_Returns201()
     {
-        var json = """{"providerType":"huaweicloud","accessKeyId":"AK123","accessKeySecret":"SK456","name":"测试配置","region":" cn-north-4 "}""";
+        var json = """{"provider_type":"huaweicloud","access_key_id":"AK123","access_key_secret":"SK456","name":"测试配置","region":" cn-north-4 "}""";
         var response = await CreateClient("your-api-key-here").PostAsync("/v1/api/DnsAuthConfigs", new StringContent(json, Encoding.UTF8, "application/json"));
         Assert.True(response.StatusCode == HttpStatusCode.Created || response.StatusCode == HttpStatusCode.OK);
         var body = await response.Content.ReadAsStringAsync();
@@ -207,7 +208,7 @@ public class DnsAuthConfigsControllerTests : IDisposable
     [Fact]
     public async Task POST_Aliyun_NoRegion_Returns201()
     {
-        var json = """{"providerType":"Aliyun","accessKeyId":"AK999","accessKeySecret":"SK999","name":"测试配置"}""";
+        var json = """{"provider_type":"Aliyun","access_key_id":"AK999","access_key_secret":"SK999","name":"测试配置"}""";
         var response = await CreateClient("your-api-key-here").PostAsync("/v1/api/DnsAuthConfigs", new StringContent(json, Encoding.UTF8, "application/json"));
         Assert.True(response.StatusCode == HttpStatusCode.Created || response.StatusCode == HttpStatusCode.OK);
         var body = await response.Content.ReadAsStringAsync();
@@ -222,7 +223,7 @@ public class DnsAuthConfigsControllerTests : IDisposable
     public async Task PUT_UpdateRegion_Returns200()
     {
         // First create with region (huaweicloud requires it)
-        var createJson = """{"providerType":"huaweicloud","accessKeyId":"AK777","accessKeySecret":"SK777","name":"测试配置","region":"cn-north-1"}""";
+        var createJson = """{"provider_type":"huaweicloud","access_key_id":"AK777","access_key_secret":"SK777","name":"测试配置","region":"cn-north-1"}""";
         var createResp = await CreateClient("your-api-key-here").PostAsync("/v1/api/DnsAuthConfigs", new StringContent(createJson, Encoding.UTF8, "application/json"));
         var createBody = await createResp.Content.ReadAsStringAsync();
         var createDoc = JsonDocument.Parse(createBody);
@@ -231,7 +232,7 @@ public class DnsAuthConfigsControllerTests : IDisposable
         if (id == 0) throw new Exception($"Create response body: {createBody}");
 
         // Then update region
-        var updateJson = """{"providerType":"huaweicloud","accessKeyId":"AK777","accessKeySecret":"SK777","name":"测试配置","region":"cn-east-2"}""";
+        var updateJson = """{"provider_type":"huaweicloud","access_key_id":"AK777","access_key_secret":"SK777","name":"测试配置","region":"cn-east-2"}""";
         var updateResp = await CreateClient("your-api-key-here").PutAsync($"/v1/api/DnsAuthConfigs/{id}", new StringContent(updateJson, Encoding.UTF8, "application/json"));
         Assert.Equal(HttpStatusCode.OK, updateResp.StatusCode);
         var updateBody = await updateResp.Content.ReadAsStringAsync();
@@ -245,7 +246,7 @@ public class DnsAuthConfigsControllerTests : IDisposable
     [Fact]
     public async Task POST_CreateWithValidName_Returns201()
     {
-        var json = """{"providerType":"Aliyun","accessKeyId":"AK123","accessKeySecret":"SK456","name":"生产主域-华为"}""";
+        var json = """{"provider_type":"Aliyun","access_key_id":"AK123","access_key_secret":"SK456","name":"生产主域-华为"}""";
         var response = await CreateClient("your-api-key-here").PostAsync("/v1/api/DnsAuthConfigs", new StringContent(json, Encoding.UTF8, "application/json"));
         Assert.True(response.StatusCode == HttpStatusCode.Created || response.StatusCode == HttpStatusCode.OK);
         var body = await response.Content.ReadAsStringAsync();
@@ -259,7 +260,7 @@ public class DnsAuthConfigsControllerTests : IDisposable
     [Fact]
     public async Task POST_CreateMissingName_Returns400()
     {
-        var json = """{"providerType":"Aliyun","accessKeyId":"AK123","accessKeySecret":"SK456","name":""}""";
+        var json = """{"provider_type":"Aliyun","access_key_id":"AK123","access_key_secret":"SK456","name":""}""";
         var response = await CreateClient("your-api-key-here").PostAsync("/v1/api/DnsAuthConfigs", new StringContent(json, Encoding.UTF8, "application/json"));
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         var body = await response.Content.ReadAsStringAsync();
@@ -275,13 +276,13 @@ public class DnsAuthConfigsControllerTests : IDisposable
     [Fact]
     public async Task POST_Create_ReturnsMaskedSecret()
     {
-        var json = """{"providerType":"Aliyun","accessKeyId":"AK123","accessKeySecret":"MySuperSecretKeyValue1234","name":"G1测试"}""";
+        var json = """{"provider_type":"Aliyun","access_key_id":"AK123","access_key_secret":"MySuperSecretKeyValue1234","name":"G1测试"}""";
         var response = await CreateClient("your-api-key-here").PostAsync("/v1/api/DnsAuthConfigs", new StringContent(json, Encoding.UTF8, "application/json"));
         Assert.True(response.StatusCode == HttpStatusCode.Created || response.StatusCode == HttpStatusCode.OK);
         var body = await response.Content.ReadAsStringAsync();
         var doc = JsonDocument.Parse(body);
         var data = doc.RootElement.GetProperty("data");
-        var secret = data.TryGetProperty("AccessKeySecret", out var s1) ? s1.GetString() : data.TryGetProperty("accessKeySecret", out var s2) ? s2.GetString() : null;
+        var secret = data.TryGetProperty("AccessKeySecret", out var s1) ? s1.GetString() : data.TryGetProperty("access_key_secret", out var s2) ? s2.GetString() : null;
         Assert.NotNull(secret);
         Assert.Contains("****", secret);
         Assert.DoesNotContain("MySuperSecretKeyValue1234", secret);
@@ -292,7 +293,7 @@ public class DnsAuthConfigsControllerTests : IDisposable
     public async Task PUT_UpdateWithMaskedSecret_PreservesOriginal()
     {
         var originalSecret = "OriginalSecretValue123456";
-        var createJson = "{\"providerType\":\"Aliyun\",\"accessKeyId\":\"AK001\",\"accessKeySecret\":\"" + originalSecret + "\",\"name\":\"G2测试\"}";
+        var createJson = "{\"provider_type\":\"Aliyun\",\"access_key_id\":\"AK001\",\"access_key_secret\":\"" + originalSecret + "\",\"name\":\"G2测试\"}";
         var createResp = await CreateClient("your-api-key-here").PostAsync("/v1/api/DnsAuthConfigs", new StringContent(createJson, Encoding.UTF8, "application/json"));
         var createBody = await createResp.Content.ReadAsStringAsync();
         var createDoc = JsonDocument.Parse(createBody);
@@ -301,7 +302,7 @@ public class DnsAuthConfigsControllerTests : IDisposable
         if (id == 0) throw new Exception($"Create response: {createBody}");
 
         // PUT with masked secret
-        var maskedPutJson = """{"providerType":"Aliyun","accessKeyId":"AK001Updated","accessKeySecret":"Orig****e1234","name":"G2测试更新"}""";
+        var maskedPutJson = """{"provider_type":"Aliyun","access_key_id":"AK001Updated","access_key_secret":"Orig****e1234","name":"G2测试更新"}""";
         var putResp = await CreateClient("your-api-key-here").PutAsync($"/v1/api/DnsAuthConfigs/{id}", new StringContent(maskedPutJson, Encoding.UTF8, "application/json"));
         Assert.Equal(HttpStatusCode.OK, putResp.StatusCode);
 
@@ -319,7 +320,7 @@ public class DnsAuthConfigsControllerTests : IDisposable
     [Fact]
     public async Task PUT_UpdateWithNewSecret_UpdatesToNewValue()
     {
-        var createJson = """{"providerType":"Aliyun","accessKeyId":"AK002","accessKeySecret":"OldSecret1234567890","name":"G3测试"}""";
+        var createJson = """{"provider_type":"Aliyun","access_key_id":"AK002","access_key_secret":"OldSecret1234567890","name":"G3测试"}""";
         var createResp = await CreateClient("your-api-key-here").PostAsync("/v1/api/DnsAuthConfigs", new StringContent(createJson, Encoding.UTF8, "application/json"));
         var createBody = await createResp.Content.ReadAsStringAsync();
         var createDoc = JsonDocument.Parse(createBody);
@@ -328,7 +329,7 @@ public class DnsAuthConfigsControllerTests : IDisposable
         if (id == 0) throw new Exception($"Create response: {createBody}");
 
         var newSecret = "BrandNewSecret1234567890";
-        var putJson = "{\"providerType\":\"Aliyun\",\"accessKeyId\":\"AK002\",\"accessKeySecret\":\"" + newSecret + "\",\"name\":\"G3测试\"}";
+        var putJson = "{\"provider_type\":\"Aliyun\",\"access_key_id\":\"AK002\",\"access_key_secret\":\"" + newSecret + "\",\"name\":\"G3测试\"}";
         var putResp = await CreateClient("your-api-key-here").PutAsync($"/v1/api/DnsAuthConfigs/{id}", new StringContent(putJson, Encoding.UTF8, "application/json"));
         Assert.Equal(HttpStatusCode.OK, putResp.StatusCode);
 

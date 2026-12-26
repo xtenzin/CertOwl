@@ -48,7 +48,8 @@ public class DomainsIssueEndpointTests : System.IDisposable
         builder.Services.AddDbContext<AppDbContext>(options =>
             options.UseSqlite(_sqlite.ConnString));
 
-        builder.Services.AddControllers();
+        builder.Services.AddControllers()
+            .AddJsonOptions(o => o.JsonSerializerOptions.PropertyNamingPolicy = System.Text.Json.JsonNamingPolicy.SnakeCaseLower);
         builder.Services.AddUnifiedApiErrors();
         builder.Services.AddRazorPages();
         builder.Services.AddSingleton<ILogger<ApiKeyAuthenticationMiddleware>, NullLogger<ApiKeyAuthenticationMiddleware>>();
@@ -145,7 +146,7 @@ public class DomainsIssueEndpointTests : System.IDisposable
         var body = await response.Content.ReadAsStringAsync();
         var json = System.Text.Json.JsonSerializer.Deserialize<JsonElement>(body);
         Assert.Equal("FAILURE", json.GetProperty("code").GetString());
-        Assert.Equal(domain.Id, json.GetProperty("data").GetProperty("domainId").GetInt32());
+        Assert.Equal(domain.Id, json.GetProperty("data").GetProperty("domain_id").GetInt32());
     }
 
     /// <summary>T3: re-read the Domain after T2 → Status is "Pending" (a failed issuance falls back to Pending, not RenewFailed).</summary>

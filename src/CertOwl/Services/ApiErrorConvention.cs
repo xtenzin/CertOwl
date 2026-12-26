@@ -38,11 +38,12 @@ public static class ApiErrorConvention
                         data = (object)null
                     });
 
-                var field = char.ToLowerInvariant(name[0]) + name[1..];
+                // data.field carries the wire (snake_case) name so clients key localization off it.
+                var field = ToSnakeCase(char.ToLowerInvariant(name[0]) + name[1..]);
                 return new BadRequestObjectResult(new
                 {
                     code = 400,
-                    message = Rcodes.Msg(Rcodes.FieldRequired, $"{ToSnakeCase(field)} is required."),
+                    message = Rcodes.Msg(Rcodes.FieldRequired, $"{field} is required."),
                     data = new { field }
                 });
             };

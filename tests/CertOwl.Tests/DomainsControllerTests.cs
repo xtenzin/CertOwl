@@ -51,7 +51,8 @@ public class DomainsControllerTests : IDisposable
             options.UseSqlite(_sqlite.ConnString));
 
         // Controllers and Razor Pages
-        builder.Services.AddControllers();
+        builder.Services.AddControllers()
+            .AddJsonOptions(o => o.JsonSerializerOptions.PropertyNamingPolicy = System.Text.Json.JsonNamingPolicy.SnakeCaseLower);
         builder.Services.AddUnifiedApiErrors();
         builder.Services.AddRazorPages();
 
@@ -135,14 +136,14 @@ public class DomainsControllerTests : IDisposable
     public async Task POST_CreateValid_Returns201()
     {
         // First create a DNS auth config so domain creation has a valid reference
-        var dnsJson = """{"providerType":"HuaweiCloud","accessKeyId":"AK123","accessKeySecret":"SK456","region":"cn-north-4","name":"测试配置"}""";
+        var dnsJson = """{"provider_type":"HuaweiCloud","access_key_id":"AK123","access_key_secret":"SK456","region":"cn-north-4","name":"测试配置"}""";
         var dnsResp = await CreateClient("your-api-key-here").PostAsync("/v1/api/DnsAuthConfigs", new StringContent(dnsJson, Encoding.UTF8, "application/json"));
         var dnsBody = await dnsResp.Content.ReadAsStringAsync();
         var dnsDoc = JsonDocument.Parse(dnsBody);
         var dnsData = dnsDoc.RootElement.GetProperty("data");
         var dnsId = dnsData.TryGetProperty("Id", out var d1) ? d1.GetInt32() : dnsData.TryGetProperty("id", out var d2) ? d2.GetInt32() : 0;
 
-        var json = $$"""{"name":"example.com","type":"Single","dnsAuthConfigId":{{dnsId}}}""";
+        var json = $$"""{"name":"example.com","type":"Single","dns_auth_config_id":{{dnsId}}}""";
         var response = await CreateClient("your-api-key-here").PostAsync("/v1/api/Domains", new StringContent(json, System.Text.Encoding.UTF8, "application/json"));
         Assert.True(response.StatusCode == HttpStatusCode.Created || response.StatusCode == HttpStatusCode.OK);
     }
@@ -151,7 +152,7 @@ public class DomainsControllerTests : IDisposable
     public async Task POST_CreateMissingField_Returns400()
     {
         // Creating with a missing required field returns 400
-        var json = """{"name":"","type":"","dnsAuthConfigId":0}""";
+        var json = """{"name":"","type":"","dns_auth_config_id":0}""";
         var response = await CreateClient("your-api-key-here").PostAsync("/v1/api/Domains", new StringContent(json, System.Text.Encoding.UTF8, "application/json"));
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
     }
@@ -167,7 +168,7 @@ public class DomainsControllerTests : IDisposable
         Assert.Equal(400, doc.RootElement.GetProperty("code").GetInt32());
         Assert.StartsWith("[RCODE:FIELD_REQUIRED]", doc.RootElement.GetProperty("message").GetString());
         var field = doc.RootElement.GetProperty("data").GetProperty("field").GetString();
-        Assert.Contains(field, new[] { "name", "type", "dnsAuthConfigId" });
+        Assert.Contains(field, new[] { "name", "type", "dns_auth_config_id" });
     }
 
     [Fact]
@@ -199,7 +200,7 @@ public class DomainsControllerTests : IDisposable
     public async Task PUT_Update_Returns200()
     {
         // First create a DNS auth config
-        var dnsJson = """{"providerType":"Aliyun","accessKeyId":"AK999","accessKeySecret":"SK999","name":"测试配置"}""";
+        var dnsJson = """{"provider_type":"Aliyun","access_key_id":"AK999","access_key_secret":"SK999","name":"测试配置"}""";
         var dnsResp = await CreateClient("your-api-key-here").PostAsync("/v1/api/DnsAuthConfigs", new StringContent(dnsJson, Encoding.UTF8, "application/json"));
         var dnsBody = await dnsResp.Content.ReadAsStringAsync();
         var dnsDoc = JsonDocument.Parse(dnsBody);
@@ -207,7 +208,7 @@ public class DomainsControllerTests : IDisposable
         var dnsId = dnsData.TryGetProperty("Id", out var dd1) ? dd1.GetInt32() : dnsData.TryGetProperty("id", out var dd2) ? dd2.GetInt32() : 0;
 
         // Then create a domain with that dnsAuthConfigId
-        var createJson = $$"""{"name":"test.com","type":"Single","dnsAuthConfigId":{{dnsId}}}""";
+        var createJson = $$"""{"name":"test.com","type":"Single","dns_auth_config_id":{{dnsId}}}""";
         var createResp = await CreateClient("your-api-key-here").PostAsync("/v1/api/Domains", new StringContent(createJson, Encoding.UTF8, "application/json"));
         var createBody = await createResp.Content.ReadAsStringAsync();
         var createDoc = JsonDocument.Parse(createBody);
@@ -216,7 +217,7 @@ public class DomainsControllerTests : IDisposable
         if (id == 0) throw new Exception($"Create response body: {createBody}");
 
         // Then update
-        var updateJson = $$"""{"name":"updated.com","type":"Wildcard","dnsAuthConfigId":{{dnsId}}}""";
+        var updateJson = $$"""{"name":"updated.com","type":"Wildcard","dns_auth_config_id":{{dnsId}}}""";
         var updateResp = await CreateClient("your-api-key-here").PutAsync($"/v1/api/Domains/{id}", new StringContent(updateJson, Encoding.UTF8, "application/json"));
         Assert.Equal(HttpStatusCode.OK, updateResp.StatusCode);
     }
@@ -225,7 +226,7 @@ public class DomainsControllerTests : IDisposable
     public async Task DELETE_Delete_Returns200()
     {
         // First create a DNS auth config
-        var dnsJson = """{"providerType":"TencentCloud","accessKeyId":"AK888","accessKeySecret":"SK888","name":"测试配置"}""";
+        var dnsJson = """{"provider_type":"TencentCloud","access_key_id":"AK888","access_key_secret":"SK888","name":"测试配置"}""";
         var dnsResp = await CreateClient("your-api-key-here").PostAsync("/v1/api/DnsAuthConfigs", new StringContent(dnsJson, Encoding.UTF8, "application/json"));
         var dnsBody = await dnsResp.Content.ReadAsStringAsync();
         var dnsDoc = JsonDocument.Parse(dnsBody);
@@ -233,7 +234,7 @@ public class DomainsControllerTests : IDisposable
         var dnsId = dnsData.TryGetProperty("Id", out var dd3) ? dd3.GetInt32() : dnsData.TryGetProperty("id", out var dd4) ? dd4.GetInt32() : 0;
 
         // Then create a domain with that dnsAuthConfigId
-        var createJson = $$"""{"name":"delete-me.com","type":"Single","dnsAuthConfigId":{{dnsId}}}""";
+        var createJson = $$"""{"name":"delete-me.com","type":"Single","dns_auth_config_id":{{dnsId}}}""";
         var createResp = await CreateClient("your-api-key-here").PostAsync("/v1/api/Domains", new StringContent(createJson, Encoding.UTF8, "application/json"));
         var createBody = await createResp.Content.ReadAsStringAsync();
         var createDoc = JsonDocument.Parse(createBody);

@@ -46,7 +46,8 @@ public class PaginationTests : IDisposable
             ["ApiKey:Keys"] = "your-api-key-here"
         });
         builder.Services.AddDbContext<AppDbContext>(options => options.UseSqlite(_sqlite.ConnString));
-        builder.Services.AddControllers();
+        builder.Services.AddControllers()
+            .AddJsonOptions(o => o.JsonSerializerOptions.PropertyNamingPolicy = System.Text.Json.JsonNamingPolicy.SnakeCaseLower);
         builder.Services.AddUnifiedApiErrors();
         builder.Services.AddSingleton<ILogger<ApiKeyAuthenticationMiddleware>, NullLogger<ApiKeyAuthenticationMiddleware>>();
         builder.Services.AddScoped<IIssuer, CertesIssuer>();

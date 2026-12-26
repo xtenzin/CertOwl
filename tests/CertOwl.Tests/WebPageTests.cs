@@ -44,7 +44,8 @@ public class WebPageTests : System.IDisposable
         builder.Services.AddDbContext<AppDbContext>(options =>
             options.UseSqlite(_sqlite.ConnString));
 
-        builder.Services.AddControllersWithViews();
+        builder.Services.AddControllersWithViews()
+            .AddJsonOptions(o => o.JsonSerializerOptions.PropertyNamingPolicy = System.Text.Json.JsonNamingPolicy.SnakeCaseLower);
         builder.Services.AddRazorPages();
         builder.Services.AddSingleton<ILogger<ApiKeyAuthenticationMiddleware>, NullLogger<ApiKeyAuthenticationMiddleware>>();
         builder.Services.AddScoped<CertOwl.Services.IIssuer, CertOwl.Services.CertesIssuer>();
@@ -263,9 +264,9 @@ public class WebPageTests : System.IDisposable
         var json = await CreateClient().GetStringAsync("/v1/api/dashboard");
         using var doc = System.Text.Json.JsonDocument.Parse(json);
         var data = doc.RootElement.GetProperty("data");
-        Assert.Equal(1, data.GetProperty("totalDomains").GetInt32());
-        Assert.Equal(1, data.GetProperty("issuedCerts").GetInt32());
-        Assert.Equal(0, data.GetProperty("pendingCerts").GetInt32());
+        Assert.Equal(1, data.GetProperty("total_domains").GetInt32());
+        Assert.Equal(1, data.GetProperty("issued_certs").GetInt32());
+        Assert.Equal(0, data.GetProperty("pending_certs").GetInt32());
     }
 
     // DNS providers list API
@@ -274,7 +275,7 @@ public class WebPageTests : System.IDisposable
     {
         var json = Regex.Unescape(await CreateClient().GetStringAsync("/v1/api/dnsproviders"));
         Assert.Contains("\"name\":\"huaweicloud\"", json);
-        Assert.Contains("\"displayName\":\"Huawei Cloud\"", json);
+        Assert.Contains("\"display_name\":\"Huawei Cloud\"", json);
     }
 
     // Certificate download API: the ZIP holds a deployable ssl/{domain}/ directory (4 files); the wildcard * stays out of paths and names
@@ -352,19 +353,19 @@ public class WebPageTests : System.IDisposable
         var (configId, _, _) = Seed();
         var client = CreateClient();
         var create = await client.PostAsync("/v1/api/domains", new StringContent(
-            "{\"name\":\"mail.example.org\",\"type\":\"Single\",\"dnsAuthConfigId\":" + configId + ",\"contactEmail\":\" ops@example.org \"}",
+            "{\"name\":\"mail.example.org\",\"type\":\"Single\",\"dns_auth_config_id\":" + configId + ",\"contact_email\":\" ops@example.org \"}",
             System.Text.Encoding.UTF8, "application/json"));
         Assert.Equal(HttpStatusCode.Created, create.StatusCode);
         using var doc = System.Text.Json.JsonDocument.Parse(await create.Content.ReadAsStringAsync());
         var data = doc.RootElement.GetProperty("data");
-        Assert.Equal("ops@example.org", data.GetProperty("contactEmail").GetString());
+        Assert.Equal("ops@example.org", data.GetProperty("contact_email").GetString());
 
         var id = data.GetProperty("id").GetInt32();
         var update = await client.PutAsync($"/v1/api/domains/{id}", new StringContent(
-            "{\"name\":\"mail.example.org\",\"type\":\"Single\",\"dnsAuthConfigId\":" + configId + ",\"contactEmail\":\"\"}",
+            "{\"name\":\"mail.example.org\",\"type\":\"Single\",\"dns_auth_config_id\":" + configId + ",\"contact_email\":\"\"}",
             System.Text.Encoding.UTF8, "application/json"));
         Assert.Equal(HttpStatusCode.OK, update.StatusCode);
-        Assert.Contains("\"contactEmail\":null", await update.Content.ReadAsStringAsync());
+        Assert.Contains("\"contact_email\":null", await update.Content.ReadAsStringAsync());
     }
 }
 

@@ -36,12 +36,12 @@ CertOwl.ready(async function () {
     try {
         var results = await Promise.all([C.get('/dnsproviders'), C.get('/dnsauthconfigs?page=' + pg.page + '&page_size=' + pg.size)]);
         var providerNames = {};
-        results[0].data.items.forEach(function (p) { providerNames[p.name] = C.providerLabel(p.name) || p.displayName; });
+        results[0].data.items.forEach(function (p) { providerNames[p.name] = C.providerLabel(p.name) || p.display_name; });
         pg.total = results[1].data.total;
         var configs = results[1].data.items;
         tbody.innerHTML = configs.length ? configs.map(function (c) {
-            return '<tr><td>' + C.h(c.name || '-') + '</td><td>' + C.h(providerNames[c.providerType] || c.providerType) + '</td><td>'
-                + C.h(c.region || '-') + '</td><td>' + C.h(C.maskKey(c.accessKeyId)) + '</td><td>' + C.h(C.fmt(c.updatedAt)) + '</td><td>'
+            return '<tr><td>' + C.h(c.name || '-') + '</td><td>' + C.h(providerNames[c.provider_type] || c.provider_type) + '</td><td>'
+                + C.h(c.region || '-') + '</td><td>' + C.h(C.maskKey(c.access_key_id)) + '</td><td>' + C.h(C.fmt(c.updated_at)) + '</td><td>'
                 + '<button type="button" class="btn btn-sm btn-outline-success" data-action="test" data-id="' + c.id + '">' + C.t('dnsconfigs.index.test') + '</button> '
                 + '<a href="/ui/DnsAuthConfigs/Edit?id=' + c.id + '" class="btn btn-sm btn-outline-primary">' + C.t('dnsconfigs.index.edit') + '</a> '
                 + '<a href="/ui/DnsAuthConfigs/Delete?id=' + c.id + '" class="btn btn-sm btn-outline-danger">' + C.t('dnsconfigs.index.delete') + '</a>'

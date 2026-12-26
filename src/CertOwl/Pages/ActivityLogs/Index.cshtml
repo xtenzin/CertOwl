@@ -32,10 +32,10 @@ CertOwl.ready(async function () {
             pg.total = resp.data.total;
             var logs = resp.data.items;
             tbody.innerHTML = logs.length ? logs.map(function (l) {
-                return '<tr><td>' + C.h(C.fmt(l.createdAt, true)) + '</td><td>' + C.h(l.actionType) + '</td><td>'
-                    + C.resultBadge(l.result) + '</td><td>' + C.h(l.ipAddress || '-') + '</td><td>'
-                    + C.h(l.apiKeyMask || '-') + '</td><td>'
-                    + C.h(l.errorMessage || '-') + '</td></tr>';
+                return '<tr><td>' + C.h(C.fmt(l.created_at, true)) + '</td><td>' + C.h(l.action_type) + '</td><td>'
+                    + C.resultBadge(l.result) + '</td><td>' + C.h(l.ip_address || '-') + '</td><td>'
+                    + C.h(l.api_key_mask || '-') + '</td><td>'
+                    + C.h(l.error_message || '-') + '</td></tr>';
             }).join('') : '<tr><td colspan="6" class="text-muted">' + C.t('logs.empty') + '</td></tr>';
         } catch (err) { C.tableError(tbody, 6, err); }
         C.pager(pagerBox, 'ActivityLogs', pg, function (p, s) { pg.page = p; pg.size = s; load(); });

@@ -483,13 +483,13 @@ window.DnsConfigForm = {
     fill: function (providers, c) {
         var sel = document.getElementById('ProviderType');
         sel.innerHTML = providers.map(function (p) {
-            return '<option value="' + CertOwl.h(p.name) + '">' + CertOwl.h(CertOwl.providerLabel(p.name) || p.displayName) + '</option>';
+            return '<option value="' + CertOwl.h(p.name) + '">' + CertOwl.h(CertOwl.providerLabel(p.name) || p.display_name) + '</option>';
         }).join('');
         if (c) {
-            sel.value = c.providerType;
+            sel.value = c.provider_type;
             document.getElementById('Name').value = c.name || '';
             document.getElementById('InputRegion').value = c.region || '';
-            document.getElementById('AccessKeyId').value = c.accessKeyId || '';
+            document.getElementById('AccessKeyId').value = c.access_key_id || '';
         }
         // each provider has its own grant guide block; show the one matching the selection
         var guides = { huaweicloud: 'hwGuide', aliyun: 'aliGuide', tencentcloud: 'tencentGuide' };
@@ -504,17 +504,17 @@ window.DnsConfigForm = {
     },
     read: function () {
         return {
-            providerType: document.getElementById('ProviderType').value.trim(),
+            provider_type: document.getElementById('ProviderType').value.trim(),
             name: document.getElementById('Name').value.trim(),
             region: document.getElementById('InputRegion').value.trim(),
-            accessKeyId: document.getElementById('AccessKeyId').value.trim(),
-            accessKeySecret: document.getElementById('AccessKeySecret').value
+            access_key_id: document.getElementById('AccessKeyId').value.trim(),
+            access_key_secret: document.getElementById('AccessKeySecret').value
         };
     },
     validate: function (d, secretRequired) {
-        if (!d.providerType || !d.accessKeyId || !d.name || (secretRequired && !d.accessKeySecret))
+        if (!d.provider_type || !d.access_key_id || !d.name || (secretRequired && !d.access_key_secret))
             return secretRequired ? CertOwl.t('dnsconfigs.form.validateAllRequired') : CertOwl.t('dnsconfigs.form.validateRequired');
-        if (d.providerType.toLowerCase() === 'huaweicloud' && !d.region)
+        if (d.provider_type.toLowerCase() === 'huaweicloud' && !d.region)
             return CertOwl.t('dnsconfigs.form.validateRegionRequired');
         return null;
     },

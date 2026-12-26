@@ -26,10 +26,10 @@ CertOwl.ready(async function () {
     try {
         var results = await Promise.all([C.get('/dnsproviders'), C.get('/dnsauthconfigs/' + encodeURIComponent(id))]);
         var c = results[1].data;
-        var p = results[0].data.items.find(function (x) { return x.name === c.providerType; });
+        var p = results[0].data.items.find(function (x) { return x.name === c.provider_type; });
         document.getElementById('cfgName').textContent = c.name || '-';
-        document.getElementById('cfgProvider').textContent = p ? (C.providerLabel(p.name) || p.displayName) : c.providerType;
-        document.getElementById('cfgAk').textContent = C.maskKey(c.accessKeyId);
+        document.getElementById('cfgProvider').textContent = p ? (C.providerLabel(p.name) || p.display_name) : c.provider_type;
+        document.getElementById('cfgAk').textContent = C.maskKey(c.access_key_id);
         button.disabled = false;
     } catch (err) {
         if (err.status === 404) { location.replace('/ui/DnsAuthConfigs'); return; }

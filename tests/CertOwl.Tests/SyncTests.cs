@@ -304,7 +304,8 @@ public class CertificateSyncEndpointTests : IDisposable
         });
         builder.Configuration.AddInMemoryCollection(new Dictionary<string, string> { ["ApiKey:Keys"] = "sync-test-key" });
         builder.Services.AddDbContext<AppDbContext>(o => o.UseSqlite(_sqlite.ConnString));
-        builder.Services.AddControllers();
+        builder.Services.AddControllers()
+            .AddJsonOptions(o => o.JsonSerializerOptions.PropertyNamingPolicy = System.Text.Json.JsonNamingPolicy.SnakeCaseLower);
         builder.Services.AddUnifiedApiErrors();
         builder.Services.AddRazorPages();
         builder.Services.AddSingleton<ILogger<ApiKeyAuthenticationMiddleware>, NullLogger<ApiKeyAuthenticationMiddleware>>();
@@ -413,7 +414,7 @@ public class CertificateSyncEndpointTests : IDisposable
         Assert.Equal(2, ids.Count);
         using var client = NewClient();
         // a duplicated id collapses: two configs in, two reports out
-        var body = new StringContent("{\"dnsConfigIds\":[" + ids[0] + "," + ids[1] + "," + ids[0] + "]}", System.Text.Encoding.UTF8, "application/json");
+        var body = new StringContent("{\"dns_config_ids\":[" + ids[0] + "," + ids[1] + "," + ids[0] + "]}", System.Text.Encoding.UTF8, "application/json");
         var resp = await client.PostAsync("/v1/api/Certificates/1/sync", body);
         Assert.Equal(System.Net.HttpStatusCode.OK, resp.StatusCode);
         using var doc = JsonDocument.Parse(await resp.Content.ReadAsStringAsync());
@@ -429,7 +430,7 @@ public class CertificateSyncEndpointTests : IDisposable
     public async Task Sync_endpoint_unknown_target_is_400()
     {
         using var client = NewClient();
-        var body = new StringContent("{\"dnsConfigIds\":[999]}", System.Text.Encoding.UTF8, "application/json");
+        var body = new StringContent("{\"dns_config_ids\":[999]}", System.Text.Encoding.UTF8, "application/json");
         var resp = await client.PostAsync("/v1/api/Certificates/1/sync", body);
         Assert.Equal(System.Net.HttpStatusCode.BadRequest, resp.StatusCode);
         using var doc = JsonDocument.Parse(await resp.Content.ReadAsStringAsync());
@@ -440,7 +441,7 @@ public class CertificateSyncEndpointTests : IDisposable
     public async Task Sync_endpoint_empty_target_list_falls_back_to_the_bound_config()
     {
         using var client = NewClient();
-        var body = new StringContent("{\"dnsConfigIds\":[]}", System.Text.Encoding.UTF8, "application/json");
+        var body = new StringContent("{\"dns_config_ids\":[]}", System.Text.Encoding.UTF8, "application/json");
         var resp = await client.PostAsync("/v1/api/Certificates/1/sync", body);
         Assert.Equal(System.Net.HttpStatusCode.OK, resp.StatusCode);
         using var doc = JsonDocument.Parse(await resp.Content.ReadAsStringAsync());

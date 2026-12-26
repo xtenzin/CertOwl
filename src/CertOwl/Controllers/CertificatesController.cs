@@ -144,7 +144,7 @@ public class CertificatesController : ControllerBase
         {
             var config = await _db.DnsAuthConfigs.FindAsync(cid);
             if (config == null)
-                return (null!, null!, new List<DnsAuthConfig>(), BadRequest(new { code = 400, message = Rcodes.Msg(Rcodes.DnsConfigNotFound, $"dns auth config {cid} not found."), data = (object)new { field = "dnsConfigIds" } }));
+                return (null!, null!, new List<DnsAuthConfig>(), BadRequest(new { code = 400, message = Rcodes.Msg(Rcodes.DnsConfigNotFound, $"dns auth config {cid} not found."), data = (object)new { field = "dns_config_ids" } }));
             configs.Add(config);
         }
         return (cert, domain, configs, null);

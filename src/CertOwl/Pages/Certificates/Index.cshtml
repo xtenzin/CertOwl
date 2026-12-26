@@ -113,9 +113,9 @@ CertOwl.ready(function () {
             pg.total = resp.data.total;
             var certs = resp.data.items;
             tbody.innerHTML = certs.length ? certs.map(function (c) {
-                return '<tr data-domain-id="' + c.domainId + '"><td>' + c.id + '</td><td>' + C.h(c.domainName) + '</td><td>' + C.h(c.type) + '</td><td>'
-                    + C.h(c.issuer) + '</td><td>' + C.h(C.fmtDate(c.issuedAt)) + '</td><td>' + C.h(C.fmtDate(c.expiresAt)) + '</td><td>'
-                    + C.statusBadge(c.status) + '</td><td>' + c.renewalCount + '</td><td>'
+                return '<tr data-domain-id="' + c.domain_id + '"><td>' + c.id + '</td><td>' + C.h(c.domain_name) + '</td><td>' + C.h(c.type) + '</td><td>'
+                    + C.h(c.issuer) + '</td><td>' + C.h(C.fmtDate(c.issued_at)) + '</td><td>' + C.h(C.fmtDate(c.expires_at)) + '</td><td>'
+                    + C.statusBadge(c.status) + '</td><td>' + c.renewal_count + '</td><td>'
                     + '<button type="button" class="btn btn-sm btn-outline-secondary" data-action="view" data-id="' + c.id + '">' + C.t('certs.view') + '</button> '
                     + '<button type="button" class="btn btn-sm btn-outline-primary ms-1" data-action="download" data-id="' + c.id + '">' + C.t('certs.download') + '</button>'
                     + '<button type="button" class="btn btn-sm btn-outline-success ms-1" data-action="sync" data-id="' + c.id + '">' + C.t('certs.sync') + '</button>'
@@ -142,23 +142,23 @@ CertOwl.ready(function () {
         modal.show();
         try {
             var c = (await C.get('/certificates/' + id)).data;
-            var expires = C.parseUtc(c.expiresAt);
+            var expires = C.parseUtc(c.expires_at);
             var now = new Date();
             var expiry = expires <= now
                 ? ' <span class="badge bg-danger ms-1">' + C.t('badge.Expired') + '</span>'
                 : ' <span class="badge bg-success ms-1">' + C.t('certs.daysLeft').replace('{days}', String(Math.floor((expires - now) / 86400000))) + '</span>';
-            document.getElementById('certModalLabel').textContent = C.t('certs.detail') + C.t('dns.colon') + c.domainName;
+            document.getElementById('certModalLabel').textContent = C.t('certs.detail') + C.t('dns.colon') + c.domain_name;
             info.innerHTML = infoRow(C.t('certs.infoType'), C.h(c.type))
                 + infoRow(C.t('certs.infoIssuer'), C.h(c.issuer))
-                + infoRow(C.t('certs.infoIssuedAt'), C.h(C.fmt(c.issuedAt, true)))
-                + infoRow(C.t('certs.infoExpiresAt'), C.h(C.fmt(c.expiresAt, true)) + expiry)
+                + infoRow(C.t('certs.infoIssuedAt'), C.h(C.fmt(c.issued_at, true)))
+                + infoRow(C.t('certs.infoExpiresAt'), C.h(C.fmt(c.expires_at, true)) + expiry)
                 + infoRow(C.t('certs.infoStatus'), C.statusBadge(c.status))
-                + infoRow(C.t('certs.infoRenewals'), String(c.renewalCount))
+                + infoRow(C.t('certs.infoRenewals'), String(c.renewal_count))
                 // the stored path mixes the forward-slash config root with the platform-native
                 // Path.Combine separator; normalize to '/' for a consistent display
-                + infoRow(C.t('certs.infoCertPath'), '<code>' + C.h(String(c.certPath).replace(/\\/g, '/')) + '</code>');
-            document.getElementById('certModalFullchain').value = c.fullchainPem || '';
-            document.getElementById('certModalKey').value = c.keyPem || '';
+                + infoRow(C.t('certs.infoCertPath'), '<code>' + C.h(String(c.cert_path).replace(/\\/g, '/')) + '</code>');
+            document.getElementById('certModalFullchain').value = c.fullchain_pem || '';
+            document.getElementById('certModalKey').value = c.key_pem || '';
         } catch (err) {
             info.innerHTML = '';
             C.showAlert(errorBox, 'danger', C.t('common.tableLoadFailed') + err.message);
@@ -189,13 +189,13 @@ CertOwl.ready(function () {
         listBox.innerHTML = '<p class="text-muted">' + C.t('certs.loading') + '</p>';
         document.getElementById('syncTargetGo').disabled = true;
         document.getElementById('syncTargetModalLabel').textContent =
-            C.t('certs.targetsTitle') + C.t('dns.colon') + cert.domainName;
+            C.t('certs.targetsTitle') + C.t('dns.colon') + cert.domain_name;
         targetModal.show();
         try {
-            var d = (await C.get('/domains/' + cert.domainId)).data;
+            var d = (await C.get('/domains/' + cert.domain_id)).data;
             var all = (await C.get('/dnsauthconfigs')).data.items;
-            var bound = all.filter(function (c) { return c.id === d.dnsAuthConfigId; })[0];
-            var others = all.filter(function (c) { return c.id !== d.dnsAuthConfigId; });
+            var bound = all.filter(function (c) { return c.id === d.dns_auth_config_id; })[0];
+            var others = all.filter(function (c) { return c.id !== d.dns_auth_config_id; });
             var html = '';
             if (bound) {
                 html += targetRowHtml(bound, true);
@@ -212,7 +212,7 @@ CertOwl.ready(function () {
     }
 
     function targetRowHtml(cfg, isBound) {
-        var label = C.providerLabel(cfg.providerType) || cfg.providerType;
+        var label = C.providerLabel(cfg.provider_type) || cfg.provider_type;
         return '<div class="form-check">'
             + '<input class="form-check-input" type="checkbox" id="target-' + cfg.id + '" value="' + cfg.id + '"'
             + (isBound ? ' checked' : '') + '>'
@@ -239,7 +239,7 @@ CertOwl.ready(function () {
         go.textContent = C.t(action === 'sync' ? 'certs.syncing' : 'certs.cdnUpdating');
         try {
             var path = action === 'sync' ? '/certificates/' + certId + '/sync' : '/certificates/' + certId + '/cdn-update';
-            var r = await C.post(path, { dnsConfigIds: ids });
+            var r = await C.post(path, { dns_config_ids: ids });
             document.getElementById('syncReport').innerHTML = renderReports(r.data);
             // show the report only after the picker has fully closed: two Bootstrap modals
             // transitioning at once fight over the backdrop
@@ -262,7 +262,7 @@ CertOwl.ready(function () {
         if (action === 'view') view(id);
         else if (action === 'sync' || action === 'cdn') {
             var row = btn.closest('tr');
-            var cert = { id: parseInt(id, 10), domainId: parseInt(row.getAttribute('data-domain-id'), 10), domainName: row.cells[1].textContent };
+            var cert = { id: parseInt(id, 10), domain_id: parseInt(row.getAttribute('data-domain-id'), 10), domain_name: row.cells[1].textContent };
             openTargets(action, cert);
         }
         else download(id, btn);

@@ -50,18 +50,18 @@ CertOwl.ready(async function () {
     var C = CertOwl;
     try {
         var stats = (await C.get('/dashboard')).data;
-        document.getElementById('statDomains').textContent = stats.totalDomains;
-        document.getElementById('statIssued').textContent = stats.issuedCerts;
-        document.getElementById('statPending').textContent = stats.pendingCerts;
-        document.getElementById('statLogs').textContent = stats.totalLogs;
+        document.getElementById('statDomains').textContent = stats.total_domains;
+        document.getElementById('statIssued').textContent = stats.issued_certs;
+        document.getElementById('statPending').textContent = stats.pending_certs;
+        document.getElementById('statLogs').textContent = stats.total_logs;
     } catch (err) { /* stats failure doesn't affect the log table */ }
 
     var tbody = document.getElementById('logRows');
     try {
         var logs = (await C.get('/activitylogs?page_size=10')).data.items;
         tbody.innerHTML = logs.length ? logs.map(function (l) {
-            return '<tr><td>' + C.h(C.fmt(l.createdAt)) + '</td><td>' + C.h(l.actionType) + '</td><td>'
-                + C.resultBadge(l.result) + '</td><td>' + C.h(l.errorMessage || '-') + '</td></tr>';
+            return '<tr><td>' + C.h(C.fmt(l.created_at)) + '</td><td>' + C.h(l.action_type) + '</td><td>'
+                + C.resultBadge(l.result) + '</td><td>' + C.h(l.error_message || '-') + '</td></tr>';
         }).join('') : '<tr><td colspan="4" class="text-muted">' + C.t('dash.empty') + '</td></tr>';
     } catch (err) { C.tableError(tbody, 4, err); }
 });

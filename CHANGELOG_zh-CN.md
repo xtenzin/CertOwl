@@ -14,10 +14,18 @@
 
 - 证书同步到云托管与 CDN 证书更新支持一次指向多个 DNS 凭证配置：
   `POST /v1/api/certificates/{id}/sync` 与 `POST /v1/api/certificates/{id}/cdn-update`
-  接受可选请求体 `dnsConfigIds`，多目标时按配置逐个执行并返回报告列表
+  接受可选请求体 `dns_config_ids`，多目标时按配置逐个执行并返回报告列表
   （单目标仍返回历史的对象形态）。不传请求体时沿用域名绑定的凭证配置，行为不变。
 - 证书页面的「同步」「CDN」按钮改为先弹出目标选择层：默认勾选域名绑定的凭证，
   可再勾选其它平台的凭证，一次在多个云平台执行。
+
+### 变更
+
+- **破坏性变更（线协议）**：所有 JSON 请求与响应字段名统一收口为
+  P1 标准要求的 snake_case 线协议命名（如 `providerType` → `provider_type`、
+  `dnsAuthConfigId` → `dns_auth_config_id`、同步请求体字段 → `dns_config_ids`）。
+  .NET 内部成员名不变，映射发生在序列化层；P2-05 API 定义已同步修正。
+  公共 API 调用方需改用 snake_case 字段名。
 
 ## [0.3.0] - 2026-12-24
 

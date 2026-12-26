@@ -67,22 +67,22 @@ CertOwl.ready(function () {
                 C.get('/certificates')
             ]);
             var providerNames = {}, configs = {};
-            results[0].data.items.forEach(function (p) { providerNames[p.name] = C.providerLabel(p.name) || p.displayName; });
+            results[0].data.items.forEach(function (p) { providerNames[p.name] = C.providerLabel(p.name) || p.display_name; });
             results[1].data.items.forEach(function (c) { configs[c.id] = c; });
             // For each domain, the certificate with the largest id is the latest one
             latestCerts = {};
             results[3].data.items.forEach(function (c) {
-                if (!latestCerts[c.domainId] || c.id > latestCerts[c.domainId].id) latestCerts[c.domainId] = c;
+                if (!latestCerts[c.domain_id] || c.id > latestCerts[c.domain_id].id) latestCerts[c.domain_id] = c;
             });
             domains = {};
             var list = results[2].data.items;
             pg.total = results[2].data.total;
             tbody.innerHTML = list.length ? list.map(function (d) {
                 domains[d.id] = d;
-                var cfg = configs[d.dnsAuthConfigId];
+                var cfg = configs[d.dns_auth_config_id];
                 return '<tr><td>' + d.id + '</td><td>' + C.h(d.name) + '</td><td>' + C.h(d.type) + '</td><td>'
-                    + C.h(cfg ? (providerNames[cfg.providerType] || cfg.providerType) : '-') + '</td><td>'
-                    + C.statusBadge(d.status) + '</td><td>' + C.h(C.fmt(d.createdAt)) + '</td><td>'
+                    + C.h(cfg ? (providerNames[cfg.provider_type] || cfg.provider_type) : '-') + '</td><td>'
+                    + C.statusBadge(d.status) + '</td><td>' + C.h(C.fmt(d.created_at)) + '</td><td>'
                     + '<button type="button" class="btn btn-sm btn-outline-primary" data-action="issue" data-id="' + d.id + '">' + C.t('domains.index.issue') + '</button> '
                     + '<button type="button" class="btn btn-sm btn-outline-success" data-action="test" data-id="' + d.id + '">' + C.t('domains.index.test') + '</button> '
                     + '<a href="/ui/Domains/Edit?id=' + d.id + '" class="btn btn-sm btn-outline-secondary">' + C.t('domains.index.edit') + '</a> '
@@ -123,12 +123,12 @@ CertOwl.ready(function () {
         var cert = latestCerts[id];
         if (!cert) { issue(id, btn); return; }
         // Certificate already exists: show the confirmation modal first
-        var expired = C.parseUtc(cert.expiresAt) <= new Date();
+        var expired = C.parseUtc(cert.expires_at) <= new Date();
         var name = domains[id].name;
         document.getElementById('issueModalLabel').textContent = expired ? C.t('domains.index.certExpiredTitle') : C.t('domains.index.certValidTitle');
         // {expires} is replaced before {name} so text coming from the API is never rescanned as a placeholder
         document.getElementById('issueModalText').innerHTML = C.t(expired ? 'domains.index.certExpiredText' : 'domains.index.certValidText')
-            .replace('{expires}', '<strong>' + C.h(C.fmt(cert.expiresAt)) + '</strong>')
+            .replace('{expires}', '<strong>' + C.h(C.fmt(cert.expires_at)) + '</strong>')
             .replace('{name}', '<strong>' + C.h(name) + '</strong>');
         pendingIssue = { id: id, button: btn };
         modal.show();

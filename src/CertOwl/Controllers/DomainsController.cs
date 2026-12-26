@@ -32,11 +32,11 @@ public class DomainsController : ControllerBase
         if (string.IsNullOrWhiteSpace(dto.Type))
             return BadRequest(new { code = 400, message = Rcodes.Msg(Rcodes.FieldRequired, "type is required."), data = new { field = "type" } });
         if (dto.DnsAuthConfigId <= 0)
-            return BadRequest(new { code = 400, message = Rcodes.Msg(Rcodes.FieldRequired, "dns_auth_config_id is required."), data = new { field = "dnsAuthConfigId" } });
+            return BadRequest(new { code = 400, message = Rcodes.Msg(Rcodes.FieldRequired, "dns_auth_config_id is required."), data = new { field = "dns_auth_config_id" } });
 
         var dnsConfig = await _db.DnsAuthConfigs.FindAsync(dto.DnsAuthConfigId);
         if (dnsConfig == null)
-            return BadRequest(new { code = 400, message = Rcodes.Msg(Rcodes.DnsConfigNotFound, "dns auth config not found."), data = new { field = "dnsAuthConfigId" } });
+            return BadRequest(new { code = 400, message = Rcodes.Msg(Rcodes.DnsConfigNotFound, "dns auth config not found."), data = new { field = "dns_auth_config_id" } });
 
         var entity = new Domain
         {
@@ -67,11 +67,11 @@ public class DomainsController : ControllerBase
         if (string.IsNullOrWhiteSpace(dto.Type))
             return BadRequest(new { code = 400, message = Rcodes.Msg(Rcodes.FieldRequired, "type is required."), data = new { field = "type" } });
         if (dto.DnsAuthConfigId <= 0)
-            return BadRequest(new { code = 400, message = Rcodes.Msg(Rcodes.FieldRequired, "dns_auth_config_id is required."), data = new { field = "dnsAuthConfigId" } });
+            return BadRequest(new { code = 400, message = Rcodes.Msg(Rcodes.FieldRequired, "dns_auth_config_id is required."), data = new { field = "dns_auth_config_id" } });
 
         var dnsConfig = await _db.DnsAuthConfigs.FindAsync(dto.DnsAuthConfigId);
         if (dnsConfig == null)
-            return BadRequest(new { code = 400, message = Rcodes.Msg(Rcodes.DnsConfigNotFound, "dns auth config not found."), data = new { field = "dnsAuthConfigId" } });
+            return BadRequest(new { code = 400, message = Rcodes.Msg(Rcodes.DnsConfigNotFound, "dns auth config not found."), data = new { field = "dns_auth_config_id" } });
 
         entity.Name = dto.Name.Trim();
         entity.Type = dto.Type.Trim();
