@@ -29,6 +29,12 @@ adheres to [Semantic Versioning](https://semver.org/).
   .NET member names are unchanged; the mapping happens at serialization. The
   P2-05 API definition was corrected to match. Callers of the public API must
   adopt the snake_case names.
+- **Breaking (wire protocol):** check-report `args` dictionary keys now also
+  follow the snake_case wire convention (e.g. `configName` becomes
+  `config_name`, `errorDetail` becomes `error_detail`). Vendor SDK keys and
+  vendor request parameters are untouched; the UI's i18n templates and
+  `api.js` reads were updated in the same change. P2-05-CE03 was corrected
+  accordingly.
 
 ## [0.3.0] - 2026-12-24
 

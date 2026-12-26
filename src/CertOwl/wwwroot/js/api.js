@@ -299,7 +299,7 @@
         var rmsg = pick(report.code) || {};
         var rargs = report.args || {};
         var title = fill(rmsg.title || report.code || '', rargs);
-        if (rmsg.titleWithConfig && rargs.configName) title += fill(rmsg.titleWithConfig, rargs);
+        if (rmsg.titleWithConfig && rargs.config_name) title += fill(rmsg.titleWithConfig, rargs);
         var steps = (report.steps || []).map(function (s) {
             var badge = s.status === 'passed' ? '<span class="badge bg-success">' + t('dns.stepPassed') + '</span>'
                 : s.status === 'failed' ? '<span class="badge bg-danger">' + t('dns.stepFailed') + '</span>'
@@ -310,16 +310,16 @@
             var hint = '';
             if (s.status === 'passed') {
                 body = fill(m.passed || '', args);
-                if (m.passedNote && args.missingAction) body += fill(m.passedNote, args);
+                if (m.passedNote && args.missing_action) body += fill(m.passedNote, args);
                 if (m.passedCount && args.count) body += fill(m.passedCount, args);
             } else if (s.status === 'skipped') {
                 body = t('dns.skippedNote');
             } else {
-                if (args.errorCode && MSGS[args.errorCode]) {
-                    var e = pick(args.errorCode);
+                if (args.error_code && MSGS[args.error_code]) {
+                    var e = pick(args.error_code);
                     body = fill(e.detail || '', args);
                     hint = (args.action && e.hintAction) ? fill(e.hintAction, args) : (e.hint ? fill(e.hint, args) : '');
-                    if (args.scopeAll && e.hintAllResources) hint += fill(e.hintAllResources, args);
+                    if (args.scope_all && e.hintAllResources) hint += fill(e.hintAllResources, args);
                     if (args.cause === 'ak' && e.hintAk) hint += fill(e.hintAk, args);
                     if (args.cause === 'sk' && e.hintSk) hint += fill(e.hintSk, args);
                 } else {
@@ -335,7 +335,7 @@
         }).join('');
         // Provider-specific wording wins when the report carries a provider key (SYNC.* reports);
         // the plain note stays the fallback for unknown providers or reports without one.
-        var pkNote = rargs.providerKey ? MSGS[report.code + '.note.' + rargs.providerKey] : null;
+        var pkNote = rargs.provider_key ? MSGS[report.code + '.note.' + rargs.provider_key] : null;
         var noteTpl = typeof pkNote === 'string' ? pkNote : rmsg.note;
         var note = noteTpl ? '<hr /><p class="mb-0 small">' + fill(noteTpl, rargs) + '</p>' : '';
         return '<div class="alert ' + (report.success ? 'alert-success' : 'alert-danger') + ' dns-check-report" role="alert">'

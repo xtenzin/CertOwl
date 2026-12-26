@@ -1,33 +1,33 @@
 {
   "CHECK.CREDENTIAL": {
-    "title": "DNS 配置「{configName}」测试",
+    "title": "DNS 配置「{config_name}」测试",
     "note": "只验证 AK 身份和区域，不代表有 DNS 操作权限。请到「域名管理」对具体域名点击「测试」检查权限。"
   },
   "CHECK.DOMAIN": {
     "title": "域名 {domain} DNS 权限测试",
-    "titleWithConfig": "（DNS 配置「{configName}」）"
+    "titleWithConfig": "（DNS 配置「{config_name}」）"
   },
   "ERR.CREDENTIAL": {
-    "detail": "身份认证失败：{errorDetail}",
+    "detail": "身份认证失败：{error_detail}",
     "hintAk": "AK 不存在或已停用，请在 {provider}「我的凭证 → 访问密钥」确认 AK 状态。",
     "hintSk": "AK 存在，但签名校验失败：Secret（SK）填写错误，或与 AK 不是同一对。"
   },
   "ERR.HTTP": {
-    "detail": "{provider} 返回错误（{httpStatus} {providerErrorCode}）：{errorDetail}"
+    "detail": "{provider} 返回错误（{http_status} {provider_error_code}）：{error_detail}"
   },
   "ERR.HTTP_FORBIDDEN": {
-    "detail": "{provider} 拒绝访问（{httpStatus} {providerErrorCode}）：{errorDetail}",
+    "detail": "{provider} 拒绝访问（{http_status} {provider_error_code}）：{error_detail}",
     "hintAction": "IAM 用户缺少 {action} 授权。",
     "hint": "IAM 用户缺少该操作的授权。",
     "hintAllResources": "该授权的资源需为全部（*），列表类操作不能只授权给单个域名。"
   },
   "ERR.HTTP_UNAUTHORIZED": {
-    "detail": "身份认证失败（{httpStatus} {providerErrorCode}）：{errorDetail}",
+    "detail": "身份认证失败（{http_status} {provider_error_code}）：{error_detail}",
     "hintAk": "AK 不存在或已停用，请在 {provider}「我的凭证 → 访问密钥」确认 AK 状态。",
     "hintSk": "AK 存在，但签名校验失败：Secret（SK）填写错误，或与 AK 不是同一对。"
   },
   "ERR.NETWORK": {
-    "detail": "网络错误（{errorType}）：{errorDetail}",
+    "detail": "网络错误（{error_type}）：{error_detail}",
     "hint": "检查本机能否访问 {endpoints}（DNS、代理、防火墙）。"
   },
   "ERR.REGION_UNSUPPORTED": {
@@ -35,22 +35,22 @@
     "hint": "区域请填区域 ID，如 cn-north-4、cn-east-3、cn-south-1，不要填中文名称。"
   },
   "ERR.NAME_REPEAT": {
-    "detail": "{provider} 返回名称重复（{httpStatus} {providerErrorCode}）：{errorDetail}"
+    "detail": "{provider} 返回名称重复（{http_status} {provider_error_code}）：{error_detail}"
   },
   "ERR.STATE": {
-    "detail": "{errorDetail}"
+    "detail": "{error_detail}"
   },
   "ERR.UNKNOWN": {
-    "detail": "{errorType}：{errorDetail}"
+    "detail": "{error_type}：{error_detail}"
   },
   "STEP.AK_AUTH": {
     "label": "AK 身份认证",
     "passed": "AK/SK 有效，身份认证通过。",
-    "passedNote": "（服务商已识别该用户，但它没有列出全部 zone 的授权（{missingAction}），签发证书时需要。）"
+    "passedNote": "（服务商已识别该用户，但它没有列出全部 zone 的授权（{missing_action}），签发证书时需要。）"
   },
   "STEP.CDN_HTTPS": {
     "label": "更新 CDN HTTPS 证书",
-    "passed": "已为 {count} 个加速域名绑定证书「{certName}」：{hosts}。",
+    "passed": "已为 {count} 个加速域名绑定证书「{cert_name}」：{hosts}。",
     "failed": "部分域名更新失败：{failed}。"
   },
   "STEP.CDN_MATCH": {
@@ -58,8 +58,8 @@
     "passed": "{matched} 个 CDN 加速域名落在 {domain} 的覆盖范围：{hosts}。带 * 的域名 HTTPS 尚未启用，将自动启用并绑定托管证书。",
     "failed": "CDN 上没有可应用本证书的加速域名。",
     "failedReasons": {
-      "no-cdn-domain": "CDN 的 {total} 个加速域名（{cdnHosts}）都不在 {domain} 的覆盖范围内（通配符只覆盖主域名与单级子域名）。",
-      "not-running": "落在 {domain} 覆盖范围内的 CDN 域名当前不是启用状态：{cdnHosts}。"
+      "no-cdn-domain": "CDN 的 {total} 个加速域名（{cdn_hosts}）都不在 {domain} 的覆盖范围内（通配符只覆盖主域名与单级子域名）。",
+      "not-running": "落在 {domain} 覆盖范围内的 CDN 域名当前不是启用状态：{cdn_hosts}。"
     },
     "failedHints": {
       "no-cdn-domain": "证书只会应用到其覆盖范围内的 CDN 域名；确认加速域名拼写与证书域名一致。",
@@ -68,7 +68,7 @@
   },
   "STEP.CERT_DATA": {
     "label": "证书数据",
-    "passed": "证书与私钥已就绪（签发 {issuedAt}，到期 {expiresAt}）。",
+    "passed": "证书与私钥已就绪（签发 {issued_at}，到期 {expires_at}）。",
     "failed": "证书库中缺少证书或私钥内容，无法同步。"
   },
   "STEP.DNS_CONFIG": {
@@ -83,7 +83,7 @@
   },
   "STEP.RECORD_LIST": {
     "label": "读取解析记录列表",
-    "passed": "可以读取 zone {zoneName} 的解析记录。",
+    "passed": "可以读取 zone {zone_name} 的解析记录。",
     "passedCount": "共 {count} 条。"
   },
   "STEP.REGION": {
@@ -93,11 +93,11 @@
   "STEP.SCM_DELETE_OLD": {
     "label": "删除旧版",
     "passed": "被替换的旧版已删除（{replaced} 条）。",
-    "failed": "新版已导入（id {newId}），但旧版删除失败，遗留 {leftoverIds}，请在云控制台清理。"
+    "failed": "新版已导入（id {new_id}），但旧版删除失败，遗留 {leftover_ids}，请在云控制台清理。"
   },
   "STEP.SCM_IMPORT": {
     "label": "导入新版",
-    "passed": "已导入为「{certName}」（id {newId}）。",
+    "passed": "已导入为「{cert_name}」（id {new_id}）。",
     "failed": "导入云托管失败。"
   },
   "STEP.SCM_LIST": {
@@ -122,7 +122,7 @@
   },
   "STEP.ZONE_FIND": {
     "label": "定位根域名 zone",
-    "passed": "{domain} 归属 zone {zoneName}（ID {zoneId}）。",
+    "passed": "{domain} 归属 zone {zone_name}（ID {zone_id}）。",
     "failed": "依次查找 {tried}，在区域 {region} 下都没有对应的公网 zone。",
     "failedHint": "确认该域名已添加到 {provider} 云解析的公网域名中，且 AK 属于该域名所在的账号。"
   },

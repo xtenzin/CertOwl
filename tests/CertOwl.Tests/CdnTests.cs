@@ -124,7 +124,7 @@ public class CdnTests
         var report = await svc.UpdateCdnAsync(Cert(), domain, other);
         Assert.True(report.Success);
         Assert.Equal(2, cdn.UsedConfig!.Id);
-        Assert.Equal("other-ak", report.Args!["configName"]);
+        Assert.Equal("other-ak", report.Args!["config_name"]);
     }
 
     [Fact]
@@ -151,7 +151,7 @@ public class CdnTests
         Assert.Equal(DnsCheckStatus.Failed, match.Status);
         Assert.Equal("no-cdn-domain", match.Args!["reason"]);
         Assert.Equal("example.com", match.Args["domain"]);
-        Assert.Equal("huaweicloud", report.Args["providerKey"]);
+        Assert.Equal("huaweicloud", report.Args["provider_key"]);
         Assert.Equal(DnsCheckStatus.Skipped, report.Steps.First(s => s.Code == SyncCodes.StepCdnHttps).Status);
         Assert.Equal(0, cdn.UpdatedHosts?.Count ?? 0);
     }
@@ -168,7 +168,7 @@ public class CdnTests
         Assert.Equal(DnsCheckStatus.Failed, match.Status);
         Assert.Equal("no-cdn-domain", match.Args!["reason"]);
         Assert.Equal("2", match.Args["total"]);
-        Assert.Contains("deep.a.example.com(running)", match.Args["cdnHosts"]);
+        Assert.Contains("deep.a.example.com(running)", match.Args["cdn_hosts"]);
         Assert.Equal("*.example.com", match.Args["domain"]);
         Assert.Equal(DnsCheckStatus.Skipped, report.Steps.First(s => s.Code == SyncCodes.StepCdnHttps).Status);
     }
@@ -217,7 +217,7 @@ public class CdnTests
         var match = report.Steps.First(s => s.Code == SyncCodes.StepCdnMatch);
         Assert.Equal(DnsCheckStatus.Failed, match.Status);
         Assert.Equal("not-running", match.Args!["reason"]);
-        Assert.Contains("example.com(stopped)", match.Args["cdnHosts"]);
+        Assert.Contains("example.com(stopped)", match.Args["cdn_hosts"]);
         Assert.Equal(0, cdn.UpdatedHosts?.Count ?? 0);
     }
 
@@ -242,7 +242,7 @@ public class CdnTests
         var cdn = new FakeCdn { MatchThrows = new HttpRequestException("connect timed out (cdn.myhuaweicloud.com:443)") };
         var report = await Svc(cdn).UpdateCdnAsync(Cert(), Domain("example.com"));
         var match = report.Steps.First(s => s.Code == SyncCodes.StepCdnMatch);
-        Assert.Equal(DnsCheckCodes.ErrNetwork, match.Args!["errorCode"]);
+        Assert.Equal(DnsCheckCodes.ErrNetwork, match.Args!["error_code"]);
         Assert.Contains("cdn.myhuaweicloud.com", match.Args["endpoints"]);
     }
 
@@ -259,7 +259,7 @@ public class CdnTests
         };
         var report = await Svc(cdn).UpdateCdnAsync(Cert(), Domain("example.com"));
         var match = report.Steps.First(s => s.Code == SyncCodes.StepCdnMatch);
-        Assert.Equal(DnsCheckCodes.ErrHttpForbidden, match.Args!["errorCode"]);
+        Assert.Equal(DnsCheckCodes.ErrHttpForbidden, match.Args!["error_code"]);
         Assert.Equal("cdn:configuration:queryDomainList", match.Args["action"]);
     }
 }

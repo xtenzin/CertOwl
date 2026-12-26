@@ -55,8 +55,8 @@ public class CertificateSyncService
         var args = new Dictionary<string, string>
         {
             ["domain"] = domain.Name,
-            ["certName"] = name,
-            ["certId"] = cert.Id.ToString(),
+            ["cert_name"] = name,
+            ["cert_id"] = cert.Id.ToString(),
         };
 
         var steps = new List<DnsCheckStep>();
@@ -68,7 +68,7 @@ public class CertificateSyncService
         {
             steps.Add(new DnsCheckStep(SyncCodes.StepCertData, DnsCheckStatus.Failed, new Dictionary<string, string>
             {
-                ["errorCode"] = DnsCheckCodes.ErrState,
+                ["error_code"] = DnsCheckCodes.ErrState,
                 ["reason"] = "pem-missing",
             }));
             SkipRest(DnsCheckCodes.StepDnsConfig, DnsCheckCodes.StepRegion, SyncCodes.StepScmList, SyncCodes.StepScmImport, SyncCodes.StepScmDeleteOld);
@@ -76,8 +76,8 @@ public class CertificateSyncService
         }
         steps.Add(new DnsCheckStep(SyncCodes.StepCertData, DnsCheckStatus.Passed, new Dictionary<string, string>
         {
-            ["expiresAt"] = cert.ExpiresAt.ToString("yyyy-MM-dd"),
-            ["issuedAt"] = cert.IssuedAt.ToString("yyyy-MM-dd"),
+            ["expires_at"] = cert.ExpiresAt.ToString("yyyy-MM-dd"),
+            ["issued_at"] = cert.IssuedAt.ToString("yyyy-MM-dd"),
         }));
 
         // 2. credential config + provider gate
@@ -87,15 +87,15 @@ public class CertificateSyncService
             SkipRest(DnsCheckCodes.StepRegion, SyncCodes.StepScmList, SyncCodes.StepScmImport, SyncCodes.StepScmDeleteOld);
             return new DnsCheckReport(SyncCodes.SyncHosting, steps, args);
         }
-        args["configName"] = string.IsNullOrWhiteSpace(config.Name) ? $"#{config.Id}" : config.Name;
-        args["providerKey"] = config.ProviderType;
+        args["config_name"] = string.IsNullOrWhiteSpace(config.Name) ? $"#{config.Id}" : config.Name;
+        args["provider_key"] = config.ProviderType;
         args["provider"] = DnsProviderRegistry.GetDisplayName(config.ProviderType);
         var scm = _clients.FirstOrDefault(c => string.Equals(c.ProviderType, config.ProviderType, StringComparison.OrdinalIgnoreCase));
         if (scm == null)
         {
             steps.Add(new DnsCheckStep(DnsCheckCodes.StepProvider, DnsCheckStatus.Failed, new Dictionary<string, string>
             {
-                ["providerKey"] = config.ProviderType,
+                ["provider_key"] = config.ProviderType,
                 ["provider"] = args["provider"],
             }));
             SkipRest(DnsCheckCodes.StepRegion, SyncCodes.StepScmList, SyncCodes.StepScmImport, SyncCodes.StepScmDeleteOld);
@@ -108,7 +108,7 @@ public class CertificateSyncService
         {
             steps.Add(new DnsCheckStep(DnsCheckCodes.StepRegion, DnsCheckStatus.Failed, new Dictionary<string, string>
             {
-                ["errorCode"] = DnsCheckCodes.ErrState,
+                ["error_code"] = DnsCheckCodes.ErrState,
                 ["reason"] = "region-missing",
                 ["provider"] = args["provider"],
             }));
@@ -128,9 +128,9 @@ public class CertificateSyncService
         {
             hosted = await scm.ListAsync(config, ct);
             var oldIds = hosted.Where(c => string.Equals(c.Name, name, StringComparison.OrdinalIgnoreCase)).Select(c => c.Id).ToList();
-            var listArgs = new Dictionary<string, string> { ["certName"] = name, ["total"] = hosted.Count.ToString() };
+            var listArgs = new Dictionary<string, string> { ["cert_name"] = name, ["total"] = hosted.Count.ToString() };
             if (oldIds.Count > 0)
-                listArgs["oldIds"] = string.Join(", ", oldIds);
+                listArgs["old_ids"] = string.Join(", ", oldIds);
             steps.Add(new DnsCheckStep(SyncCodes.StepScmList, DnsCheckStatus.Passed, listArgs));
         }
         catch (Exception e)
@@ -149,8 +149,8 @@ public class CertificateSyncService
             newId = await scm.ImportAsync(config, name, leaf, cert.KeyPem, chain, ct);
             steps.Add(new DnsCheckStep(SyncCodes.StepScmImport, DnsCheckStatus.Passed, new Dictionary<string, string>
             {
-                ["certName"] = name,
-                ["newId"] = newId,
+                ["cert_name"] = name,
+                ["new_id"] = newId,
             }));
         }
         catch (Exception e)
@@ -185,7 +185,7 @@ public class CertificateSyncService
         {
             steps.Add(new DnsCheckStep(SyncCodes.StepScmDeleteOld, DnsCheckStatus.Passed, new Dictionary<string, string>
             {
-                ["certName"] = name,
+                ["cert_name"] = name,
                 ["replaced"] = "0",
             }));
             _logger.LogInformation("Synced certificate {Domain} to hosting as {Name} (id={Id})", domain.Name, name, newId);
@@ -209,7 +209,7 @@ public class CertificateSyncService
         {
             steps.Add(new DnsCheckStep(SyncCodes.StepScmDeleteOld, DnsCheckStatus.Passed, new Dictionary<string, string>
             {
-                ["certName"] = name,
+                ["cert_name"] = name,
                 ["replaced"] = replaced.Count.ToString(),
             }));
             _logger.LogInformation("Synced certificate {Domain} to hosting as {Name} (new id={Id}, replaced {Count})", domain.Name, name, newId, replaced.Count);
@@ -218,10 +218,10 @@ public class CertificateSyncService
         {
             var delArgs = new Dictionary<string, string>
             {
-                ["errorCode"] = DnsCheckCodes.ErrHttpForbidden,
-                ["certName"] = name,
-                ["newId"] = newId,
-                ["leftoverIds"] = string.Join(", ", failedDelete),
+                ["error_code"] = DnsCheckCodes.ErrHttpForbidden,
+                ["cert_name"] = name,
+                ["new_id"] = newId,
+                ["leftover_ids"] = string.Join(", ", failedDelete),
                 ["action"] = scm.ActionForStep(SyncCodes.StepScmDeleteOld) ?? string.Empty,
             };
             steps.Add(new DnsCheckStep(SyncCodes.StepScmDeleteOld, DnsCheckStatus.Failed, delArgs));

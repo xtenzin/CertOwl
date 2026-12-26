@@ -21,7 +21,7 @@ public enum DnsCheckStatus
 /// </summary>
 /// <param name="Code">Business code of the check item, e.g. <c>STEP.REGION</c>. Same codes across all providers.</param>
 /// <param name="Status">Outcome.</param>
-/// <param name="Args">Values for the UI templates: ids, names, and raw error fragments from the provider. Never wording authored by CertOwl. A failed step caused by a provider error carries the error kind as <c>errorCode</c> plus that error's own args.</param>
+/// <param name="Args">Values for the UI templates: ids, names, and raw error fragments from the provider. Never wording authored by CertOwl. A failed step caused by a provider error carries the error kind as <c>error_code</c> plus that error's own args.</param>
 public sealed record DnsCheckStep(string Code, DnsCheckStatus Status, IReadOnlyDictionary<string, string>? Args = null);
 
 /// <summary>
@@ -55,7 +55,7 @@ public static class DnsCheckCodes
     public const string StepDnsConfig = "STEP.DNS_CONFIG";
     public const string StepProvider = "STEP.PROVIDER";
 
-    // Error kinds (DnsCheckStep.Args["errorCode"])
+    // Error kinds (DnsCheckStep.Args["error_code"])
     public const string ErrHttpForbidden = "ERR.HTTP_FORBIDDEN";
     public const string ErrHttpUnauthorized = "ERR.HTTP_UNAUTHORIZED";
     public const string ErrHttp = "ERR.HTTP";

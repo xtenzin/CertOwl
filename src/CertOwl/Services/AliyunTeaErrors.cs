@@ -13,7 +13,7 @@ public static class AliyunTeaErrors
     /// <param name="e">Exception.</param>
     /// <param name="expectedAction">The grant this step needs.</param>
     /// <param name="endpoint">Service endpoint for the network hint.</param>
-    /// <returns>Error code and args (args also carry <c>errorCode</c> so they merge into a failed step directly).</returns>
+    /// <returns>Error code and args (args also carry <c>error_code</c> so they merge into a failed step directly).</returns>
     public static (string Code, Dictionary<string, string> Args) Describe(Exception e, string? expectedAction, string endpoint)
     {
         if (e is Tea.TeaException t)
@@ -26,10 +26,10 @@ public static class AliyunTeaErrors
                 || t.StatusCode == 403)
             {
                 var args = CommonArgs(DnsCheckCodes.ErrHttpForbidden);
-                args["providerErrorCode"] = code;
-                args["httpStatus"] = t.StatusCode.ToString();
-                args["errorDetail"] = Clip(t.Message);
-                args["requestId"] = RequestIdOf(t);
+                args["provider_error_code"] = code;
+                args["http_status"] = t.StatusCode.ToString();
+                args["error_detail"] = Clip(t.Message);
+                args["request_id"] = RequestIdOf(t);
                 if (expectedAction != null)
                     args["action"] = expectedAction;
                 return (DnsCheckCodes.ErrHttpForbidden, args);
@@ -37,36 +37,36 @@ public static class AliyunTeaErrors
             if (code.Equals("SignatureDoesNotMatch", StringComparison.OrdinalIgnoreCase))
             {
                 var args = CommonArgs(DnsCheckCodes.ErrCredential);
-                args["providerErrorCode"] = code;
-                args["errorDetail"] = Clip(t.Message);
-                args["requestId"] = RequestIdOf(t);
+                args["provider_error_code"] = code;
+                args["error_detail"] = Clip(t.Message);
+                args["request_id"] = RequestIdOf(t);
                 args["cause"] = "sk";
                 return (DnsCheckCodes.ErrCredential, args);
             }
             if (code.StartsWith("InvalidAccessKeyId", StringComparison.OrdinalIgnoreCase))
             {
                 var args = CommonArgs(DnsCheckCodes.ErrCredential);
-                args["providerErrorCode"] = code;
-                args["errorDetail"] = Clip(t.Message);
-                args["requestId"] = RequestIdOf(t);
+                args["provider_error_code"] = code;
+                args["error_detail"] = Clip(t.Message);
+                args["request_id"] = RequestIdOf(t);
                 args["cause"] = "ak";
                 return (DnsCheckCodes.ErrCredential, args);
             }
             if (code.Equals("NameRepeat", StringComparison.OrdinalIgnoreCase))
             {
                 var args = CommonArgs(DnsCheckCodes.ErrNameRepeat);
-                args["providerErrorCode"] = code;
-                args["httpStatus"] = t.StatusCode.ToString();
-                args["errorDetail"] = Clip(t.Message);
-                args["requestId"] = RequestIdOf(t);
+                args["provider_error_code"] = code;
+                args["http_status"] = t.StatusCode.ToString();
+                args["error_detail"] = Clip(t.Message);
+                args["request_id"] = RequestIdOf(t);
                 return (DnsCheckCodes.ErrNameRepeat, args);
             }
             {
                 var args = CommonArgs(DnsCheckCodes.ErrHttp);
-                args["providerErrorCode"] = code;
-                args["httpStatus"] = t.StatusCode.ToString();
-                args["errorDetail"] = Clip(t.Message);
-                args["requestId"] = RequestIdOf(t);
+                args["provider_error_code"] = code;
+                args["http_status"] = t.StatusCode.ToString();
+                args["error_detail"] = Clip(t.Message);
+                args["request_id"] = RequestIdOf(t);
                 return (DnsCheckCodes.ErrHttp, args);
             }
         }
@@ -74,20 +74,20 @@ public static class AliyunTeaErrors
             || e.InnerException is System.Net.Http.HttpRequestException or System.Net.Sockets.SocketException)
         {
             var args = CommonArgs(DnsCheckCodes.ErrNetwork);
-            args["errorDetail"] = Clip(e.Message);
+            args["error_detail"] = Clip(e.Message);
             args["endpoints"] = endpoint;
             return (DnsCheckCodes.ErrNetwork, args);
         }
         if (e is InvalidOperationException)
         {
             var args = CommonArgs(DnsCheckCodes.ErrState);
-            args["errorDetail"] = e.Message;
+            args["error_detail"] = e.Message;
             return (DnsCheckCodes.ErrState, args);
         }
         {
             var args = CommonArgs(DnsCheckCodes.ErrUnknown);
-            args["errorType"] = e.GetType().Name;
-            args["errorDetail"] = Clip(e.Message);
+            args["error_type"] = e.GetType().Name;
+            args["error_detail"] = Clip(e.Message);
             return (DnsCheckCodes.ErrUnknown, args);
         }
     }
@@ -100,7 +100,7 @@ public static class AliyunTeaErrors
     }
 
     private static Dictionary<string, string> CommonArgs(string code) =>
-        new() { ["errorCode"] = code, ["provider"] = "Alibaba Cloud" };
+        new() { ["error_code"] = code, ["provider"] = "Alibaba Cloud" };
 
     private static string Clip(string? message)
     {

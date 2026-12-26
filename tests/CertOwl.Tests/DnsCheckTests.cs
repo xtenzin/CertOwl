@@ -39,12 +39,12 @@ public class DnsCheckTests
         var e = new ClientRequestException(403, new SdkError("DNS.1802", Denied, "rid"));
         var (code, args) = HuaweiCloudDnsProvider.DescribeError(e, "cn-north-4", "dns:recordset:list");
         Assert.Equal(DnsCheckCodes.ErrHttpForbidden, code);
-        Assert.Equal(code, args["errorCode"]);
-        Assert.Equal("403", args["httpStatus"]);
-        Assert.Equal("DNS.1802", args["providerErrorCode"]);
+        Assert.Equal(code, args["error_code"]);
+        Assert.Equal("403", args["http_status"]);
+        Assert.Equal("DNS.1802", args["provider_error_code"]);
         Assert.Equal("dns:zone:list", args["action"]);
-        Assert.Equal("true", args["scopeAll"]);
-        Assert.Contains("not authorized", args["errorDetail"]);
+        Assert.Equal("true", args["scope_all"]);
+        Assert.Contains("not authorized", args["error_detail"]);
     }
 
     [Fact]
@@ -54,7 +54,7 @@ public class DnsCheckTests
         var (code, args) = HuaweiCloudDnsProvider.DescribeError(e, "cn-north-4", "dns:recordset:create");
         Assert.Equal(DnsCheckCodes.ErrHttpForbidden, code);
         Assert.Equal("dns:recordset:create", args["action"]);
-        Assert.False(args.ContainsKey("scopeAll"));
+        Assert.False(args.ContainsKey("scope_all"));
     }
 
     [Fact]
@@ -64,8 +64,8 @@ public class DnsCheckTests
         var (code, args) = HuaweiCloudDnsProvider.DescribeError(wrongSk, "cn-north-4", null);
         Assert.Equal(DnsCheckCodes.ErrCredential, code);
         Assert.Equal("sk", args["cause"]);
-        Assert.DoesNotContain("canonical_request", args["errorDetail"]);
-        Assert.DoesNotContain("secret-ish", args["errorDetail"]);
+        Assert.DoesNotContain("canonical_request", args["error_detail"]);
+        Assert.DoesNotContain("secret-ish", args["error_detail"]);
 
         var unknownAk = new SdkException("Failed to get project id of region 'cn-north-4', Incorrect IAM authentication information: Unauthorized");
         Assert.Equal("ak", HuaweiCloudDnsProvider.DescribeError(unknownAk, "cn-north-4", null).Args["cause"]);
@@ -93,8 +93,8 @@ public class DnsCheckTests
         Assert.False(report.Success);
         Assert.Equal(DnsCheckCodes.StepRegion, report.Steps[0].Code);
         Assert.Equal(DnsCheckStatus.Failed, report.Steps[0].Status);
-        Assert.Equal(DnsCheckCodes.ErrState, report.Steps[0].Args!["errorCode"]);
-        Assert.Contains("region", report.Steps[0].Args!["errorDetail"]);
+        Assert.Equal(DnsCheckCodes.ErrState, report.Steps[0].Args!["error_code"]);
+        Assert.Contains("region", report.Steps[0].Args!["error_detail"]);
         Assert.Equal(DnsCheckCodes.StepAkAuth, report.Steps[1].Code);
         Assert.Equal(DnsCheckStatus.Skipped, report.Steps[1].Status);
     }
@@ -106,10 +106,10 @@ public class DnsCheckTests
         var report = await svc.CheckCredentialAsync(new DnsAuthConfig { Id = 7, ProviderType = "aliyun" });
         Assert.False(report.Success);
         Assert.Equal(DnsCheckCodes.CheckCredential, report.Code);
-        Assert.Equal("#7", report.Args!["configName"]);
+        Assert.Equal("#7", report.Args!["config_name"]);
         var step = report.Steps.Single();
         Assert.Equal(DnsCheckCodes.StepProvider, step.Code);
-        Assert.Equal("aliyun", step.Args!["providerKey"]);
+        Assert.Equal("aliyun", step.Args!["provider_key"]);
         Assert.Equal("Alibaba Cloud", step.Args["provider"]);
     }
 
@@ -124,7 +124,7 @@ public class DnsCheckTests
         Assert.True(report.Success);
         Assert.Equal(DnsCheckCodes.CheckDomain, report.Code);
         Assert.Equal("*.test.example.com", report.Args!["domain"]);
-        Assert.Equal("华为主域", report.Args["configName"]);
+        Assert.Equal("华为主域", report.Args["config_name"]);
     }
 
     [Fact]

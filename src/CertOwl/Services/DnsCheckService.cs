@@ -41,7 +41,7 @@ public class DnsCheckService
         var config = domain.DnsAuthConfig;
         if (config == null)
         {
-            args["configName"] = string.Empty;
+            args["config_name"] = string.Empty;
             return new DnsCheckReport(DnsCheckCodes.CheckDomain, new[]
             {
                 new DnsCheckStep(DnsCheckCodes.StepDnsConfig, DnsCheckStatus.Failed),
@@ -67,8 +67,8 @@ public class DnsCheckService
 
     private static void MergeConfigArgs(Dictionary<string, string> args, DnsAuthConfig config)
     {
-        args["configName"] = string.IsNullOrWhiteSpace(config.Name) ? $"#{config.Id}" : config.Name;
-        args["providerKey"] = config.ProviderType;
+        args["config_name"] = string.IsNullOrWhiteSpace(config.Name) ? $"#{config.Id}" : config.Name;
+        args["provider_key"] = config.ProviderType;
         args["provider"] = DnsProviderRegistry.GetDisplayName(config.ProviderType);
     }
 
@@ -77,7 +77,7 @@ public class DnsCheckService
         {
             new DnsCheckStep(DnsCheckCodes.StepProvider, DnsCheckStatus.Failed, new Dictionary<string, string>
             {
-                ["providerKey"] = config.ProviderType,
+                ["provider_key"] = config.ProviderType,
                 ["provider"] = DnsProviderRegistry.GetDisplayName(config.ProviderType),
             }),
         }, args);

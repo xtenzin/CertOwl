@@ -126,7 +126,7 @@ public class AliyunDnsProviderTests
         var (code, args) = AliyunDnsProvider.DescribeError(new ServerException("Forbidden.RAM", "no permission", "req-1"), null, "alidns:AddDomainRecord");
         Assert.Equal(DnsCheckCodes.ErrHttpForbidden, code);
         Assert.Equal("alidns:AddDomainRecord", args["action"]);
-        Assert.Equal("Forbidden.RAM", args["providerErrorCode"]);
+        Assert.Equal("Forbidden.RAM", args["provider_error_code"]);
     }
 
     // A7: signature failure maps to credential errors, ak/sk distinguished by cause
@@ -156,7 +156,7 @@ public class AliyunDnsProviderTests
     {
         var (code, args) = AliyunDnsProvider.DescribeError(new ServerException("InvalidDomainName", "not a domain", "req-4"), null, null);
         Assert.Equal(DnsCheckCodes.ErrHttp, code);
-        Assert.Equal("InvalidDomainName", args["providerErrorCode"]);
+        Assert.Equal("InvalidDomainName", args["provider_error_code"]);
     }
 
     // A10: zone-not-found state maps to ERR.STATE (InvalidOperationException)
@@ -165,7 +165,7 @@ public class AliyunDnsProviderTests
     {
         var (code, args) = AliyunDnsProvider.DescribeError(new InvalidOperationException("no zone"), null, null);
         Assert.Equal(DnsCheckCodes.ErrState, code);
-        Assert.Equal("no zone", args["errorDetail"]);
+        Assert.Equal("no zone", args["error_detail"]);
     }
 
     // A11: AddTxtAsync inserts a row with zone + RR prefix + single value, TTL 600, default line
@@ -251,7 +251,7 @@ public class AliyunDnsProviderTests
         var fake = new FakeAlidns { ThrowOn = new ServerException("Forbidden.RAM", "no permission", "req-5"), ThrowOnType = typeof(DescribeDomainsRequest) };
         var step = Step(await Svc(fake).CheckCredentialAsync(Cred()), DnsCheckCodes.StepAkAuth);
         Assert.Equal(DnsCheckStatus.Passed, step!.Status);
-        Assert.Equal("alidns:DescribeDomains", step.Args!["missingAction"]);
+        Assert.Equal("alidns:DescribeDomains", step.Args!["missing_action"]);
     }
 
     // A17: CheckCredentialAsync fails on a bad key
@@ -261,7 +261,7 @@ public class AliyunDnsProviderTests
         var fake = new FakeAlidns { ThrowOn = new ServerException("InvalidAccessKeyId.NotFound", "no ak", "req-6"), ThrowOnType = typeof(DescribeDomainsRequest) };
         var step = Step(await Svc(fake).CheckCredentialAsync(Cred()), DnsCheckCodes.StepAkAuth);
         Assert.Equal(DnsCheckStatus.Failed, step!.Status);
-        Assert.Equal(DnsCheckCodes.ErrCredential, step.Args!["errorCode"]);
+        Assert.Equal(DnsCheckCodes.ErrCredential, step.Args!["error_code"]);
     }
 
     // A18: CheckDomainAsync happy path: all five steps pass
@@ -273,7 +273,7 @@ public class AliyunDnsProviderTests
         fake.RecResponder = r => FakeAlidns.RowSet(r.KeyWord!, ("row-42", fake.AddedValue));
         var report = await Svc(fake).CheckDomainAsync("www.example.com", Cred());
         Assert.Equal(DnsCheckStatus.Passed, Step(report, DnsCheckCodes.StepZoneFind)!.Status);
-        Assert.Equal("example.com", Step(report, DnsCheckCodes.StepZoneFind)!.Args!["zoneName"]);
+        Assert.Equal("example.com", Step(report, DnsCheckCodes.StepZoneFind)!.Args!["zone_name"]);
         Assert.Equal(DnsCheckStatus.Passed, Step(report, DnsCheckCodes.StepRecordList)!.Status);
         Assert.Equal(DnsCheckStatus.Passed, Step(report, DnsCheckCodes.StepTxtAdd)!.Status);
         Assert.Equal(DnsCheckStatus.Passed, Step(report, DnsCheckCodes.StepTxtFind)!.Status);
@@ -320,7 +320,7 @@ public class AliyunDnsProviderTests
         var report = await Svc(fake).CheckDomainAsync("www.example.com", Cred());
         var del = Step(report, DnsCheckCodes.StepTxtDelete)!;
         Assert.Equal(DnsCheckStatus.Failed, del.Status);
-        Assert.Equal(DnsCheckCodes.ErrHttpForbidden, del.Args!["errorCode"]);
+        Assert.Equal(DnsCheckCodes.ErrHttpForbidden, del.Args!["error_code"]);
         Assert.StartsWith("_certowl-check-", del.Args["record"]);
     }
 
@@ -330,7 +330,7 @@ public class AliyunDnsProviderTests
     {
         var fake = new FakeAlidns { DomainNames = new List<string> { "shop.example.com" } };
         var report = await Svc(fake).CheckDomainAsync("www.shop.example.com", Cred());
-        Assert.Equal("shop.example.com", Step(report, DnsCheckCodes.StepZoneFind)!.Args!["zoneName"]);
+        Assert.Equal("shop.example.com", Step(report, DnsCheckCodes.StepZoneFind)!.Args!["zone_name"]);
     }
 
     // A23: DI registers both providers; the caller resolves by ProviderType

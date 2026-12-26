@@ -131,7 +131,7 @@ public class TencentCloudDnsProviderTests
     {
         var (code, args) = TencentCloudDnsProvider.DescribeError(new TencentCloudSDKException("bad domain", "InvalidParameter", "req-4"), null, null);
         Assert.Equal(DnsCheckCodes.ErrHttp, code);
-        Assert.Equal("InvalidParameter", args["providerErrorCode"]);
+        Assert.Equal("InvalidParameter", args["provider_error_code"]);
     }
 
     // T7: zone-not-found state maps to ERR.STATE
@@ -140,7 +140,7 @@ public class TencentCloudDnsProviderTests
     {
         var (code, args) = TencentCloudDnsProvider.DescribeError(new InvalidOperationException("no zone"), null, null);
         Assert.Equal(DnsCheckCodes.ErrState, code);
-        Assert.Equal("no zone", args["errorDetail"]);
+        Assert.Equal("no zone", args["error_detail"]);
     }
 
     // T8: AddTxtAsync inserts a row with zone + subdomain prefix + single value, TTL 600, default line
@@ -212,7 +212,7 @@ public class TencentCloudDnsProviderTests
         var fake = new FakeDnspod { ThrowOn = new TencentCloudSDKException("denied", "UnauthorizedOperation", "req-5"), ThrowOnType = typeof(DescribeDomainListRequest) };
         var step = Step(await Svc(fake).CheckCredentialAsync(Cred()), DnsCheckCodes.StepAkAuth);
         Assert.Equal(DnsCheckStatus.Passed, step!.Status);
-        Assert.Equal("dnspod:DescribeDomainList", step.Args!["missingAction"]);
+        Assert.Equal("dnspod:DescribeDomainList", step.Args!["missing_action"]);
     }
 
     // T14: CheckCredentialAsync fails on a bad key
@@ -222,7 +222,7 @@ public class TencentCloudDnsProviderTests
         var fake = new FakeDnspod { ThrowOn = new TencentCloudSDKException("no id", "AuthFailure.SecretIdNotFound", "req-6"), ThrowOnType = typeof(DescribeDomainListRequest) };
         var step = Step(await Svc(fake).CheckCredentialAsync(Cred()), DnsCheckCodes.StepAkAuth);
         Assert.Equal(DnsCheckStatus.Failed, step!.Status);
-        Assert.Equal(DnsCheckCodes.ErrCredential, step.Args!["errorCode"]);
+        Assert.Equal(DnsCheckCodes.ErrCredential, step.Args!["error_code"]);
     }
 
     // T15: CheckDomainAsync happy path: all five steps pass
@@ -234,7 +234,7 @@ public class TencentCloudDnsProviderTests
         fake.Responder = r => FakeDnspod.Rows((42, r.Subdomain, fake.AddedValue));
         var report = await Svc(fake).CheckDomainAsync("www.example.com", Cred());
         Assert.Equal(DnsCheckStatus.Passed, Step(report, DnsCheckCodes.StepZoneFind)!.Status);
-        Assert.Equal("example.com", Step(report, DnsCheckCodes.StepZoneFind)!.Args!["zoneName"]);
+        Assert.Equal("example.com", Step(report, DnsCheckCodes.StepZoneFind)!.Args!["zone_name"]);
         Assert.Equal(DnsCheckStatus.Passed, Step(report, DnsCheckCodes.StepRecordList)!.Status);
         Assert.Equal(DnsCheckStatus.Passed, Step(report, DnsCheckCodes.StepTxtAdd)!.Status);
         Assert.Equal(DnsCheckStatus.Passed, Step(report, DnsCheckCodes.StepTxtFind)!.Status);
@@ -282,7 +282,7 @@ public class TencentCloudDnsProviderTests
         var report = await Svc(fake).CheckDomainAsync("www.example.com", Cred());
         var del = Step(report, DnsCheckCodes.StepTxtDelete)!;
         Assert.Equal(DnsCheckStatus.Failed, del.Status);
-        Assert.Equal(DnsCheckCodes.ErrHttpForbidden, del.Args!["errorCode"]);
+        Assert.Equal(DnsCheckCodes.ErrHttpForbidden, del.Args!["error_code"]);
         Assert.StartsWith("_certowl-check-", del.Args["record"]);
     }
 
@@ -292,7 +292,7 @@ public class TencentCloudDnsProviderTests
     {
         var fake = new FakeDnspod { DomainNames = new List<string> { "shop.example.com" } };
         var report = await Svc(fake).CheckDomainAsync("www.shop.example.com", Cred());
-        Assert.Equal("shop.example.com", Step(report, DnsCheckCodes.StepZoneFind)!.Args!["zoneName"]);
+        Assert.Equal("shop.example.com", Step(report, DnsCheckCodes.StepZoneFind)!.Args!["zone_name"]);
     }
 
     // T20: DI registers all three providers; the caller resolves by ProviderType

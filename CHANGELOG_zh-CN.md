@@ -26,6 +26,10 @@
   `dnsAuthConfigId` → `dns_auth_config_id`、同步请求体字段 → `dns_config_ids`）。
   .NET 内部成员名不变，映射发生在序列化层；P2-05 API 定义已同步修正。
   公共 API 调用方需改用 snake_case 字段名。
+- **破坏性变更（线协议）**：检查报告 `args` 字典的键名同样收口为 snake_case
+  （如 `configName` → `config_name`、`errorDetail` → `error_detail`）。供应商
+  SDK 键与供应商请求参数不受影响；界面 i18n 模板与 `api.js` 的读取已在同一次
+  变更中同步更新，P2-05-CE03 已同步修正。
 
 ## [0.3.0] - 2026-12-24
 

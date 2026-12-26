@@ -1,33 +1,33 @@
 {
   "CHECK.CREDENTIAL": {
-    "title": "DNS config \"{configName}\" test",
+    "title": "DNS config \"{config_name}\" test",
     "note": "This only verifies the AK identity and the region; it does not prove DNS operation permissions. Use \"Test\" on a specific domain under Domains to check those."
   },
   "CHECK.DOMAIN": {
     "title": "DNS permission test for {domain}",
-    "titleWithConfig": " (DNS config \"{configName}\")"
+    "titleWithConfig": " (DNS config \"{config_name}\")"
   },
   "ERR.CREDENTIAL": {
-    "detail": "Authentication failed: {errorDetail}",
+    "detail": "Authentication failed: {error_detail}",
     "hintAk": "The AK does not exist or is disabled; check its status under \"My Credentials → Access Keys\" in {provider}.",
     "hintSk": "The AK exists but signature verification failed: the Secret (SK) is wrong or does not pair with this AK."
   },
   "ERR.HTTP": {
-    "detail": "{provider} returned an error ({httpStatus} {providerErrorCode}): {errorDetail}"
+    "detail": "{provider} returned an error ({http_status} {provider_error_code}): {error_detail}"
   },
   "ERR.HTTP_FORBIDDEN": {
-    "detail": "{provider} denied the request ({httpStatus} {providerErrorCode}): {errorDetail}",
+    "detail": "{provider} denied the request ({http_status} {provider_error_code}): {error_detail}",
     "hintAction": "The IAM user lacks the {action} grant.",
     "hint": "The IAM user lacks the grant for this operation.",
     "hintAllResources": "The grant must cover all resources (*); list operations cannot be scoped to a single domain."
   },
   "ERR.HTTP_UNAUTHORIZED": {
-    "detail": "Authentication failed ({httpStatus} {providerErrorCode}): {errorDetail}",
+    "detail": "Authentication failed ({http_status} {provider_error_code}): {error_detail}",
     "hintAk": "The AK does not exist or is disabled; check its status under \"My Credentials → Access Keys\" in {provider}.",
     "hintSk": "The AK exists but signature verification failed: the Secret (SK) is wrong or does not pair with this AK."
   },
   "ERR.NETWORK": {
-    "detail": "Network error ({errorType}): {errorDetail}",
+    "detail": "Network error ({error_type}): {error_detail}",
     "hint": "Check whether this machine can reach {endpoints} (DNS, proxy, firewall)."
   },
   "ERR.REGION_UNSUPPORTED": {
@@ -35,22 +35,22 @@
     "hint": "Use a region ID such as cn-north-4, cn-east-3 or cn-south-1, not a localized name."
   },
   "ERR.NAME_REPEAT": {
-    "detail": "{provider} rejected a duplicate name ({httpStatus} {providerErrorCode}): {errorDetail}"
+    "detail": "{provider} rejected a duplicate name ({http_status} {provider_error_code}): {error_detail}"
   },
   "ERR.STATE": {
-    "detail": "{errorDetail}"
+    "detail": "{error_detail}"
   },
   "ERR.UNKNOWN": {
-    "detail": "{errorType}: {errorDetail}"
+    "detail": "{error_type}: {error_detail}"
   },
   "STEP.AK_AUTH": {
     "label": "AK identity",
     "passed": "AK/SK valid; identity authentication passed.",
-    "passedNote": " (The provider recognized this user, but it lacks the grant to list all zones ({missingAction}), which certificate issuance needs.)"
+    "passedNote": " (The provider recognized this user, but it lacks the grant to list all zones ({missing_action}), which certificate issuance needs.)"
   },
   "STEP.CDN_HTTPS": {
     "label": "Update CDN HTTPS certificate",
-    "passed": "Bound certificate \"{certName}\" on {count} accelerated domain(s): {hosts}.",
+    "passed": "Bound certificate \"{cert_name}\" on {count} accelerated domain(s): {hosts}.",
     "failed": "Some domains failed to update: {failed}."
   },
   "STEP.CDN_MATCH": {
@@ -58,8 +58,8 @@
     "passed": "{matched} CDN accelerated domain(s) fall within the coverage of {domain}: {hosts}. Domains marked * do not have HTTPS on yet — it will be enabled and the hosted certificate bound.",
     "failed": "No CDN accelerated domain to apply this certificate to.",
     "failedReasons": {
-      "no-cdn-domain": "None of the {total} CDN accelerated domain(s) ({cdnHosts}) fall within the coverage of {domain} (a wildcard covers the apex and single-level subdomains only).",
-      "not-running": "The CDN domains within the coverage of {domain} are not in running state: {cdnHosts}."
+      "no-cdn-domain": "None of the {total} CDN accelerated domain(s) ({cdn_hosts}) fall within the coverage of {domain} (a wildcard covers the apex and single-level subdomains only).",
+      "not-running": "The CDN domains within the coverage of {domain} are not in running state: {cdn_hosts}."
     },
     "failedHints": {
       "no-cdn-domain": "The certificate only applies to CDN domains it covers; check that the accelerated domain names match the certificate domain.",
@@ -68,7 +68,7 @@
   },
   "STEP.CERT_DATA": {
     "label": "Certificate data",
-    "passed": "Certificate and private key ready (issued {issuedAt}, expires {expiresAt}).",
+    "passed": "Certificate and private key ready (issued {issued_at}, expires {expires_at}).",
     "failed": "Certificate or private key content is missing in the store; cannot sync."
   },
   "STEP.DNS_CONFIG": {
@@ -83,7 +83,7 @@
   },
   "STEP.RECORD_LIST": {
     "label": "Read record list",
-    "passed": "Records of zone {zoneName} can be read.",
+    "passed": "Records of zone {zone_name} can be read.",
     "passedCount": " {count} records in total."
   },
   "STEP.REGION": {
@@ -93,11 +93,11 @@
   "STEP.SCM_DELETE_OLD": {
     "label": "Delete replaced versions",
     "passed": "Replaced versions deleted ({replaced}).",
-    "failed": "New version imported (id {newId}), but deleting the old one failed; leftovers {leftoverIds} — clean them up in the cloud console."
+    "failed": "New version imported (id {new_id}), but deleting the old one failed; leftovers {leftover_ids} — clean them up in the cloud console."
   },
   "STEP.SCM_IMPORT": {
     "label": "Import new version",
-    "passed": "Imported as \"{certName}\" (id {newId}).",
+    "passed": "Imported as \"{cert_name}\" (id {new_id}).",
     "failed": "Import into cloud hosting failed."
   },
   "STEP.SCM_LIST": {
@@ -122,7 +122,7 @@
   },
   "STEP.ZONE_FIND": {
     "label": "Locate root zone",
-    "passed": "{domain} belongs to zone {zoneName} (ID {zoneId}).",
+    "passed": "{domain} belongs to zone {zone_name} (ID {zone_id}).",
     "failed": "Searched {tried} in region {region}; none has a matching public zone.",
     "failedHint": "Check that this domain is added to {provider} public DNS, and that the AK belongs to the account owning the domain."
   },

@@ -153,7 +153,7 @@ public class CertificateService
             else
             {
                 var failed = report.Steps.FirstOrDefault(s => s.Status == DnsCheckStatus.Failed);
-                var code = failed?.Args != null && failed.Args.TryGetValue("errorCode", out var ec) ? ec : string.Empty;
+                var code = failed?.Args != null && failed.Args.TryGetValue("error_code", out var ec) ? ec : string.Empty;
                 _logger.LogWarning("Renewed certificate id={Id} ({Domain}) auto-sync to hosting failed at {Step} {Code}; the certificate page's sync button can retry", cert.Id, domain.Name, failed?.Code ?? "?", code);
             }
         }

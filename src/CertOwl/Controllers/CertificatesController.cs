@@ -103,7 +103,7 @@ public class CertificatesController : ControllerBase
         foreach (var config in configs)
             reports.Add(await _syncService.SyncToHostingAsync(cert, domain, config));
         foreach (var report in reports)
-            _logger.LogInformation("Certificate id={Id} hosting sync ({ConfigName}) finished, success={Success}", id, report.Args?["configName"], report.Success);
+            _logger.LogInformation("Certificate id={Id} hosting sync ({ConfigName}) finished, success={Success}", id, report.Args?["config_name"], report.Success);
         return Ok(new { code = "SUCCESS", message = "ok", data = DnsCheckReportResponse.FromMany(reports) });
     }
 
@@ -122,7 +122,7 @@ public class CertificatesController : ControllerBase
         foreach (var config in configs)
             reports.Add(await _cdnService.UpdateCdnAsync(cert, domain, config));
         foreach (var report in reports)
-            _logger.LogInformation("Certificate id={Id} CDN update ({ConfigName}) finished, success={Success}", id, report.Args?["configName"], report.Success);
+            _logger.LogInformation("Certificate id={Id} CDN update ({ConfigName}) finished, success={Success}", id, report.Args?["config_name"], report.Success);
         return Ok(new { code = "SUCCESS", message = "ok", data = DnsCheckReportResponse.FromMany(reports) });
     }
 

@@ -136,7 +136,7 @@ public class SyncTests
 
         Assert.True(report.Success);
         Assert.Equal(SyncCodes.SyncHosting, report.Code);
-        Assert.Equal("huaweicloud", report.Args["providerKey"]);
+        Assert.Equal("huaweicloud", report.Args["provider_key"]);
         Assert.Equal(new[] { SyncCodes.StepCertData, DnsCheckCodes.StepRegion, SyncCodes.StepScmList, SyncCodes.StepScmImport, SyncCodes.StepScmDeleteOld },
             report.Steps.Select(s => s.Code).ToArray());
         Assert.All(report.Steps, s => Assert.Equal(DnsCheckStatus.Passed, s.Status));
@@ -189,7 +189,7 @@ public class SyncTests
         Assert.False(report.Success);
         Assert.Equal(SyncCodes.StepCertData, report.Steps[0].Code);
         Assert.Equal(DnsCheckStatus.Failed, report.Steps[0].Status);
-        Assert.Equal(DnsCheckCodes.ErrState, report.Steps[0].Args!["errorCode"]);
+        Assert.Equal(DnsCheckCodes.ErrState, report.Steps[0].Args!["error_code"]);
         Assert.Equal(6, report.Steps.Count);
         Assert.Equal(DnsCheckStatus.Skipped, report.Steps[5].Status);
     }
@@ -208,7 +208,7 @@ public class SyncTests
         var report = await Svc(new FakeScm()).SyncToHostingAsync(Cert(), DomainWith(Config(provider: "aliyun")));
         var step = report.Steps.First(s => s.Code == DnsCheckCodes.StepProvider);
         Assert.Equal(DnsCheckStatus.Failed, step.Status);
-        Assert.Equal("aliyun", step.Args!["providerKey"]);
+        Assert.Equal("aliyun", step.Args!["provider_key"]);
     }
 
     [Fact]
@@ -233,7 +233,7 @@ public class SyncTests
         var report = await Svc(scm).SyncToHostingAsync(Cert(), DomainWith(bound), other);
         Assert.True(report.Success);
         Assert.Equal(8, scm.Used[^1].Id);
-        Assert.Equal("other-ak", report.Args!["configName"]);
+        Assert.Equal("other-ak", report.Args!["config_name"]);
     }
 
     [Fact]
@@ -244,7 +244,7 @@ public class SyncTests
 
         var step = report.Steps.First(s => s.Code == SyncCodes.StepScmList);
         Assert.Equal(DnsCheckStatus.Failed, step.Status);
-        Assert.Equal(DnsCheckCodes.ErrHttpForbidden, step.Args!["errorCode"]);
+        Assert.Equal(DnsCheckCodes.ErrHttpForbidden, step.Args!["error_code"]);
         Assert.Equal("scm:cert:list", step.Args["action"]);
         Assert.Equal(DnsCheckStatus.Skipped, report.Steps.First(s => s.Code == SyncCodes.StepScmImport).Status);
     }
@@ -274,8 +274,8 @@ public class SyncTests
         Assert.Equal(DnsCheckStatus.Passed, report.Steps.First(s => s.Code == SyncCodes.StepScmImport).Status);
         var del = report.Steps.First(s => s.Code == SyncCodes.StepScmDeleteOld);
         Assert.Equal(DnsCheckStatus.Failed, del.Status);
-        Assert.Equal("old-1", del.Args!["leftoverIds"]);
-        Assert.Equal("new-1", del.Args["newId"]);
+        Assert.Equal("old-1", del.Args!["leftover_ids"]);
+        Assert.Equal("new-1", del.Args["new_id"]);
         Assert.False(report.Success);
     }
 

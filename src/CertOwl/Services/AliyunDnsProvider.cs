@@ -129,7 +129,7 @@ public class AliyunDnsProvider : IDnsProvider
                 var (code, args) = DescribeError(e, null, "alidns:DescribeDomains");
                 if (code == DnsCheckCodes.ErrHttpForbidden)
                     steps.Add(new DnsCheckStep(DnsCheckCodes.StepAkAuth, DnsCheckStatus.Passed,
-                        new Dictionary<string, string> { ["provider"] = ProviderName, ["missingAction"] = "alidns:DescribeDomains" }));
+                        new Dictionary<string, string> { ["provider"] = ProviderName, ["missing_action"] = "alidns:DescribeDomains" }));
                 else
                     steps.Add(new DnsCheckStep(DnsCheckCodes.StepAkAuth, DnsCheckStatus.Failed, args));
             }
@@ -173,8 +173,8 @@ public class AliyunDnsProvider : IDnsProvider
             steps.Add(new DnsCheckStep(DnsCheckCodes.StepZoneFind, DnsCheckStatus.Passed, new Dictionary<string, string>
             {
                 ["domain"] = domain,
-                ["zoneName"] = zone,
-                ["zoneId"] = zone,
+                ["zone_name"] = zone,
+                ["zone_id"] = zone,
             }));
 
             // 2. list records (a failure here does not block per-row add/delete; keep going so one run lists every missing grant)
@@ -186,7 +186,7 @@ public class AliyunDnsProvider : IDnsProvider
                     PageSize = 1,
                     PageNumber = 1,
                 });
-                var args = new Dictionary<string, string> { ["zoneName"] = zone };
+                var args = new Dictionary<string, string> { ["zone_name"] = zone };
                 if ((list.TotalCount ?? 0) > 0)
                     args["count"] = (list.TotalCount ?? 0).ToString();
                 steps.Add(new DnsCheckStep(DnsCheckCodes.StepRecordList, DnsCheckStatus.Passed, args));
@@ -380,7 +380,7 @@ public class AliyunDnsProvider : IDnsProvider
     /// <param name="region">Unused for Alidns (central endpoint); kept for the shared shape.</param>
     /// <param name="expectedAction">The grant this step needs.</param>
     /// <param name="netEndpoints">Endpoints for the network hint.</param>
-    /// <returns>Error code and args (args also carry <c>errorCode</c> so they merge into a failed step directly).</returns>
+    /// <returns>Error code and args (args also carry <c>error_code</c> so they merge into a failed step directly).</returns>
     public static (string Code, Dictionary<string, string> Args) DescribeError(
         Exception e, string? region, string? expectedAction, string? netEndpoints = null)
     {
@@ -390,9 +390,9 @@ public class AliyunDnsProvider : IDnsProvider
                 || (s.ErrorCode?.StartsWith("Forbidden.", StringComparison.OrdinalIgnoreCase) ?? false):
                 {
                     var args = CommonArgs(DnsCheckCodes.ErrHttpForbidden);
-                    args["providerErrorCode"] = s.ErrorCode ?? string.Empty;
-                    args["errorDetail"] = Clip(s.ErrorMessage);
-                    args["requestId"] = s.RequestId ?? string.Empty;
+                    args["provider_error_code"] = s.ErrorCode ?? string.Empty;
+                    args["error_detail"] = Clip(s.ErrorMessage);
+                    args["request_id"] = s.RequestId ?? string.Empty;
                     if (expectedAction != null)
                         args["action"] = expectedAction;
                     return (DnsCheckCodes.ErrHttpForbidden, args);
@@ -401,18 +401,18 @@ public class AliyunDnsProvider : IDnsProvider
                 || (s.ErrorCode?.StartsWith("InvalidAccessKeyId", StringComparison.OrdinalIgnoreCase) ?? false):
                 {
                     var args = CommonArgs(DnsCheckCodes.ErrCredential);
-                    args["providerErrorCode"] = s.ErrorCode ?? string.Empty;
-                    args["errorDetail"] = Clip(s.ErrorMessage);
-                    args["requestId"] = s.RequestId ?? string.Empty;
+                    args["provider_error_code"] = s.ErrorCode ?? string.Empty;
+                    args["error_detail"] = Clip(s.ErrorMessage);
+                    args["request_id"] = s.RequestId ?? string.Empty;
                     args["cause"] = s.ErrorCode == "SignatureDoesNotMatch" ? "sk" : "ak";
                     return (DnsCheckCodes.ErrCredential, args);
                 }
             case ServerException s:
                 {
                     var args = CommonArgs(DnsCheckCodes.ErrHttp);
-                    args["providerErrorCode"] = s.ErrorCode ?? string.Empty;
-                    args["errorDetail"] = Clip(s.ErrorMessage);
-                    args["requestId"] = s.RequestId ?? string.Empty;
+                    args["provider_error_code"] = s.ErrorCode ?? string.Empty;
+                    args["error_detail"] = Clip(s.ErrorMessage);
+                    args["request_id"] = s.RequestId ?? string.Empty;
                     return (DnsCheckCodes.ErrHttp, args);
                 }
             case ClientException c when c.ErrorCode is "SDK.ServerUnreachable" or "SDK.HttpError"
@@ -420,52 +420,52 @@ public class AliyunDnsProvider : IDnsProvider
                 || (c.ErrorCode?.Contains("Timeout", StringComparison.OrdinalIgnoreCase) ?? false):
                 {
                     var args = CommonArgs(DnsCheckCodes.ErrNetwork);
-                    args["providerErrorCode"] = c.ErrorCode ?? string.Empty;
-                    args["errorDetail"] = Clip(c.ErrorMessage);
+                    args["provider_error_code"] = c.ErrorCode ?? string.Empty;
+                    args["error_detail"] = Clip(c.ErrorMessage);
                     args["endpoints"] = netEndpoints ?? NetEndpoints;
                     return (DnsCheckCodes.ErrNetwork, args);
                 }
             case ClientException c when c.ErrorCode is "SignatureDoesNotMatch":
                 {
                     var args = CommonArgs(DnsCheckCodes.ErrCredential);
-                    args["providerErrorCode"] = c.ErrorCode;
-                    args["errorDetail"] = Clip(c.ErrorMessage);
+                    args["provider_error_code"] = c.ErrorCode;
+                    args["error_detail"] = Clip(c.ErrorMessage);
                     args["cause"] = "sk";
                     return (DnsCheckCodes.ErrCredential, args);
                 }
             case ClientException c when c.ErrorCode is "InvalidRegionId" or "InvalidRegionId.NotFound":
                 {
                     var args = CommonArgs(DnsCheckCodes.ErrRegionUnsupported);
-                    args["providerErrorCode"] = c.ErrorCode;
+                    args["provider_error_code"] = c.ErrorCode;
                     args["region"] = string.IsNullOrWhiteSpace(region) ? ProfileRegion : region;
                     return (DnsCheckCodes.ErrRegionUnsupported, args);
                 }
             case ClientException c:
                 {
                     var args = CommonArgs(DnsCheckCodes.ErrUnknown);
-                    args["providerErrorCode"] = c.ErrorCode ?? string.Empty;
-                    args["errorDetail"] = Clip(c.ErrorMessage);
-                    args["requestId"] = c.RequestId ?? string.Empty;
+                    args["provider_error_code"] = c.ErrorCode ?? string.Empty;
+                    args["error_detail"] = Clip(c.ErrorMessage);
+                    args["request_id"] = c.RequestId ?? string.Empty;
                     return (DnsCheckCodes.ErrUnknown, args);
                 }
             case InvalidOperationException:
                 {
                     var args = CommonArgs(DnsCheckCodes.ErrState);
-                    args["errorDetail"] = e.Message;
+                    args["error_detail"] = e.Message;
                     return (DnsCheckCodes.ErrState, args);
                 }
             default:
                 {
                     var args = CommonArgs(DnsCheckCodes.ErrUnknown);
-                    args["errorType"] = e.GetType().Name;
-                    args["errorDetail"] = Clip(e.Message);
+                    args["error_type"] = e.GetType().Name;
+                    args["error_detail"] = Clip(e.Message);
                     return (DnsCheckCodes.ErrUnknown, args);
                 }
         }
     }
 
     private static Dictionary<string, string> CommonArgs(string code) =>
-        new() { ["errorCode"] = code, ["provider"] = ProviderName };
+        new() { ["error_code"] = code, ["provider"] = ProviderName };
 
     private static string Clip(string? message)
     {

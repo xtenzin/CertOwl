@@ -121,7 +121,7 @@ public class TencentCloudDnsProvider : IDnsProvider
             var (code, args) = DescribeError(e, null, "dnspod:DescribeDomainList");
             if (code == DnsCheckCodes.ErrHttpForbidden)
                 steps.Add(new DnsCheckStep(DnsCheckCodes.StepAkAuth, DnsCheckStatus.Passed,
-                    new Dictionary<string, string> { ["provider"] = ProviderName, ["missingAction"] = "dnspod:DescribeDomainList" }));
+                    new Dictionary<string, string> { ["provider"] = ProviderName, ["missing_action"] = "dnspod:DescribeDomainList" }));
             else
                 steps.Add(new DnsCheckStep(DnsCheckCodes.StepAkAuth, DnsCheckStatus.Failed, args));
         }
@@ -162,15 +162,15 @@ public class TencentCloudDnsProvider : IDnsProvider
         steps.Add(new DnsCheckStep(DnsCheckCodes.StepZoneFind, DnsCheckStatus.Passed, new Dictionary<string, string>
         {
             ["domain"] = domain,
-            ["zoneName"] = zone,
-            ["zoneId"] = zone,
+            ["zone_name"] = zone,
+            ["zone_id"] = zone,
         }));
 
         // 2. list records (a failure here does not block per-row add/delete; keep going so one run lists every missing grant)
         try
         {
             var list = await Send<DescribeRecordListResponse>(credential, new DescribeRecordListRequest { Domain = zone, Limit = 1, Offset = 0 }, ct);
-            var args = new Dictionary<string, string> { ["zoneName"] = zone };
+            var args = new Dictionary<string, string> { ["zone_name"] = zone };
             var total = list.RecordCountInfo?.TotalCount;
             if (total > 0)
                 args["count"] = total.ToString();
@@ -390,7 +390,7 @@ public class TencentCloudDnsProvider : IDnsProvider
     /// <param name="region">Unused for DNSPod (global endpoint); kept for the shared shape.</param>
     /// <param name="expectedAction">The grant this step needs.</param>
     /// <param name="netEndpoints">Endpoints for the network hint.</param>
-    /// <returns>Error code and args (args also carry <c>errorCode</c> so they merge into a failed step directly).</returns>
+    /// <returns>Error code and args (args also carry <c>error_code</c> so they merge into a failed step directly).</returns>
     public static (string Code, Dictionary<string, string> Args) DescribeError(
         Exception e, string? region, string? expectedAction, string? netEndpoints = null)
     {
@@ -401,9 +401,9 @@ public class TencentCloudDnsProvider : IDnsProvider
                 || code.Equals("AuthFailure.SignatureExpire", StringComparison.OrdinalIgnoreCase))
             {
                 var args = CommonArgs(DnsCheckCodes.ErrCredential);
-                args["providerErrorCode"] = code;
-                args["errorDetail"] = Clip(t.Message);
-                args["requestId"] = t.RequestId ?? string.Empty;
+                args["provider_error_code"] = code;
+                args["error_detail"] = Clip(t.Message);
+                args["request_id"] = t.RequestId ?? string.Empty;
                 args["cause"] = "sk";
                 return (DnsCheckCodes.ErrCredential, args);
             }
@@ -411,9 +411,9 @@ public class TencentCloudDnsProvider : IDnsProvider
                 || code.Equals("AuthFailure.InvalidSecretId", StringComparison.OrdinalIgnoreCase))
             {
                 var args = CommonArgs(DnsCheckCodes.ErrCredential);
-                args["providerErrorCode"] = code;
-                args["errorDetail"] = Clip(t.Message);
-                args["requestId"] = t.RequestId ?? string.Empty;
+                args["provider_error_code"] = code;
+                args["error_detail"] = Clip(t.Message);
+                args["request_id"] = t.RequestId ?? string.Empty;
                 args["cause"] = "ak";
                 return (DnsCheckCodes.ErrCredential, args);
             }
@@ -422,9 +422,9 @@ public class TencentCloudDnsProvider : IDnsProvider
                 || code.Equals("AccessDenied", StringComparison.OrdinalIgnoreCase))
             {
                 var args = CommonArgs(DnsCheckCodes.ErrHttpForbidden);
-                args["providerErrorCode"] = code;
-                args["errorDetail"] = Clip(t.Message);
-                args["requestId"] = t.RequestId ?? string.Empty;
+                args["provider_error_code"] = code;
+                args["error_detail"] = Clip(t.Message);
+                args["request_id"] = t.RequestId ?? string.Empty;
                 if (expectedAction != null)
                     args["action"] = expectedAction;
                 return (DnsCheckCodes.ErrHttpForbidden, args);
@@ -433,42 +433,42 @@ public class TencentCloudDnsProvider : IDnsProvider
                 || (string.IsNullOrEmpty(code) && e.InnerException != null))
             {
                 var args = CommonArgs(DnsCheckCodes.ErrNetwork);
-                args["providerErrorCode"] = code;
-                args["errorDetail"] = Clip(t.Message);
+                args["provider_error_code"] = code;
+                args["error_detail"] = Clip(t.Message);
                 args["endpoints"] = netEndpoints ?? NetEndpoints;
                 return (DnsCheckCodes.ErrNetwork, args);
             }
             {
                 var args = CommonArgs(DnsCheckCodes.ErrHttp);
-                args["providerErrorCode"] = code;
-                args["errorDetail"] = Clip(t.Message);
-                args["requestId"] = t.RequestId ?? string.Empty;
+                args["provider_error_code"] = code;
+                args["error_detail"] = Clip(t.Message);
+                args["request_id"] = t.RequestId ?? string.Empty;
                 return (DnsCheckCodes.ErrHttp, args);
             }
         }
         if (e is InvalidOperationException)
         {
             var args = CommonArgs(DnsCheckCodes.ErrState);
-            args["errorDetail"] = e.Message;
+            args["error_detail"] = e.Message;
             return (DnsCheckCodes.ErrState, args);
         }
         if (e.InnerException is System.Net.Http.HttpRequestException or System.Net.Sockets.SocketException)
         {
             var args = CommonArgs(DnsCheckCodes.ErrNetwork);
-            args["errorDetail"] = Clip(e.Message);
+            args["error_detail"] = Clip(e.Message);
             args["endpoints"] = netEndpoints ?? NetEndpoints;
             return (DnsCheckCodes.ErrNetwork, args);
         }
         {
             var args = CommonArgs(DnsCheckCodes.ErrUnknown);
-            args["errorType"] = e.GetType().Name;
-            args["errorDetail"] = Clip(e.Message);
+            args["error_type"] = e.GetType().Name;
+            args["error_detail"] = Clip(e.Message);
             return (DnsCheckCodes.ErrUnknown, args);
         }
     }
 
     private static Dictionary<string, string> CommonArgs(string code) =>
-        new() { ["errorCode"] = code, ["provider"] = ProviderName };
+        new() { ["error_code"] = code, ["provider"] = ProviderName };
 
     private static string Clip(string? message)
     {

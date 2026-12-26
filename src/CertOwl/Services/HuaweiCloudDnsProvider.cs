@@ -114,7 +114,7 @@ public class HuaweiCloudDnsProvider : IDnsProvider
             catch (ServiceResponseException e) when (e.HttpStatusCode == 403)
             {
                 steps.Add(new DnsCheckStep(DnsCheckCodes.StepAkAuth, DnsCheckStatus.Passed,
-                    new Dictionary<string, string> { ["provider"] = ProviderName, ["missingAction"] = "dns:zone:list" }));
+                    new Dictionary<string, string> { ["provider"] = ProviderName, ["missing_action"] = "dns:zone:list" }));
             }
             catch (Exception e)
             {
@@ -168,8 +168,8 @@ public class HuaweiCloudDnsProvider : IDnsProvider
             steps.Add(new DnsCheckStep(DnsCheckCodes.StepZoneFind, DnsCheckStatus.Passed, new Dictionary<string, string>
             {
                 ["domain"] = domain,
-                ["zoneName"] = zone.Name,
-                ["zoneId"] = zone.Id,
+                ["zone_name"] = zone.Name,
+                ["zone_id"] = zone.Id,
             }));
 
             // 2. List record sets (a failure here does not block create/delete by id; keep going so one run lists every missing grant)
@@ -177,7 +177,7 @@ public class HuaweiCloudDnsProvider : IDnsProvider
             {
                 var list = client.ListRecordSetsByZone(new ListRecordSetsByZoneRequest { ZoneId = zone.Id, Limit = 1 });
                 var total = list.Metadata?.TotalCount;
-                var args = new Dictionary<string, string> { ["zoneName"] = zone.Name };
+                var args = new Dictionary<string, string> { ["zone_name"] = zone.Name };
                 if (total.HasValue)
                     args["count"] = total.Value.ToString();
                 steps.Add(new DnsCheckStep(DnsCheckCodes.StepRecordList, DnsCheckStatus.Passed, args));
@@ -417,7 +417,7 @@ public class HuaweiCloudDnsProvider : IDnsProvider
     /// <param name="e">Exception.</param>
     /// <param name="region">Region (used for the network hint endpoints).</param>
     /// <param name="expectedAction">The grant this step needs; used when the 403 message carries no action.</param>
-    /// <returns>Error code and args (the args also carry <c>errorCode</c> so they can be merged into a failed step directly).</returns>
+    /// <returns>Error code and args (the args also carry <c>error_code</c> so they can be merged into a failed step directly).</returns>
     public static (string Code, Dictionary<string, string> Args) DescribeError(Exception e, string? region, string? expectedAction, string? netEndpoints = null)
     {
         region = region?.Trim();
@@ -426,39 +426,39 @@ public class HuaweiCloudDnsProvider : IDnsProvider
             case ServiceResponseException s when s.HttpStatusCode == 403:
                 {
                     var args = CommonArgs(DnsCheckCodes.ErrHttpForbidden);
-                    args["httpStatus"] = s.HttpStatusCode.ToString();
-                    args["providerErrorCode"] = s.ErrorCode ?? string.Empty;
-                    args["errorDetail"] = Clip(s.ErrorMsg ?? s.Message);
+                    args["http_status"] = s.HttpStatusCode.ToString();
+                    args["provider_error_code"] = s.ErrorCode ?? string.Empty;
+                    args["error_detail"] = Clip(s.ErrorMsg ?? s.Message);
                     var m = DeniedAction.Match(s.ErrorMsg ?? s.Message ?? string.Empty);
                     var action = m.Success ? m.Groups["action"].Value : expectedAction;
                     if (action != null)
                         args["action"] = action;
                     if (m.Success && m.Groups["resource"].Value.EndsWith(":zone:*", StringComparison.Ordinal))
-                        args["scopeAll"] = "true";
+                        args["scope_all"] = "true";
                     return (DnsCheckCodes.ErrHttpForbidden, args);
                 }
             case ServiceResponseException s when s.HttpStatusCode == 401:
                 {
                     var args = CommonArgs(DnsCheckCodes.ErrHttpUnauthorized);
-                    args["httpStatus"] = s.HttpStatusCode.ToString();
-                    args["providerErrorCode"] = s.ErrorCode ?? string.Empty;
-                    args["errorDetail"] = Clip(s.ErrorMsg ?? s.Message);
+                    args["http_status"] = s.HttpStatusCode.ToString();
+                    args["provider_error_code"] = s.ErrorCode ?? string.Empty;
+                    args["error_detail"] = Clip(s.ErrorMsg ?? s.Message);
                     args["cause"] = AuthCause(s.ErrorMsg ?? s.Message);
                     return (DnsCheckCodes.ErrHttpUnauthorized, args);
                 }
             case ServiceResponseException s:
                 {
                     var args = CommonArgs(DnsCheckCodes.ErrHttp);
-                    args["httpStatus"] = s.HttpStatusCode.ToString();
-                    args["providerErrorCode"] = s.ErrorCode ?? string.Empty;
-                    args["errorDetail"] = Clip(s.ErrorMsg ?? s.Message);
+                    args["http_status"] = s.HttpStatusCode.ToString();
+                    args["provider_error_code"] = s.ErrorCode ?? string.Empty;
+                    args["error_detail"] = Clip(s.ErrorMsg ?? s.Message);
                     return (DnsCheckCodes.ErrHttp, args);
                 }
             case RequestTimeoutException or ConnectionException or HttpRequestException or TaskCanceledException:
                 {
                     var args = CommonArgs(DnsCheckCodes.ErrNetwork);
-                    args["errorType"] = e.GetType().Name;
-                    args["errorDetail"] = Clip(e.Message);
+                    args["error_type"] = e.GetType().Name;
+                    args["error_detail"] = Clip(e.Message);
                     // which hosts to open in the server's egress firewall; callers pass the endpoints they actually call
                     args["endpoints"] = netEndpoints ?? $"dns.{region}.myhuaweicloud.com, iam.{region}.myhuaweicloud.com";
                     return (DnsCheckCodes.ErrNetwork, args);
@@ -467,7 +467,7 @@ public class HuaweiCloudDnsProvider : IDnsProvider
                                    || e.Message.Contains("Unauthorized", StringComparison.OrdinalIgnoreCase):
                 {
                     var args = CommonArgs(DnsCheckCodes.ErrCredential);
-                    args["errorDetail"] = Clip(e.Message);
+                    args["error_detail"] = Clip(e.Message);
                     args["cause"] = AuthCause(e.Message);
                     return (DnsCheckCodes.ErrCredential, args);
                 }
@@ -480,21 +480,21 @@ public class HuaweiCloudDnsProvider : IDnsProvider
             case InvalidOperationException:
                 {
                     var args = CommonArgs(DnsCheckCodes.ErrState);
-                    args["errorDetail"] = e.Message;
+                    args["error_detail"] = e.Message;
                     return (DnsCheckCodes.ErrState, args);
                 }
             default:
                 {
                     var args = CommonArgs(DnsCheckCodes.ErrUnknown);
-                    args["errorType"] = e.GetType().Name;
-                    args["errorDetail"] = Clip(e.Message);
+                    args["error_type"] = e.GetType().Name;
+                    args["error_detail"] = Clip(e.Message);
                     return (DnsCheckCodes.ErrUnknown, args);
                 }
         }
     }
 
     private static Dictionary<string, string> CommonArgs(string code) =>
-        new() { ["errorCode"] = code, ["provider"] = ProviderName };
+        new() { ["error_code"] = code, ["provider"] = ProviderName };
 
     private static string AuthCause(string? message) =>
         message != null && message.Contains("signature failed", StringComparison.OrdinalIgnoreCase) ? "sk" : "ak";

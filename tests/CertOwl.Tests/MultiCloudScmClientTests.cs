@@ -187,7 +187,7 @@ public class MultiCloudScmClientTests
         });
         var (code, args) = AliyunCasScmClient.DescribeErrorStatic(ex, "yundun-cert:UploadUserCertificate");
         Assert.Equal(DnsCheckCodes.ErrNameRepeat, code);
-        Assert.Equal("NameRepeat", args["providerErrorCode"]);
+        Assert.Equal("NameRepeat", args["provider_error_code"]);
     }
 
     // C7: Tea ak/sk errors map to ERR.CREDENTIAL with cause
@@ -226,7 +226,7 @@ public class MultiCloudScmClientTests
         });
         var (code, args) = AliyunCasScmClient.DescribeErrorStatic(ex, null);
         Assert.Equal(DnsCheckCodes.ErrHttp, code);
-        Assert.Equal("InvalidParameter", args["providerErrorCode"]);
+        Assert.Equal("InvalidParameter", args["provider_error_code"]);
     }
 
     // ---------- Tencent Cloud SSL ----------

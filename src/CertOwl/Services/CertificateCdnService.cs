@@ -62,8 +62,8 @@ public class CertificateCdnService
         var args = new Dictionary<string, string>
         {
             ["domain"] = domain.Name,
-            ["certName"] = certName,
-            ["certId"] = cert.Id.ToString(),
+            ["cert_name"] = certName,
+            ["cert_id"] = cert.Id.ToString(),
         };
         var steps = new List<DnsCheckStep>();
         void SkipCdnRest() =>
@@ -79,15 +79,15 @@ public class CertificateCdnService
         }
         // the report args carry the config and the provider so the dialog wording can follow
         // the actual cloud, and a multi-target answer can tell the reports apart
-        args["configName"] = string.IsNullOrWhiteSpace(config.Name) ? $"#{config.Id}" : config.Name;
-        args["providerKey"] = config.ProviderType;
+        args["config_name"] = string.IsNullOrWhiteSpace(config.Name) ? $"#{config.Id}" : config.Name;
+        args["provider_key"] = config.ProviderType;
         args["provider"] = DnsProviderRegistry.GetDisplayName(config.ProviderType);
         var cdn = _clients.FirstOrDefault(c => string.Equals(c.ProviderType, config.ProviderType, StringComparison.OrdinalIgnoreCase));
         if (cdn == null)
         {
             steps.Add(new DnsCheckStep(DnsCheckCodes.StepProvider, DnsCheckStatus.Failed, new Dictionary<string, string>
             {
-                ["providerKey"] = config.ProviderType,
+                ["provider_key"] = config.ProviderType,
                 ["provider"] = args["provider"],
             }));
             SkipCdnRest();
@@ -99,7 +99,7 @@ public class CertificateCdnService
         {
             // hosting must succeed first: this CDN binds hosted certificates by name, and the
             // binding call also requires the hosting certificate id (Huawei CDN.0001, live-
-            // verified) — the import step of a successful sync always reports it as newId
+            // verified) — the import step of a successful sync always reports it as new_id
             var hosting = await _sync.SyncToHostingAsync(cert, domain, config, ct);
             steps.AddRange(hosting.Steps);
             if (!hosting.Success)
@@ -110,7 +110,7 @@ public class CertificateCdnService
             }
             scmCertId = hosting.Steps
                 .FirstOrDefault(s => s.Code == SyncCodes.StepScmImport && s.Status == DnsCheckStatus.Passed)?
-                .Args is { } importArgs && importArgs.TryGetValue("newId", out var nid) ? nid : string.Empty;
+                .Args is { } importArgs && importArgs.TryGetValue("new_id", out var nid) ? nid : string.Empty;
         }
         else
         {
@@ -127,11 +127,11 @@ public class CertificateCdnService
         {
             var raw = await cdn.QueryDomainsAsync(config, ct);
             var covered = raw.Where(h => HostCoveredBy(domain.Name, h.Domain)).ToList();
-            var matchArgs = new Dictionary<string, string> { ["certName"] = certName, ["domain"] = domain.Name, ["total"] = raw.Count.ToString() };
+            var matchArgs = new Dictionary<string, string> { ["cert_name"] = certName, ["domain"] = domain.Name, ["total"] = raw.Count.ToString() };
             if (covered.Count == 0)
             {
                 matchArgs["reason"] = "no-cdn-domain";
-                matchArgs["cdnHosts"] = string.Join(", ", raw.Take(5).Select(h => $"{h.Domain}({h.Status})")) + (raw.Count > 5 ? $" … ({raw.Count})" : string.Empty);
+                matchArgs["cdn_hosts"] = string.Join(", ", raw.Take(5).Select(h => $"{h.Domain}({h.Status})")) + (raw.Count > 5 ? $" … ({raw.Count})" : string.Empty);
                 steps.Add(new DnsCheckStep(SyncCodes.StepCdnMatch, DnsCheckStatus.Failed, matchArgs));
                 steps.Add(new DnsCheckStep(SyncCodes.StepCdnHttps, DnsCheckStatus.Skipped));
                 return new DnsCheckReport(SyncCodes.SyncCdn, steps, args);
@@ -142,7 +142,7 @@ public class CertificateCdnService
             if (running.Count == 0)
             {
                 matchArgs["reason"] = "not-running";
-                matchArgs["cdnHosts"] = string.Join(", ", covered.Select(h => $"{h.Domain}({h.Status})"));
+                matchArgs["cdn_hosts"] = string.Join(", ", covered.Select(h => $"{h.Domain}({h.Status})"));
                 steps.Add(new DnsCheckStep(SyncCodes.StepCdnMatch, DnsCheckStatus.Failed, matchArgs));
                 steps.Add(new DnsCheckStep(SyncCodes.StepCdnHttps, DnsCheckStatus.Skipped));
                 return new DnsCheckReport(SyncCodes.SyncCdn, steps, args);
@@ -181,7 +181,7 @@ public class CertificateCdnService
                 var failArgs = new Dictionary<string, string>
                 {
                     ["failed"] = string.Join("; ", failures.Select(f => $"{f.Domain}: {(string.IsNullOrWhiteSpace(f.Reason) ? f.Status : f.Reason)}")),
-                    ["certName"] = certName,
+                    ["cert_name"] = certName,
                 };
                 steps.Add(new DnsCheckStep(SyncCodes.StepCdnHttps, DnsCheckStatus.Failed, failArgs));
             }
