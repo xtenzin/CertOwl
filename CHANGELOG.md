@@ -6,7 +6,7 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project
 adheres to [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [0.3.1] - 2026-12-26
 
 ### Added
 
@@ -22,14 +22,14 @@ adheres to [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
-- **Breaking (wire protocol):** all JSON request and response field names now
+- **Corrective (wire protocol):** all JSON request and response field names now
   follow the snake_case wire convention mandated by the P1 standards (e.g.
   `providerType` becomes `provider_type`, `dnsAuthConfigId` becomes
   `dns_auth_config_id`, the sync request body field becomes `dns_config_ids`).
   .NET member names are unchanged; the mapping happens at serialization. The
   P2-05 API definition was corrected to match. Callers of the public API must
   adopt the snake_case names.
-- **Breaking (wire protocol):** check-report `args` dictionary keys now also
+- **Corrective (wire protocol):** check-report `args` dictionary keys now also
   follow the snake_case wire convention (e.g. `configName` becomes
   `config_name`, `errorDetail` becomes `error_detail`). Vendor SDK keys and
   vendor request parameters are untouched; the UI's i18n templates and
@@ -154,3 +154,4 @@ adheres to [Semantic Versioning](https://semver.org/).
 [0.1.0]: https://github.com/xtenzin/CertOwl/compare/4b26205...v0.1.0
 [0.2.0]: https://github.com/xtenzin/CertOwl/compare/v0.1.0...v0.2.0
 [0.3.0]: https://github.com/xtenzin/CertOwl/compare/v0.2.0...v0.3.0
+[0.3.1]: https://github.com/xtenzin/CertOwl/compare/v0.3.0...v0.3.1

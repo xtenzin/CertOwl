@@ -8,7 +8,7 @@
 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循
 [语义化版本](https://semver.org/lang/zh-CN/)。
 
-## [未发布]
+## [0.3.1] - 2026-12-26
 
 ### 新增
 
@@ -21,12 +21,12 @@
 
 ### 变更
 
-- **破坏性变更（线协议）**：所有 JSON 请求与响应字段名统一收口为
+- **修正（线协议）**：所有 JSON 请求与响应字段名统一收口为
   P1 标准要求的 snake_case 线协议命名（如 `providerType` → `provider_type`、
   `dnsAuthConfigId` → `dns_auth_config_id`、同步请求体字段 → `dns_config_ids`）。
   .NET 内部成员名不变，映射发生在序列化层；P2-05 API 定义已同步修正。
   公共 API 调用方需改用 snake_case 字段名。
-- **破坏性变更（线协议）**：检查报告 `args` 字典的键名同样收口为 snake_case
+- **修正（线协议）**：检查报告 `args` 字典的键名同样收口为 snake_case
   （如 `configName` → `config_name`、`errorDetail` → `error_detail`）。供应商
   SDK 键与供应商请求参数不受影响；界面 i18n 模板与 `api.js` 的读取已在同一次
   变更中同步更新，P2-05-CE03 已同步修正。
@@ -127,3 +127,4 @@
 [0.1.0]: https://github.com/xtenzin/CertOwl/compare/4b26205...v0.1.0
 [0.2.0]: https://github.com/xtenzin/CertOwl/compare/v0.1.0...v0.2.0
 [0.3.0]: https://github.com/xtenzin/CertOwl/compare/v0.2.0...v0.3.0
+[0.3.1]: https://github.com/xtenzin/CertOwl/compare/v0.3.0...v0.3.1
