@@ -40,6 +40,9 @@ services:
       Issuance__CertDirRoot: "/data/certs"
       Issuance__Staging: "${STAGING_CA:-false}"
       Issuance__DnsPropagationSeconds: "${DNS_PROPAGATION_SECONDS:-20}"
+      # 凭证加密密钥：随机 16 字节中段密钥段的 base64，与随库存放的随机首尾字节合成 32 字节 AES-256 密钥；
+      # 未设置时应用拒绝启动（fail fast），避免凭证以明文落库
+      Security__CredentialKey: "${CERTOWL_CREDENTIAL_KEY:?请先在 deploy/.env 设置 CERTOWL_CREDENTIAL_KEY}"
     volumes:
       # 相对本 compose 文件所在目录挂载，数据落在 ./data
       - ./data:/data

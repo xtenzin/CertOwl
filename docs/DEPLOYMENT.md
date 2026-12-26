@@ -38,6 +38,7 @@ Then open `http://<host>:18090/ui` and log in with the `CERTOWL_API_KEY` from `.
 | Variable | Purpose | Default |
 | --- | --- | --- |
 | `CERTOWL_API_KEY` | Required. API/UI login key(s); comma-separated for several. compose fails with an error when unset | none |
+| `CERTOWL_CREDENTIAL_KEY` | Required. Base64 of a random 16-byte middle key segment; together with the random per-record prefix/suffix stored beside the ciphertext it forms the 32-byte AES-256 key that encrypts DNS credential secrets at rest. The app refuses to start when unset. Generate with `openssl rand -base64 16`. Losing the key makes stored secrets unrecoverable (re-enter the cloud credentials); changing it makes existing ciphertext undecryptable — keep a backup together with `.env` | none |
 | `STAGING_CA` | `true` uses the Let's Encrypt staging authority (certs not trusted by browsers, no production quota consumed); `false` issues real production certificates. The example defaults to `true`; production deployments must explicitly set `false` | `false` (compose fallback) |
 | `DNS_PROPAGATION_SECONDS` | Seconds to wait after the DNS TXT record is written | `20` |
 | `CONTAINER_NAME` | Container name; on shared servers include an account tag for parallel deployments | `certowl` |

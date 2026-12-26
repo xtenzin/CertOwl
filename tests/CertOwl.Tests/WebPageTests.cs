@@ -40,12 +40,14 @@ public class WebPageTests : System.IDisposable
         {
             ["ApiKey:Keys"] = "your-api-key-here"
         });
+        builder.Configuration.AddInMemoryCollection(new Dictionary<string, string> { ["Security:CredentialKey"] = "AAECAwQFBgcICQoLDA0ODw==" });
 
         builder.Services.AddDbContext<AppDbContext>(options =>
             options.UseSqlite(_sqlite.ConnString));
 
         builder.Services.AddControllersWithViews()
             .AddJsonOptions(o => o.JsonSerializerOptions.PropertyNamingPolicy = System.Text.Json.JsonNamingPolicy.SnakeCaseLower);
+        builder.Services.AddSingleton<CertOwl.Services.ISecretCipher, CertOwl.Services.SecretCipher>();
         builder.Services.AddRazorPages();
         builder.Services.AddSingleton<ILogger<ApiKeyAuthenticationMiddleware>, NullLogger<ApiKeyAuthenticationMiddleware>>();
         builder.Services.AddScoped<CertOwl.Services.IIssuer, CertOwl.Services.CertesIssuer>();
@@ -103,7 +105,7 @@ public class WebPageTests : System.IDisposable
     {
         using var scope = _app.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-        var config = new DnsAuthConfig { Name = "种子配置甲", ProviderType = "huaweicloud", AccessKeyId = "HPUAXXXX2012345678TM", AccessKeySecret = "SECRET-SK-VALUE-XYZ", Region = "cn-north-4" };
+        var config = new DnsAuthConfig { Name = "种子配置甲", ProviderType = "huaweicloud", AccessKeyId = "HPUAXXXX2012345678TM", AccessKeySecret = TestCredentialKey.Cipher.Encrypt("SECRET-SK-VALUE-XYZ"), Region = "cn-north-4" };
         db.DnsAuthConfigs.Add(config);
         db.SaveChanges();
         var domain = new Domain { Name = "*.web-test.example.org", Type = "Wildcard", DnsAuthConfigId = config.Id, Status = "Issued" };

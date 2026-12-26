@@ -326,7 +326,8 @@ public class IssuanceTests : System.IDisposable
                 ["Issuance:CertDirRoot"] = TestDir,
                 ["Issuance:Staging"] = "false",
                 ["Issuance:AccountKeyPath"] = Path.Combine(TestDir, "account.key"),
-                ["Issuance:DnsPropagationSeconds"] = "5"
+                ["Issuance:DnsPropagationSeconds"] = "5",
+                ["Security:CredentialKey"] = TestCredentialKey.Base64
             });
 
             builder.Services.AddDbContext<AppDbContext>(options =>
@@ -335,6 +336,7 @@ public class IssuanceTests : System.IDisposable
             builder.Services.AddControllers()
             .AddJsonOptions(o => o.JsonSerializerOptions.PropertyNamingPolicy = System.Text.Json.JsonNamingPolicy.SnakeCaseLower);
             builder.Services.AddUnifiedApiErrors();
+            builder.Services.AddSingleton<ISecretCipher, SecretCipher>();
             builder.Services.AddScoped<IIssuer, FakeFullChainIssuer>();
             builder.Services.AddScoped<IDnsProvider, FakeDnsProvider>();
             builder.Services.AddScoped<IssuanceService>();
@@ -404,7 +406,7 @@ public class IssuanceTests : System.IDisposable
         {
             ProviderType = "huaweicloud",
             AccessKeyId = "test-ak",
-            AccessKeySecret = "test-sk"
+            AccessKeySecret = TestCredentialKey.Cipher.Encrypt("test-sk")
         };
         fixture.Db.DnsAuthConfigs.Add(dnsConfig);
         await fixture.Db.SaveChangesAsync();
@@ -443,7 +445,7 @@ public class IssuanceTests : System.IDisposable
         {
             ProviderType = "huaweicloud",
             AccessKeyId = "test-ak",
-            AccessKeySecret = "test-sk"
+            AccessKeySecret = TestCredentialKey.Cipher.Encrypt("test-sk")
         };
         fixture.Db.DnsAuthConfigs.Add(dnsConfig);
         await fixture.Db.SaveChangesAsync();

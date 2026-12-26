@@ -40,6 +40,7 @@ docker compose up -d --build
 | 变量 | 说明 | 默认 |
 | --- | --- | --- |
 | `CERTOWL_API_KEY` | 必填。API/UI 登录密钥，逗号分隔可多个。未设置则 compose 报错 | 无 |
+| `CERTOWL_CREDENTIAL_KEY` | 必填。随机 16 字节中段密钥段的 base64；与随密文一同存储的随机首尾字节合成 32 字节 AES-256 密钥，用于 DNS 凭证 Secret 的静态加密。未设置时应用拒绝启动。生成：`openssl rand -base64 16`。丢失即无法还原已存 Secret（需重新录入云凭证）；更换后旧密文无法解密——请与 `.env` 一起备份 | 无 |
 | `STAGING_CA` | `true` 用 Let's Encrypt staging 测试机构（证书不被浏览器信任，不耗生产配额），`false` 签发真实生产证书。示例默认 `true`，生产部署务必显式改 `false` | compose 兜底 `false` |
 | `DNS_PROPAGATION_SECONDS` | DNS TXT 下发后等待秒数 | `20` |
 | `CONTAINER_NAME` | 容器名；共享服务器并行部署时带上账号标识 | `certowl` |

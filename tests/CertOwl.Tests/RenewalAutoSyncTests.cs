@@ -75,6 +75,7 @@ public class RenewalAutoSyncTests : System.IDisposable
         var svc = new CertificateService(
             db, issuance,
             new CertificateSyncService(new[] { scm }, NullLogger<CertificateSyncService>.Instance),
+            TestCredentialKey.Cipher,
             NullLogger<CertificateService>.Instance);
         return (svc, db, scm);
     }
@@ -86,7 +87,7 @@ public class RenewalAutoSyncTests : System.IDisposable
             Name = "ak",
             ProviderType = providerType,
             AccessKeyId = "ak",
-            AccessKeySecret = "sk",
+            AccessKeySecret = TestCredentialKey.Cipher.Encrypt("sk"),
             Region = "cn-north-4",
             CreatedAt = DateTime.UtcNow,
             UpdatedAt = DateTime.UtcNow,

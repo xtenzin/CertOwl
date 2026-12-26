@@ -302,7 +302,8 @@ public class CertificateSyncEndpointTests : IDisposable
             ContentRootPath = AppContext.BaseDirectory,
             ApplicationName = "CertOwl",
         });
-        builder.Configuration.AddInMemoryCollection(new Dictionary<string, string> { ["ApiKey:Keys"] = "sync-test-key" });
+        builder.Configuration.AddInMemoryCollection(new Dictionary<string, string> { ["ApiKey:Keys"] = "sync-test-key", ["Security:CredentialKey"] = TestCredentialKey.Base64 });
+        builder.Services.AddSingleton<ISecretCipher, SecretCipher>();
         builder.Services.AddDbContext<AppDbContext>(o => o.UseSqlite(_sqlite.ConnString));
         builder.Services.AddControllers()
             .AddJsonOptions(o => o.JsonSerializerOptions.PropertyNamingPolicy = System.Text.Json.JsonNamingPolicy.SnakeCaseLower);
@@ -354,11 +355,11 @@ public class CertificateSyncEndpointTests : IDisposable
     {
         using var scope = _app.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-        var cfg = new DnsAuthConfig { Name = "ak", ProviderType = "huaweicloud", AccessKeyId = "ak", AccessKeySecret = "sk", Region = "cn-north-4" };
+        var cfg = new DnsAuthConfig { Name = "ak", ProviderType = "huaweicloud", AccessKeyId = "ak", AccessKeySecret = TestCredentialKey.Cipher.Encrypt("sk"), Region = "cn-north-4" };
         db.DnsAuthConfigs.Add(cfg);
         db.SaveChanges();
         // a second credential of another "account" so multi-target calls have something to pick
-        db.DnsAuthConfigs.Add(new DnsAuthConfig { Name = "ak-2", ProviderType = "huaweicloud", AccessKeyId = "ak2", AccessKeySecret = "sk2", Region = "cn-north-4" });
+        db.DnsAuthConfigs.Add(new DnsAuthConfig { Name = "ak-2", ProviderType = "huaweicloud", AccessKeyId = "ak2", AccessKeySecret = TestCredentialKey.Cipher.Encrypt("sk2"), Region = "cn-north-4" });
         db.SaveChanges();
         var domain = new Domain { Name = "example.com", Type = "Single", DnsAuthConfigId = cfg.Id, Status = "Issued" };
         db.Domains.Add(domain);

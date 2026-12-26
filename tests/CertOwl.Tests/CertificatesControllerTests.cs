@@ -38,6 +38,7 @@ public class CertificatesControllerTests : System.IDisposable
         {
             ["ApiKey:Keys"] = "your-api-key-here"
         });
+        builder.Configuration.AddInMemoryCollection(new Dictionary<string, string> { ["Security:CredentialKey"] = "AAECAwQFBgcICQoLDA0ODw==" });
 
         builder.Services.AddDbContext<AppDbContext>(options =>
             options.UseSqlite(_sqlite.ConnString));
@@ -45,6 +46,7 @@ public class CertificatesControllerTests : System.IDisposable
         builder.Services.AddControllers()
             .AddJsonOptions(o => o.JsonSerializerOptions.PropertyNamingPolicy = System.Text.Json.JsonNamingPolicy.SnakeCaseLower);
         builder.Services.AddUnifiedApiErrors();
+        builder.Services.AddSingleton<ISecretCipher, SecretCipher>();
         builder.Services.AddRazorPages();
         builder.Services.AddSingleton<ILogger<ApiKeyAuthenticationMiddleware>, NullLogger<ApiKeyAuthenticationMiddleware>>();
         builder.Services.AddScoped<CertOwl.Services.IIssuer, CertOwl.Services.CertesIssuer>();

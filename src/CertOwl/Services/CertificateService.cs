@@ -11,13 +11,15 @@ public class CertificateService
     private readonly AppDbContext _db;
     private readonly IssuanceService _issuanceService;
     private readonly CertificateSyncService _sync;
+    private readonly ISecretCipher _secretCipher;
     private readonly ILogger<CertificateService> _logger;
 
-    public CertificateService(AppDbContext db, IssuanceService issuanceService, CertificateSyncService sync, ILogger<CertificateService> logger)
+    public CertificateService(AppDbContext db, IssuanceService issuanceService, CertificateSyncService sync, ISecretCipher secretCipher, ILogger<CertificateService> logger)
     {
         _db = db;
         _issuanceService = issuanceService;
         _sync = sync;
+        _secretCipher = secretCipher;
         _logger = logger;
     }
 
@@ -29,10 +31,12 @@ public class CertificateService
         if (domain == null)
             return new IssuanceResult(false, Rcodes.Msg(Rcodes.DomainNotFound, "Domain not found."));
 
-        // Verify the DNS credential config exists
-        var dnsConfig = await _db.DnsAuthConfigs.FindAsync(domain.DnsAuthConfigId);
+        // Verify the DNS credential config exists. AsNoTracking keeps the entity detached so the
+        // decrypted secret below can never be written back to the database by a later SaveChanges.
+        var dnsConfig = await _db.DnsAuthConfigs.AsNoTracking().FirstOrDefaultAsync(c => c.Id == domain.DnsAuthConfigId);
         if (dnsConfig == null)
             return new IssuanceResult(false, Rcodes.Msg(Rcodes.ConfigNotFound, "DNS auth config not found."));
+        dnsConfig.AccessKeySecret = _secretCipher.Decrypt(dnsConfig.AccessKeySecret);
 
         _logger.LogInformation("Issuing certificate for domain: {Domain}, provider: {Provider}", domain.Name, dnsConfig.ProviderType);
 
@@ -93,9 +97,10 @@ public class CertificateService
         if (domain == null)
             return new IssuanceResult(false, Rcodes.Msg(Rcodes.DomainNotFound, "Domain not found."));
 
-        var dnsConfig = await _db.DnsAuthConfigs.FindAsync(domain.DnsAuthConfigId);
+        var dnsConfig = await _db.DnsAuthConfigs.AsNoTracking().FirstOrDefaultAsync(c => c.Id == domain.DnsAuthConfigId);
         if (dnsConfig == null)
             return new IssuanceResult(false, Rcodes.Msg(Rcodes.ConfigNotFound, "DNS auth config not found."));
+        dnsConfig.AccessKeySecret = _secretCipher.Decrypt(dnsConfig.AccessKeySecret);
 
         _logger.LogInformation("Renewing certificate id={Id} for domain: {Domain}", certificateId, cert.DomainName);
 

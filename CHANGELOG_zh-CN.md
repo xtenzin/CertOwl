@@ -8,6 +8,17 @@
 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循
 [语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [未发布]
+
+### 安全
+
+- DNS 凭证的 Access Key Secret 改为静态加密存储：自洽式 AES-256-GCM——32 字节密钥由随密文存放的
+  随机首 8 字节、随机尾 8 字节（存储格式 `v1.`）与部署配置注入的固定 16 字节中段
+  （`Security__CredentialKey` / `CERTOWL_CREDENTIAL_KEY`）合成；单凭数据库或单凭配置都无法解密。
+  密钥未配置时应用拒绝启动；旧版本写入的明文凭证在首次启动时一次性迁移为密文。Access Key ID
+  非机密，保持明文。部署需生成密钥（`openssl rand -base64 16`）并妥善备份：丢失即无法还原
+  已存 Secret，更换后旧密文无法解密。
+
 ## [0.3.1] - 2026-12-26
 
 ### 新增

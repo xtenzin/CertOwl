@@ -46,6 +46,7 @@ public class DnsAuthConfigsControllerTests : IDisposable
         {
             ["ApiKey:Keys"] = "your-api-key-here"
         });
+        builder.Configuration.AddInMemoryCollection(new Dictionary<string, string> { ["Security:CredentialKey"] = TestCredentialKey.Base64 });
 
         // SQLite database for tests
         builder.Services.AddDbContext<AppDbContext>(options =>
@@ -55,6 +56,7 @@ public class DnsAuthConfigsControllerTests : IDisposable
         builder.Services.AddControllers()
             .AddJsonOptions(o => o.JsonSerializerOptions.PropertyNamingPolicy = System.Text.Json.JsonNamingPolicy.SnakeCaseLower);
         builder.Services.AddUnifiedApiErrors();
+        builder.Services.AddSingleton<ISecretCipher, SecretCipher>();
         builder.Services.AddRazorPages();
 
         // API KEY authentication middleware
@@ -306,13 +308,13 @@ public class DnsAuthConfigsControllerTests : IDisposable
         var putResp = await CreateClient("your-api-key-here").PutAsync($"/v1/api/DnsAuthConfigs/{id}", new StringContent(maskedPutJson, Encoding.UTF8, "application/json"));
         Assert.Equal(HttpStatusCode.OK, putResp.StatusCode);
 
-        // Direct DB check: secret should still be original
+        // Direct DB check: the secret is stored encrypted; decrypting it must yield the original value
         using (var scope = _app.Services.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
             var entity = await db.DnsAuthConfigs.FindAsync(id);
             Assert.NotNull(entity);
-            Assert.Equal(originalSecret, entity.AccessKeySecret);
+            Assert.Equal(originalSecret, TestCredentialKey.Cipher.Decrypt(entity.AccessKeySecret));
         }
     }
 
@@ -338,7 +340,7 @@ public class DnsAuthConfigsControllerTests : IDisposable
             var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
             var entity = await db.DnsAuthConfigs.FindAsync(id);
             Assert.NotNull(entity);
-            Assert.Equal(newSecret, entity.AccessKeySecret);
+            Assert.Equal(newSecret, TestCredentialKey.Cipher.Decrypt(entity.AccessKeySecret));
         }
     }
 }

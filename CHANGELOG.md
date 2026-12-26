@@ -6,6 +6,21 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project
 adheres to [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Security
+
+- DNS credential Access Key Secrets are now stored encrypted at rest using a self-contained
+  AES-256-GCM scheme: a 32-byte per-record data key assembled from a random 8-byte prefix and a
+  random 8-byte suffix that travel with the ciphertext (`v1.` storage format) plus a fixed
+  16-byte middle segment injected via the `Security__CredentialKey` / `CERTOWL_CREDENTIAL_KEY`
+  configuration. Neither the database alone nor the configuration alone can decrypt a secret.
+  The app refuses to start when the key is unset; plaintext secrets written by earlier versions
+  are migrated to the encrypted form on first startup. Access Key IDs are not secret and stay
+  in the clear. Deployments must generate a key (`openssl rand -base64 16`) and keep it backed
+  up: losing it makes stored secrets unrecoverable, changing it makes existing ciphertext
+  undecryptable.
+
 ## [0.3.1] - 2026-12-26
 
 ### Added

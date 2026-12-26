@@ -15,12 +15,14 @@ public class DomainsController : ControllerBase
     private readonly AppDbContext _db;
     private readonly ILogger<DomainsController> _logger;
     private readonly CertificateService _certService;
+    private readonly ISecretCipher _secretCipher;
 
-    public DomainsController(AppDbContext db, ILogger<DomainsController> logger, CertificateService certService)
+    public DomainsController(AppDbContext db, ILogger<DomainsController> logger, CertificateService certService, ISecretCipher secretCipher)
     {
         _db = db;
         _logger = logger;
         _certService = certService;
+        _secretCipher = secretCipher;
     }
 
     // POST /v1/api/Domains
@@ -140,9 +142,12 @@ public class DomainsController : ControllerBase
     [HttpPost("{id}/test")]
     public async Task<IActionResult> Test(int id, [FromServices] DnsCheckService checker)
     {
-        var domain = await _db.Domains.Include(d => d.DnsAuthConfig).FirstOrDefaultAsync(d => d.Id == id);
+        // AsNoTracking keeps the entities detached so the decrypted secret is never written back.
+        var domain = await _db.Domains.AsNoTracking().Include(d => d.DnsAuthConfig).FirstOrDefaultAsync(d => d.Id == id);
         if (domain == null)
             return NotFound(new { code = 404, message = Rcodes.Msg(Rcodes.DomainNotFound, "domain not found."), data = (object)null });
+        if (domain.DnsAuthConfig != null)
+            domain.DnsAuthConfig.AccessKeySecret = _secretCipher.Decrypt(domain.DnsAuthConfig.AccessKeySecret);
         var report = await checker.CheckDomainAsync(domain, HttpContext.RequestAborted);
         return Ok(new { code = "SUCCESS", message = "ok", data = DnsCheckReportResponse.From(report) });
     }

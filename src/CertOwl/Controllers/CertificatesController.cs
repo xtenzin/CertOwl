@@ -17,14 +17,16 @@ public class CertificatesController : ControllerBase
     private readonly CertificateService _certService;
     private readonly CertificateSyncService _syncService;
     private readonly CertificateCdnService _cdnService;
+    private readonly ISecretCipher _secretCipher;
 
-    public CertificatesController(AppDbContext db, ILogger<CertificatesController> logger, CertificateService certService, CertificateSyncService syncService, CertificateCdnService cdnService)
+    public CertificatesController(AppDbContext db, ILogger<CertificatesController> logger, CertificateService certService, CertificateSyncService syncService, CertificateCdnService cdnService, ISecretCipher secretCipher)
     {
         _db = db;
         _logger = logger;
         _certService = certService;
         _syncService = syncService;
         _cdnService = cdnService;
+        _secretCipher = secretCipher;
     }
 
     // GET /v1/api/Certificates
@@ -142,9 +144,12 @@ public class CertificatesController : ControllerBase
         var configs = new List<DnsAuthConfig>();
         foreach (var cid in ids)
         {
-            var config = await _db.DnsAuthConfigs.FindAsync(cid);
+            // AsNoTracking keeps the entity detached so the decrypted secret can never be written
+            // back to the database; the cloud calls below need the plaintext.
+            var config = await _db.DnsAuthConfigs.AsNoTracking().FirstOrDefaultAsync(c => c.Id == cid);
             if (config == null)
                 return (null!, null!, new List<DnsAuthConfig>(), BadRequest(new { code = 400, message = Rcodes.Msg(Rcodes.DnsConfigNotFound, $"dns auth config {cid} not found."), data = (object)new { field = "dns_config_ids" } }));
+            config.AccessKeySecret = _secretCipher.Decrypt(config.AccessKeySecret);
             configs.Add(config);
         }
         return (cert, domain, configs, null);

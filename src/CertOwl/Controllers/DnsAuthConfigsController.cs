@@ -14,11 +14,13 @@ public class DnsAuthConfigsController : ControllerBase
 {
     private readonly AppDbContext _db;
     private readonly ILogger<DnsAuthConfigsController> _logger;
+    private readonly ISecretCipher _secretCipher;
 
-    public DnsAuthConfigsController(AppDbContext db, ILogger<DnsAuthConfigsController> logger)
+    public DnsAuthConfigsController(AppDbContext db, ILogger<DnsAuthConfigsController> logger, ISecretCipher secretCipher)
     {
         _db = db;
         _logger = logger;
+        _secretCipher = secretCipher;
     }
 
     // POST /v1/api/DnsAuthConfigs
@@ -40,8 +42,9 @@ public class DnsAuthConfigsController : ControllerBase
         {
             ProviderType = dto.ProviderType.Trim(),
             AccessKeyId = dto.AccessKeyId.Trim(),
-            // AccessKeySecret is currently stored in the database in plaintext; production should switch to encrypted storage (e.g. DPAPI or a key management service).
-            AccessKeySecret = dto.AccessKeySecret,
+            // The secret is stored encrypted (self-contained AES-256-GCM, see SecretCipher); the
+            // Access Key ID is not secret and stays in the clear.
+            AccessKeySecret = _secretCipher.Encrypt(dto.AccessKeySecret),
             Name = dto.Name.Trim(),
             Region = (dto.Region ?? string.Empty).Trim(),
             CreatedAt = DateTime.UtcNow,
@@ -71,7 +74,7 @@ public class DnsAuthConfigsController : ControllerBase
         entity.ProviderType = dto.ProviderType.Trim();
         entity.AccessKeyId = dto.AccessKeyId.Trim();
         if (!string.IsNullOrWhiteSpace(dto.AccessKeySecret) && !dto.AccessKeySecret.Contains("****"))
-            entity.AccessKeySecret = dto.AccessKeySecret;
+            entity.AccessKeySecret = _secretCipher.Encrypt(dto.AccessKeySecret);
         entity.Name = dto.Name.Trim();
         entity.Region = (dto.Region ?? string.Empty).Trim();
         entity.UpdatedAt = DateTime.UtcNow;
@@ -122,14 +125,16 @@ public class DnsAuthConfigsController : ControllerBase
     [HttpPost("{id}/test")]
     public async Task<IActionResult> Test(int id, [FromServices] DnsCheckService checker)
     {
-        var config = await _db.DnsAuthConfigs.FindAsync(id);
+        // AsNoTracking keeps the entity detached so the decrypted secret is never written back.
+        var config = await _db.DnsAuthConfigs.AsNoTracking().FirstOrDefaultAsync(c => c.Id == id);
         if (config == null)
             return NotFound(new { code = 404, message = Rcodes.Msg(Rcodes.ConfigNotFound, "dns auth config not found."), data = (object)null });
+        config.AccessKeySecret = _secretCipher.Decrypt(config.AccessKeySecret);
         var report = await checker.CheckCredentialAsync(config, HttpContext.RequestAborted);
         return Ok(new { code = "SUCCESS", message = "ok", data = DnsCheckReportResponse.From(report) });
     }
 
-    private static dynamic MapToResponse(DnsAuthConfig e)
+    private dynamic MapToResponse(DnsAuthConfig e)
     {
         return new
         {
@@ -137,7 +142,7 @@ public class DnsAuthConfigsController : ControllerBase
             e.ProviderType,
             e.Name,
             e.AccessKeyId,
-            AccessKeySecret = CertOwl.Services.DataMask.MaskSecret(e.AccessKeySecret),
+            AccessKeySecret = CertOwl.Services.DataMask.MaskSecret(_secretCipher.Decrypt(e.AccessKeySecret)),
             e.Region,
             e.CreatedAt,
             e.UpdatedAt

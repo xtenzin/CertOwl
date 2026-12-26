@@ -45,6 +45,7 @@ public class DomainsControllerTests : IDisposable
         {
             ["ApiKey:Keys"] = "your-api-key-here"
         });
+        builder.Configuration.AddInMemoryCollection(new Dictionary<string, string> { ["Security:CredentialKey"] = "AAECAwQFBgcICQoLDA0ODw==" });
 
         // SQLite database for tests
         builder.Services.AddDbContext<AppDbContext>(options =>
@@ -54,6 +55,7 @@ public class DomainsControllerTests : IDisposable
         builder.Services.AddControllers()
             .AddJsonOptions(o => o.JsonSerializerOptions.PropertyNamingPolicy = System.Text.Json.JsonNamingPolicy.SnakeCaseLower);
         builder.Services.AddUnifiedApiErrors();
+        builder.Services.AddSingleton<ISecretCipher, SecretCipher>();
         builder.Services.AddRazorPages();
 
         // API KEY authentication middleware

@@ -52,6 +52,7 @@ public class Program
         builder.Services.AddScoped<CertOwl.Services.ICdnClient, CertOwl.Services.TencentCdnClient>();
         builder.Services.AddScoped<CertOwl.Services.CertificateCdnService>();
         builder.Services.AddHostedService<CertOwl.Services.CertRenewalHostedService>();
+        builder.Services.AddSingleton<ISecretCipher, SecretCipher>();
 
         var app = builder.Build();
 
@@ -62,6 +63,27 @@ public class Program
             var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
             db.Database.Migrate();
             SqliteJournalMode.UseRollbackJournal(db.Database);
+        }
+
+        // One-time migration for databases created before encrypted credential storage: encrypt any
+        // secret still stored in plaintext. Resolving ISecretCipher here also makes a missing or
+        // malformed Security__CredentialKey fail the startup instead of degrading silently.
+        using (var scope = app.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            var cipher = scope.ServiceProvider.GetRequiredService<ISecretCipher>();
+            var legacy = db.DnsAuthConfigs.ToList()
+                .Where(c => !string.IsNullOrEmpty(c.AccessKeySecret) && !cipher.IsEncrypted(c.AccessKeySecret))
+                .ToList();
+            foreach (var row in legacy)
+            {
+                row.AccessKeySecret = cipher.Encrypt(row.AccessKeySecret);
+            }
+            if (legacy.Count > 0)
+            {
+                db.SaveChanges();
+                app.Logger.LogInformation("Migrated {Count} DNS credential secret(s) from plaintext to encrypted storage.", legacy.Count);
+            }
         }
 
         app.UseMiddleware<GlobalExceptionMiddleware>();

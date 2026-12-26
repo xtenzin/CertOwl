@@ -14,7 +14,7 @@ public class DnsAuthConfig
     /// <summary>Access Key ID.</summary>
     public string AccessKeyId { get; set; } = string.Empty;
 
-    /// <summary>Access Key Secret (stored encrypted).</summary>
+    /// <summary>Access Key Secret, stored as <c>v1.</c> AES-256-GCM ciphertext (see <see cref="Services.SecretCipher"/>). The Access Key ID is not secret and stays in the clear.</summary>
     public string AccessKeySecret { get; set; } = string.Empty;
 
     /// <summary>Config name, user-defined, used to tell multiple AKs apart, e.g. production-primary-domain-Huawei.</summary>

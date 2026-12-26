@@ -151,12 +151,14 @@ public class SqliteBootstrapTests : System.IDisposable
             ["ApiKey:Keys"] = "your-api-key-here",
             ["Database:ConnectionString"] = $"Data Source={_dbPath}"
         });
+        builder.Configuration.AddInMemoryCollection(new Dictionary<string, string> { ["Security:CredentialKey"] = "AAECAwQFBgcICQoLDA0ODw==" });
 
         builder.Services.AddDbContext<AppDbContext>(options =>
             options.UseSqlite($"Data Source={_dbPath}"));
         builder.Services.AddControllers()
             .AddJsonOptions(o => o.JsonSerializerOptions.PropertyNamingPolicy = System.Text.Json.JsonNamingPolicy.SnakeCaseLower);
         builder.Services.AddUnifiedApiErrors();
+        builder.Services.AddSingleton<ISecretCipher, SecretCipher>();
         builder.Services.AddRazorPages();
 
         var app = builder.Build();
