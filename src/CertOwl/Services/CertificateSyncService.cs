@@ -34,12 +34,22 @@ public class CertificateSyncService
     public bool IsSupported(string providerType) =>
         _clients.Any(c => string.Equals(c.ProviderType, providerType, StringComparison.OrdinalIgnoreCase));
 
-    /// <summary>Syncs one certificate to hosting of its domain's provider.</summary>
+    /// <summary>Syncs one certificate to the hosting of its domain's bound provider.</summary>
     /// <param name="cert">Certificate entity (PEM contents loaded).</param>
     /// <param name="domain">Domain entity with DnsAuthConfig loaded.</param>
     /// <param name="ct">Cancellation token.</param>
     /// <returns>Step report; report code <see cref="SyncCodes.SyncHosting"/>.</returns>
-    public async Task<DnsCheckReport> SyncToHostingAsync(Certificate cert, Domain domain, CancellationToken ct = default)
+    public Task<DnsCheckReport> SyncToHostingAsync(Certificate cert, Domain domain, CancellationToken ct = default) =>
+        SyncToHostingAsync(cert, domain, domain.DnsAuthConfig, ct);
+
+    /// <summary>Syncs one certificate to the hosting of one explicit credential config; the config
+    /// may belong to any registered provider and need not be the domain's bound one.</summary>
+    /// <param name="cert">Certificate entity (PEM contents loaded).</param>
+    /// <param name="domain">Domain entity (supplies the domain name behind the certificate name).</param>
+    /// <param name="config">Credential config whose provider hosts the certificate.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>Step report; report code <see cref="SyncCodes.SyncHosting"/>.</returns>
+    public async Task<DnsCheckReport> SyncToHostingAsync(Certificate cert, Domain domain, DnsAuthConfig config, CancellationToken ct = default)
     {
         var name = SyncCodes.ScmCertName(domain.Name);
         var args = new Dictionary<string, string>
@@ -48,6 +58,7 @@ public class CertificateSyncService
             ["certName"] = name,
             ["certId"] = cert.Id.ToString(),
         };
+
         var steps = new List<DnsCheckStep>();
         void SkipRest(params string[] codes) =>
             steps.AddRange(codes.Select(c => new DnsCheckStep(c, DnsCheckStatus.Skipped)));
@@ -70,7 +81,6 @@ public class CertificateSyncService
         }));
 
         // 2. credential config + provider gate
-        var config = domain.DnsAuthConfig;
         if (config == null)
         {
             steps.Add(new DnsCheckStep(DnsCheckCodes.StepDnsConfig, DnsCheckStatus.Failed));

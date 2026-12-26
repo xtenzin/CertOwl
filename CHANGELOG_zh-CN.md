@@ -8,6 +8,17 @@
 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循
 [语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [未发布]
+
+### 新增
+
+- 证书同步到云托管与 CDN 证书更新支持一次指向多个 DNS 凭证配置：
+  `POST /v1/api/certificates/{id}/sync` 与 `POST /v1/api/certificates/{id}/cdn-update`
+  接受可选请求体 `dnsConfigIds`，多目标时按配置逐个执行并返回报告列表
+  （单目标仍返回历史的对象形态）。不传请求体时沿用域名绑定的凭证配置，行为不变。
+- 证书页面的「同步」「CDN」按钮改为先弹出目标选择层：默认勾选域名绑定的凭证，
+  可再勾选其它平台的凭证，一次在多个云平台执行。
+
 ## [0.3.0] - 2026-12-24
 
 ### 新增

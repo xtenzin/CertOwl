@@ -6,6 +6,20 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project
 adheres to [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- Certificate hosting sync and CDN HTTPS update can now target several DNS
+  credential configs in one call: `POST /v1/api/certificates/{id}/sync` and
+  `POST /v1/api/certificates/{id}/cdn-update` accept an optional
+  `dnsConfigIds` body and run the action once per config, answering with a
+  list of step reports (a single target keeps the historical object shape).
+  Without a body the domain's bound credential is used, as before.
+- The certificate page's sync and CDN buttons now open a target picker: the
+  credential bound to the domain is preselected and credentials of other
+  platforms can be checked to act on several clouds at once.
+
 ## [0.3.0] - 2026-12-24
 
 ### Added

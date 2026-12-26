@@ -52,6 +52,28 @@
     </div>
 </div>
 
+@* target-picker modal: choose which DNS credential configs the sync / CDN update acts against;
+   the domain's bound config is preselected, others may be added to reach more clouds *@
+<div class="modal fade" id="syncTargetModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="syncTargetModalLabel" data-i18n="certs.targetsTitle"></h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="" data-i18n-aria-label="certs.close"></button>
+            </div>
+            <div class="modal-body">
+                <div id="syncTargetError"></div>
+                <p class="small text-muted" data-i18n="certs.targetsHint"></p>
+                <div id="syncTargetList"><p class="text-muted" data-i18n="certs.loading"></p></div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal" data-i18n="certs.close"></button>
+                <button type="button" class="btn btn-primary" id="syncTargetGo" data-i18n="certs.targetsGo"></button>
+            </div>
+        </div>
+    </div>
+</div>
+
 @* sync report modal: renders the step report of POST /v1/api/certificates/{id}/sync *@
 <div class="modal fade" id="syncModal" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-lg modal-dialog-scrollable">
@@ -79,7 +101,11 @@ CertOwl.ready(function () {
     var modalEl = document.getElementById('certModal');
     var modal = new bootstrap.Modal(modalEl);
     var syncModal = new bootstrap.Modal(document.getElementById('syncModal'));
+    var targetModalEl = document.getElementById('syncTargetModal');
+    var targetModal = new bootstrap.Modal(targetModalEl);
     var currentId = null;
+    // pending target action: { action: 'sync' | 'cdn', certId } set when the picker opens
+    var pendingTarget = null;
 
     async function load() {
         try {
@@ -87,7 +113,7 @@ CertOwl.ready(function () {
             pg.total = resp.data.total;
             var certs = resp.data.items;
             tbody.innerHTML = certs.length ? certs.map(function (c) {
-                return '<tr><td>' + c.id + '</td><td>' + C.h(c.domainName) + '</td><td>' + C.h(c.type) + '</td><td>'
+                return '<tr data-domain-id="' + c.domainId + '"><td>' + c.id + '</td><td>' + C.h(c.domainName) + '</td><td>' + C.h(c.type) + '</td><td>'
                     + C.h(c.issuer) + '</td><td>' + C.h(C.fmtDate(c.issuedAt)) + '</td><td>' + C.h(C.fmtDate(c.expiresAt)) + '</td><td>'
                     + C.statusBadge(c.status) + '</td><td>' + c.renewalCount + '</td><td>'
                     + '<button type="button" class="btn btn-sm btn-outline-secondary" data-action="view" data-id="' + c.id + '">' + C.t('certs.view') + '</button> '
@@ -146,24 +172,85 @@ CertOwl.ready(function () {
         });
     }
 
-    async function sync(id, button) {
-        await C.withBusy(button, C.t('certs.syncing'), async function () {
-            try {
-                var r = await C.post('/certificates/' + id + '/sync');
-                document.getElementById('syncReport').innerHTML = C.renderDnsCheckReport(r.data);
-                syncModal.show();
-            } catch (err) { C.showAlert(message, 'danger', C.t('certs.syncFailed') + err.message); }
-        });
+    function renderReports(data) {
+        // the API answers a list when several targets were selected, a single object otherwise
+        return (Array.isArray(data) ? data : [data]).map(C.renderDnsCheckReport).join('');
     }
 
-    async function cdnUpdate(id, button) {
-        await C.withBusy(button, C.t('certs.cdnUpdating'), async function () {
-            try {
-                var r = await C.post('/certificates/' + id + '/cdn-update');
-                document.getElementById('syncReport').innerHTML = C.renderDnsCheckReport(r.data);
-                syncModal.show();
-            } catch (err) { C.showAlert(message, 'danger', C.t('certs.cdnFailed') + err.message); }
-        });
+    // ── target picker: choose the DNS credential configs the action runs against ──
+
+    // Loads the domain's DNS config (preselected) and all configs (the rest listed as options),
+    // then opens the picker. Called by the sync and CDN buttons.
+    async function openTargets(action, cert) {
+        pendingTarget = { action: action, certId: cert.id };
+        var errBox = document.getElementById('syncTargetError');
+        var listBox = document.getElementById('syncTargetList');
+        errBox.innerHTML = '';
+        listBox.innerHTML = '<p class="text-muted">' + C.t('certs.loading') + '</p>';
+        document.getElementById('syncTargetGo').disabled = true;
+        document.getElementById('syncTargetModalLabel').textContent =
+            C.t('certs.targetsTitle') + C.t('dns.colon') + cert.domainName;
+        targetModal.show();
+        try {
+            var d = (await C.get('/domains/' + cert.domainId)).data;
+            var all = (await C.get('/dns-auth-configs')).data.items;
+            var bound = all.filter(function (c) { return c.id === d.dnsAuthConfigId; })[0];
+            var others = all.filter(function (c) { return c.id !== d.dnsAuthConfigId; });
+            var html = '';
+            if (bound) {
+                html += targetRowHtml(bound, true);
+            }
+            if (others.length) {
+                html += others.map(function (c) { return targetRowHtml(c, false); }).join('');
+            }
+            listBox.innerHTML = html || '<p class="text-muted">' + C.t('certs.targetsEmpty') + '</p>';
+        } catch (err) {
+            listBox.innerHTML = '';
+            C.showAlert(errBox, 'danger', C.t('common.tableLoadFailed') + err.message);
+        }
+    }
+
+    function targetRowHtml(cfg, isBound) {
+        var label = C.providerLabel(cfg.providerType) || cfg.providerType;
+        return '<div class="form-check">'
+            + '<input class="form-check-input" type="checkbox" id="target-' + cfg.id + '" value="' + cfg.id + '"'
+            + (isBound ? ' checked' : '') + '>'
+            + '<label class="form-check-label" for="target-' + cfg.id + '">' + C.h(cfg.name)
+            + ' <span class="badge bg-light text-muted border">' + C.h(label) + '</span>'
+            + (isBound ? ' <span class="small text-muted">' + C.h(C.t('certs.targetsBoundNote')) + '</span>' : '')
+            + '</label></div>';
+    }
+
+    // Collects the checked config ids and runs the pending action against them.
+    async function runTargets() {
+        if (!pendingTarget) return;
+        var ids = Array.prototype.slice.call(document.querySelectorAll('#syncTargetList input[type=checkbox]:checked'))
+            .map(function (el) { return parseInt(el.value, 10); });
+        if (!ids.length) {
+            C.showAlert(document.getElementById('syncTargetError'), 'warning', C.t('certs.targetsPickOne'));
+            return;
+        }
+        var go = document.getElementById('syncTargetGo');
+        var action = pendingTarget.action;
+        var certId = pendingTarget.certId;
+        var goText = go.textContent;
+        go.disabled = true;
+        go.textContent = C.t(action === 'sync' ? 'certs.syncing' : 'certs.cdnUpdating');
+        try {
+            var path = action === 'sync' ? '/certificates/' + certId + '/sync' : '/certificates/' + certId + '/cdn-update';
+            var r = await C.post(path, { dnsConfigIds: ids });
+            document.getElementById('syncReport').innerHTML = renderReports(r.data);
+            // show the report only after the picker has fully closed: two Bootstrap modals
+            // transitioning at once fight over the backdrop
+            targetModalEl.addEventListener('hidden.bs.modal', function () { syncModal.show(); }, { once: true });
+            targetModal.hide();
+        } catch (err) {
+            C.showAlert(document.getElementById('syncTargetError'), 'danger',
+                C.t(action === 'sync' ? 'certs.syncFailed' : 'certs.cdnFailed') + err.message);
+        } finally {
+            go.disabled = false;
+            go.textContent = goText;
+        }
     }
 
     tbody.addEventListener('click', function (e) {
@@ -172,10 +259,14 @@ CertOwl.ready(function () {
         var id = btn.getAttribute('data-id');
         var action = btn.getAttribute('data-action');
         if (action === 'view') view(id);
-        else if (action === 'sync') sync(id, btn);
-        else if (action === 'cdn') cdnUpdate(id, btn);
+        else if (action === 'sync' || action === 'cdn') {
+            var row = btn.closest('tr');
+            var cert = { id: parseInt(id, 10), domainId: parseInt(row.getAttribute('data-domain-id'), 10), domainName: row.cells[1].textContent };
+            openTargets(action, cert);
+        }
         else download(id, btn);
     });
+    document.getElementById('syncTargetGo').addEventListener('click', runTargets);
     document.getElementById('certModalDownload').addEventListener('click', function () {
         if (currentId) download(currentId, this);
     });

@@ -42,6 +42,8 @@ public class SyncTests
                 $"scm.{region}.myhuaweicloud.com, iam.{region}.myhuaweicloud.com");
 
         public List<(string Id, string Name)> Hosted { get; set; } = new();
+        // credentials seen by the client, in call order — multi-target tests assert on this
+        public List<DnsAuthConfig> Used { get; } = new();
         // When set, the first ListAsync answer is replaced by this one (models a client that
         // mutates the store during import, e.g. Aliyun CAS deleting same-name certificates).
         public List<(string Id, string Name)>? RelistHosted { get; set; }
@@ -58,6 +60,7 @@ public class SyncTests
         public Task<IReadOnlyList<(string Id, string Name)>> ListAsync(DnsAuthConfig credential, CancellationToken ct = default)
         {
             if (ListThrows != null) throw ListThrows;
+            Used.Add(credential);
             listCalls++;
             var source = listCalls > 1 && RelistHosted != null ? RelistHosted : Hosted;
             return Task.FromResult((IReadOnlyList<(string Id, string Name)>)source);
@@ -218,6 +221,22 @@ public class SyncTests
     }
 
     [Fact]
+    public async Task SyncToHostingAsync_uses_the_explicit_config_over_the_bound_one()
+    {
+        var scm = new FakeScm();
+        var bound = Config();
+        bound.Id = 7;
+        bound.Name = "bound-ak";
+        var other = Config();
+        other.Id = 8;
+        other.Name = "other-ak";
+        var report = await Svc(scm).SyncToHostingAsync(Cert(), DomainWith(bound), other);
+        Assert.True(report.Success);
+        Assert.Equal(8, scm.Used[^1].Id);
+        Assert.Equal("other-ak", report.Args!["configName"]);
+    }
+
+    [Fact]
     public async Task List_403_reports_missing_grant_and_skips_import()
     {
         var scm = new FakeScm { ListThrows = Forbidden("scm:cert:list") };
@@ -337,6 +356,9 @@ public class CertificateSyncEndpointTests : IDisposable
         var cfg = new DnsAuthConfig { Name = "ak", ProviderType = "huaweicloud", AccessKeyId = "ak", AccessKeySecret = "sk", Region = "cn-north-4" };
         db.DnsAuthConfigs.Add(cfg);
         db.SaveChanges();
+        // a second credential of another "account" so multi-target calls have something to pick
+        db.DnsAuthConfigs.Add(new DnsAuthConfig { Name = "ak-2", ProviderType = "huaweicloud", AccessKeyId = "ak2", AccessKeySecret = "sk2", Region = "cn-north-4" });
+        db.SaveChanges();
         var domain = new Domain { Name = "example.com", Type = "Single", DnsAuthConfigId = cfg.Id, Status = "Issued" };
         db.Domains.Add(domain);
         db.SaveChanges();
@@ -368,6 +390,63 @@ public class CertificateSyncEndpointTests : IDisposable
         Assert.Equal("STEP.CERT_DATA", steps[0].GetProperty("code").GetString());
         Assert.Equal("passed", steps[0].GetProperty("status").GetString());
         Assert.Equal(5, steps.GetArrayLength());
+    }
+
+    private List<int> AllConfigIds()
+    {
+        using var scope = _app.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        return db.DnsAuthConfigs.Select(c => c.Id).OrderBy(i => i).ToList();
+    }
+
+    private HttpClient NewClient()
+    {
+        var client = new HttpClient { BaseAddress = new Uri(_baseUrl) };
+        client.DefaultRequestHeaders.Add("X-API-Key", "sync-test-key");
+        return client;
+    }
+
+    [Fact]
+    public async Task Sync_endpoint_with_several_targets_returns_one_report_per_config()
+    {
+        var ids = AllConfigIds();
+        Assert.Equal(2, ids.Count);
+        using var client = NewClient();
+        // a duplicated id collapses: two configs in, two reports out
+        var body = new StringContent("{\"dnsConfigIds\":[" + ids[0] + "," + ids[1] + "," + ids[0] + "]}", System.Text.Encoding.UTF8, "application/json");
+        var resp = await client.PostAsync("/v1/api/Certificates/1/sync", body);
+        Assert.Equal(System.Net.HttpStatusCode.OK, resp.StatusCode);
+        using var doc = JsonDocument.Parse(await resp.Content.ReadAsStringAsync());
+        var data = doc.RootElement.GetProperty("data");
+        Assert.Equal(JsonValueKind.Array, data.ValueKind);
+        Assert.Equal(2, data.GetArrayLength());
+        Assert.Equal("SYNC.HOSTING", data[0].GetProperty("code").GetString());
+        Assert.True(data[0].GetProperty("success").GetBoolean());
+        Assert.True(data[1].GetProperty("success").GetBoolean());
+    }
+
+    [Fact]
+    public async Task Sync_endpoint_unknown_target_is_400()
+    {
+        using var client = NewClient();
+        var body = new StringContent("{\"dnsConfigIds\":[999]}", System.Text.Encoding.UTF8, "application/json");
+        var resp = await client.PostAsync("/v1/api/Certificates/1/sync", body);
+        Assert.Equal(System.Net.HttpStatusCode.BadRequest, resp.StatusCode);
+        using var doc = JsonDocument.Parse(await resp.Content.ReadAsStringAsync());
+        Assert.Contains("DNS_CONFIG_NOT_FOUND", doc.RootElement.GetProperty("message").GetString());
+    }
+
+    [Fact]
+    public async Task Sync_endpoint_empty_target_list_falls_back_to_the_bound_config()
+    {
+        using var client = NewClient();
+        var body = new StringContent("{\"dnsConfigIds\":[]}", System.Text.Encoding.UTF8, "application/json");
+        var resp = await client.PostAsync("/v1/api/Certificates/1/sync", body);
+        Assert.Equal(System.Net.HttpStatusCode.OK, resp.StatusCode);
+        using var doc = JsonDocument.Parse(await resp.Content.ReadAsStringAsync());
+        var data = doc.RootElement.GetProperty("data");
+        Assert.Equal(JsonValueKind.Object, data.ValueKind);
+        Assert.Equal("SYNC.HOSTING", data.GetProperty("code").GetString());
     }
 
     public void Dispose()

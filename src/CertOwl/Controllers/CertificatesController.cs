@@ -89,37 +89,65 @@ public class CertificatesController : ControllerBase
     }
 
     // POST /v1/api/Certificates/{id}/sync
-    /// <summary>Syncs the certificate to the domain provider's certificate hosting; returns a step report (codes + args).</summary>
+    /// <summary>Syncs the certificate to the cloud hosting of the selected DNS credential configs
+    /// (default: the domain's bound one); with several configs each is synced in turn and the
+    /// per-config step reports are returned as a list.</summary>
     [HttpPost("{id}/sync")]
-    public async Task<IActionResult> Sync(int id)
+    public async Task<IActionResult> Sync(int id, [FromBody] SyncCertificateTargetsRequest? req)
     {
-        var cert = await _db.Certificates.FindAsync(id);
-        if (cert == null)
-            return NotFound(new { code = 404, message = Rcodes.Msg(Rcodes.CertNotFound, "certificate not found."), data = (object)null });
-        var domain = await _db.Domains.Include(d => d.DnsAuthConfig).FirstOrDefaultAsync(d => d.Id == cert.DomainId);
-        if (domain == null)
-            return NotFound(new { code = 404, message = Rcodes.Msg(Rcodes.DomainNotFound, "domain not found."), data = (object)null });
+        var (cert, domain, configs, err) = await LoadSyncTargetsAsync(id, req);
+        if (err != null)
+            return err;
 
-        var report = await _syncService.SyncToHostingAsync(cert, domain);
-        _logger.LogInformation("Certificate id={Id} hosting sync finished, success={Success}", id, report.Success);
-        return Ok(new { code = "SUCCESS", message = "ok", data = DnsCheckReportResponse.From(report) });
+        var reports = new List<DnsCheckReport>();
+        foreach (var config in configs)
+            reports.Add(await _syncService.SyncToHostingAsync(cert, domain, config));
+        foreach (var report in reports)
+            _logger.LogInformation("Certificate id={Id} hosting sync ({ConfigName}) finished, success={Success}", id, report.Args?["configName"], report.Success);
+        return Ok(new { code = "SUCCESS", message = "ok", data = DnsCheckReportResponse.FromMany(reports) });
     }
 
     // POST /v1/api/Certificates/{id}/cdn-update
-    /// <summary>Ensures hosting, then binds the certificate to matched CDN accelerated domains; returns a step report.</summary>
+    /// <summary>Ensures hosting, then binds the certificate to matched CDN accelerated domains of
+    /// the selected DNS credential configs (default: the domain's bound one); with several configs
+    /// each is processed in turn and the per-config step reports are returned as a list.</summary>
     [HttpPost("{id}/cdn-update")]
-    public async Task<IActionResult> CdnUpdate(int id)
+    public async Task<IActionResult> CdnUpdate(int id, [FromBody] SyncCertificateTargetsRequest? req)
+    {
+        var (cert, domain, configs, err) = await LoadSyncTargetsAsync(id, req);
+        if (err != null)
+            return err;
+
+        var reports = new List<DnsCheckReport>();
+        foreach (var config in configs)
+            reports.Add(await _cdnService.UpdateCdnAsync(cert, domain, config));
+        foreach (var report in reports)
+            _logger.LogInformation("Certificate id={Id} CDN update ({ConfigName}) finished, success={Success}", id, report.Args?["configName"], report.Success);
+        return Ok(new { code = "SUCCESS", message = "ok", data = DnsCheckReportResponse.FromMany(reports) });
+    }
+
+    // Resolves the certificate, its domain and the credential configs to sync against. The request
+    // body is optional: no body (or an empty config list) keeps the historical single-target
+    // behavior — the domain's bound DNS credential config. Unknown ids in the list are rejected.
+    private async Task<(Certificate Cert, Domain Domain, List<DnsAuthConfig> Configs, IActionResult? Error)> LoadSyncTargetsAsync(int id, SyncCertificateTargetsRequest? req)
     {
         var cert = await _db.Certificates.FindAsync(id);
         if (cert == null)
-            return NotFound(new { code = 404, message = Rcodes.Msg(Rcodes.CertNotFound, "certificate not found."), data = (object)null });
+            return (null!, null!, new List<DnsAuthConfig>(), NotFound(new { code = 404, message = Rcodes.Msg(Rcodes.CertNotFound, "certificate not found."), data = (object)null }));
         var domain = await _db.Domains.Include(d => d.DnsAuthConfig).FirstOrDefaultAsync(d => d.Id == cert.DomainId);
         if (domain == null)
-            return NotFound(new { code = 404, message = Rcodes.Msg(Rcodes.DomainNotFound, "domain not found."), data = (object)null });
+            return (null!, null!, new List<DnsAuthConfig>(), NotFound(new { code = 404, message = Rcodes.Msg(Rcodes.DomainNotFound, "domain not found."), data = (object)null }));
 
-        var report = await _cdnService.UpdateCdnAsync(cert, domain);
-        _logger.LogInformation("Certificate id={Id} CDN update finished, success={Success}", id, report.Success);
-        return Ok(new { code = "SUCCESS", message = "ok", data = DnsCheckReportResponse.From(report) });
+        var ids = req?.DnsConfigIds is { Count: > 0 } ? req.DnsConfigIds.Distinct().ToList() : new List<int> { domain.DnsAuthConfigId };
+        var configs = new List<DnsAuthConfig>();
+        foreach (var cid in ids)
+        {
+            var config = await _db.DnsAuthConfigs.FindAsync(cid);
+            if (config == null)
+                return (null!, null!, new List<DnsAuthConfig>(), BadRequest(new { code = 400, message = Rcodes.Msg(Rcodes.DnsConfigNotFound, $"dns auth config {cid} not found."), data = (object)new { field = "dnsConfigIds" } }));
+            configs.Add(config);
+        }
+        return (cert, domain, configs, null);
     }
 
     // GET /v1/api/Certificates/{id}/download
@@ -154,3 +182,9 @@ public class CertificatesController : ControllerBase
         };
     }
 }
+
+/// <summary>Optional request body of the sync and CDN-update endpoints: the DNS credential
+/// configs to act against. Omitted or empty means the domain's bound config (the historical
+/// behavior); several ids sync/deliver the certificate to several clouds in one call.</summary>
+/// <param name="DnsConfigIds">DnsAuthConfig ids; the domain's bound config is the default.</param>
+public record SyncCertificateTargetsRequest(List<int>? DnsConfigIds = null);

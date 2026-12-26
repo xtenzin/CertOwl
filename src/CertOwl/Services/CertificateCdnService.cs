@@ -40,12 +40,23 @@ public class CertificateCdnService
     public bool IsSupported(string providerType) =>
         _clients.Any(c => string.Equals(c.ProviderType, providerType, StringComparison.OrdinalIgnoreCase));
 
-    /// <summary>Runs the CDN HTTPS update for one certificate.</summary>
+    /// <summary>Runs the CDN HTTPS update for one certificate against its domain's bound provider.</summary>
     /// <param name="cert">Certificate entity (PEM contents loaded).</param>
     /// <param name="domain">Domain entity with DnsAuthConfig loaded.</param>
     /// <param name="ct">Cancellation token.</param>
     /// <returns>Step report; report code <see cref="SyncCodes.SyncCdn"/>.</returns>
-    public async Task<DnsCheckReport> UpdateCdnAsync(Certificate cert, Domain domain, CancellationToken ct = default)
+    public Task<DnsCheckReport> UpdateCdnAsync(Certificate cert, Domain domain, CancellationToken ct = default) =>
+        UpdateCdnAsync(cert, domain, domain.DnsAuthConfig, ct);
+
+    /// <summary>Runs the CDN HTTPS update for one certificate against one explicit credential
+    /// config; the config may belong to any registered CDN provider and need not be the
+    /// domain's bound one. The hosting prerequisite runs against the same config.</summary>
+    /// <param name="cert">Certificate entity (PEM contents loaded).</param>
+    /// <param name="domain">Domain entity (supplies the domain name behind coverage matching).</param>
+    /// <param name="config">Credential config whose provider serves the CDN accelerated domains.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>Step report; report code <see cref="SyncCodes.SyncCdn"/>.</returns>
+    public async Task<DnsCheckReport> UpdateCdnAsync(Certificate cert, Domain domain, DnsAuthConfig config, CancellationToken ct = default)
     {
         var certName = SyncCodes.ScmCertName(domain.Name);
         var args = new Dictionary<string, string>
@@ -60,14 +71,15 @@ public class CertificateCdnService
                 .Where(code => !steps.Any(s => s.Code == code))
                 .Select(code => new DnsCheckStep(code, DnsCheckStatus.Skipped)));
 
-        var config = domain.DnsAuthConfig;
         if (config == null)
         {
             steps.Add(new DnsCheckStep(DnsCheckCodes.StepDnsConfig, DnsCheckStatus.Failed));
             SkipCdnRest();
             return new DnsCheckReport(SyncCodes.SyncCdn, steps, args);
         }
-        // the report args carry the provider so the dialog wording can follow the actual cloud
+        // the report args carry the config and the provider so the dialog wording can follow
+        // the actual cloud, and a multi-target answer can tell the reports apart
+        args["configName"] = string.IsNullOrWhiteSpace(config.Name) ? $"#{config.Id}" : config.Name;
         args["providerKey"] = config.ProviderType;
         args["provider"] = DnsProviderRegistry.GetDisplayName(config.ProviderType);
         var cdn = _clients.FirstOrDefault(c => string.Equals(c.ProviderType, config.ProviderType, StringComparison.OrdinalIgnoreCase));
@@ -88,7 +100,7 @@ public class CertificateCdnService
             // hosting must succeed first: this CDN binds hosted certificates by name, and the
             // binding call also requires the hosting certificate id (Huawei CDN.0001, live-
             // verified) — the import step of a successful sync always reports it as newId
-            var hosting = await _sync.SyncToHostingAsync(cert, domain, ct);
+            var hosting = await _sync.SyncToHostingAsync(cert, domain, config, ct);
             steps.AddRange(hosting.Steps);
             if (!hosting.Success)
             {

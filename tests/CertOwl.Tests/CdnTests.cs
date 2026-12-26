@@ -42,6 +42,8 @@ public class CdnTests
             HuaweiCloudDnsProvider.DescribeError(e, HuaweiCloudCdnClient.CdnServiceRegion, ActionForStep(step), "cdn.myhuaweicloud.com");
 
         public List<(string Domain, string Status, int HttpsSwitch)> Domains { get; set; } = new();
+        // credential seen by QueryDomainsAsync — multi-target tests assert on this
+        public DnsAuthConfig? UsedConfig { get; private set; }
         public Exception? MatchThrows { get; set; }
         public Exception? UpdateThrows { get; set; }
         public List<(string Domain, string Status, string Reason)> UpdateResult { get; set; } = new();
@@ -52,6 +54,7 @@ public class CdnTests
         public Task<IReadOnlyList<(string Domain, string Status, int HttpsSwitch)>> QueryDomainsAsync(DnsAuthConfig credential, CancellationToken ct = default)
         {
             if (MatchThrows != null) throw MatchThrows;
+            UsedConfig = credential;
             return Task.FromResult((IReadOnlyList<(string Domain, string Status, int HttpsSwitch)>)Domains);
         }
 
@@ -99,6 +102,30 @@ public class CdnTests
     [InlineData("example.com", "", false)]
     public void HostCoveredBy_is_accurate_for_wildcards(string domainName, string host, bool expected) =>
         Assert.Equal(expected, CertificateCdnService.HostCoveredBy(domainName, host));
+
+    [Fact]
+    public async Task UpdateCdnAsync_uses_the_explicit_config_over_the_bound_one()
+    {
+        var cdn = new FakeCdn
+        {
+            Domains = { ("example.com", "online", 1) },
+            UpdateResult = { ("example.com", "success", "") },
+        };
+        var bound = Config();
+        bound.Name = "bound-ak";
+        var other = Config();
+        other.Id = 2;
+        other.Name = "other-ak";
+        var svc = new CertificateCdnService(
+            new CertificateSyncService(new[] { new OkScm() }, NullLogger<CertificateSyncService>.Instance),
+            new[] { cdn }, NullLogger<CertificateCdnService>.Instance);
+        var domain = Domain("example.com");
+        domain.DnsAuthConfig = bound;
+        var report = await svc.UpdateCdnAsync(Cert(), domain, other);
+        Assert.True(report.Success);
+        Assert.Equal(2, cdn.UsedConfig!.Id);
+        Assert.Equal("other-ak", report.Args!["configName"]);
+    }
 
     [Fact]
     public async Task Hosting_failure_skips_cdn_steps()
