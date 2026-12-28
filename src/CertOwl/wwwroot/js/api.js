@@ -231,14 +231,29 @@
         return new Date(/[zZ]|[+-]\d\d:\d\d$/.test(s) ? s : s + 'Z');
     }
 
-    /** Show times as UTC yyyy-MM-dd HH:mm[:ss]. */
+    /** Zero-pad helper for the local-time formatters below. */
+    function pad2(n) { return n < 10 ? '0' + n : '' + n; }
+
+    // Rule 37: every displayed time is converted from the stored UTC value into the browser's
+    // local timezone; storage and API stay UTC. Format and precision keep the previous shapes.
+    /** Show times in the browser's local timezone as yyyy-MM-dd HH:mm[:ss]. */
     function fmt(s, withSeconds) {
         if (!s) return '-';
-        return String(s).replace('T', ' ').slice(0, withSeconds ? 19 : 16);
+        var d = parseUtc(s);
+        if (!d || isNaN(d.getTime())) return String(s).replace('T', ' ').slice(0, withSeconds ? 19 : 16);
+        var out = d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate())
+            + ' ' + pad2(d.getHours()) + ':' + pad2(d.getMinutes());
+        if (withSeconds) out += ':' + pad2(d.getSeconds());
+        return out;
     }
 
-    /** Date only, yyyy-MM-dd. */
-    function fmtDate(s) { return s ? String(s).slice(0, 10) : '-'; }
+    /** Date only in the browser's local timezone, yyyy-MM-dd (rule 37). */
+    function fmtDate(s) {
+        if (!s) return '-';
+        var d = parseUtc(s);
+        if (!d || isNaN(d.getTime())) return String(s).slice(0, 10);
+        return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate());
+    }
 
     /** Mask an AK: keep the first 4 and last 4 characters, same rule as the server-side DataMask. */
     function maskKey(s) {
