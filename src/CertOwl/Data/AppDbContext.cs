@@ -12,6 +12,8 @@ public class AppDbContext : DbContext
     public DbSet<Domain> Domains { get; set; } = null!;
     public DbSet<Certificate> Certificates { get; set; } = null!;
     public DbSet<ActivityLog> ActivityLogs { get; set; } = null!;
+    public DbSet<PublicIpSource> PublicIpSources { get; set; } = null!;
+    public DbSet<DdnsRecord> DdnsRecords { get; set; } = null!;
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -31,11 +33,27 @@ public class AppDbContext : DbContext
             .HasForeignKey(c => c.DomainId)
             .OnDelete(DeleteBehavior.Restrict);
 
-        // ActivityLog → Domain: set null on delete
-        modelBuilder.Entity<ActivityLog>()
-            .HasOne<Domain>()
+        // DdnsRecord → DnsAuthConfig: restrict delete (rule 28: referenced configs cannot be removed)
+        modelBuilder.Entity<DdnsRecord>()
+            .HasOne(d => d.DnsAuthConfig)
             .WithMany()
-            .HasForeignKey(al => al.DomainId)
-            .OnDelete(DeleteBehavior.SetNull);
+            .HasForeignKey(d => d.DnsAuthConfigId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        // DdnsRecord → PublicIpSource: restrict delete (rule 28: referenced IP sources cannot be removed)
+        modelBuilder.Entity<DdnsRecord>()
+            .HasOne(d => d.IpSource)
+            .WithMany()
+            .HasForeignKey(d => d.IpSourceId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        // DdnsRecord: one record per domain name (rule 25)
+        modelBuilder.Entity<DdnsRecord>()
+            .HasIndex(d => d.Domain)
+            .IsUnique();
+
+        // ActivityLog: lookup an entity's operation history by target type + id (P2-03 TB01-004)
+        modelBuilder.Entity<ActivityLog>()
+            .HasIndex(al => new { al.TargetType, al.TargetId });
     }
 }

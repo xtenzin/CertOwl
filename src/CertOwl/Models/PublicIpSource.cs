@@ -1,0 +1,31 @@
+using System;
+
+namespace CertOwl.Models;
+
+/// <summary>Public IP source. One row is one "show my IP" service fetch configuration (P2-03 TB01-005).</summary>
+public class PublicIpSource
+{
+    /// <summary>Primary key, auto-increment integer.</summary>
+    public int Id { get; set; }
+
+    /// <summary>Config name, user-defined, used to tell multiple IP sources apart.</summary>
+    public string Name { get; set; } = string.Empty;
+
+    /// <summary>Fetch provider type; only url is shipped initially.</summary>
+    public string Provider { get; set; } = string.Empty;
+
+    /// <summary>Built-in parse rule: plain_ip (the body is the IP itself) or smart_extract (extract the first valid IP from text).</summary>
+    public string ParseRule { get; set; } = string.Empty;
+
+    /// <summary>URL of the show-IP service.</summary>
+    public string Url { get; set; } = string.Empty;
+
+    /// <summary>Supported address family: ipv4 or ipv6; one family per source.</summary>
+    public string AddressFamily { get; set; } = string.Empty;
+
+    /// <summary>Creation time (UTC).</summary>
+    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+
+    /// <summary>Update time (UTC).</summary>
+    public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
+}

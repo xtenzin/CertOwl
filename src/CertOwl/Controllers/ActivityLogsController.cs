@@ -26,7 +26,8 @@ public class ActivityLogsController : ControllerBase
     public async Task<IActionResult> List(
         [FromQuery] int? page = null,
         [FromQuery] int? page_size = null,
-        [FromQuery] int? domain_id = null,
+        [FromQuery] string? target_type = null,
+        [FromQuery] int? target_id = null,
         [FromQuery] string? action_type = null,
         [FromQuery] string? result = null)
     {
@@ -34,8 +35,10 @@ public class ActivityLogsController : ControllerBase
         var (paginate, pageNo, pageSize) = Pagination.Normalize(page, page_size);
 
         var query = _db.ActivityLogs.AsQueryable();
-        if (domain_id.HasValue)
-            query = query.Where(l => l.DomainId == domain_id.Value);
+        if (!string.IsNullOrEmpty(target_type))
+            query = query.Where(l => l.TargetType == target_type);
+        if (target_id.HasValue)
+            query = query.Where(l => l.TargetId == target_id.Value);
         if (!string.IsNullOrEmpty(action_type))
             query = query.Where(l => l.ActionType.Contains(action_type));
         if (!string.IsNullOrEmpty(result))
@@ -65,7 +68,8 @@ public class ActivityLogsController : ControllerBase
         return new
         {
             e.Id,
-            e.DomainId,
+            e.TargetType,
+            e.TargetId,
             e.ActionType,
             e.Detail,
             e.Result,

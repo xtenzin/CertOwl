@@ -36,9 +36,6 @@ namespace CertOwl.Migrations
                     b.Property<string>("Detail")
                         .HasColumnType("TEXT");
 
-                    b.Property<int?>("DomainId")
-                        .HasColumnType("INTEGER");
-
                     b.Property<string>("ErrorMessage")
                         .HasColumnType("TEXT");
 
@@ -49,9 +46,15 @@ namespace CertOwl.Migrations
                         .IsRequired()
                         .HasColumnType("TEXT");
 
+                    b.Property<int?>("TargetId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("TargetType")
+                        .HasColumnType("TEXT");
+
                     b.HasKey("Id");
 
-                    b.HasIndex("DomainId");
+                    b.HasIndex("TargetType", "TargetId");
 
                     b.ToTable("ActivityLogs");
                 });
@@ -113,6 +116,61 @@ namespace CertOwl.Migrations
                     b.HasIndex("DomainId");
 
                     b.ToTable("Certificates");
+                });
+
+            modelBuilder.Entity("CertOwl.Models.DdnsRecord", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("CurrentIp")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("DnsAuthConfigId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Domain")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("Enabled")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("IpSourceId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("LastErrorMessage")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("LastResult")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime?>("LastUpdatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("UpdateIntervalSeconds")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("DnsAuthConfigId");
+
+                    b.HasIndex("Domain")
+                        .IsUnique();
+
+                    b.HasIndex("IpSourceId");
+
+                    b.ToTable("DdnsRecords");
                 });
 
             modelBuilder.Entity("CertOwl.Models.DnsAuthConfig", b =>
@@ -189,12 +247,41 @@ namespace CertOwl.Migrations
                     b.ToTable("Domains");
                 });
 
-            modelBuilder.Entity("CertOwl.Models.ActivityLog", b =>
+            modelBuilder.Entity("CertOwl.Models.PublicIpSource", b =>
                 {
-                    b.HasOne("CertOwl.Models.Domain", null)
-                        .WithMany()
-                        .HasForeignKey("DomainId")
-                        .OnDelete(DeleteBehavior.SetNull);
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("AddressFamily")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ParseRule")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Provider")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Url")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("PublicIpSources");
                 });
 
             modelBuilder.Entity("CertOwl.Models.Certificate", b =>
@@ -204,6 +291,25 @@ namespace CertOwl.Migrations
                         .HasForeignKey("DomainId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("CertOwl.Models.DdnsRecord", b =>
+                {
+                    b.HasOne("CertOwl.Models.DnsAuthConfig", "DnsAuthConfig")
+                        .WithMany()
+                        .HasForeignKey("DnsAuthConfigId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("CertOwl.Models.PublicIpSource", "IpSource")
+                        .WithMany()
+                        .HasForeignKey("IpSourceId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("DnsAuthConfig");
+
+                    b.Navigation("IpSource");
                 });
 
             modelBuilder.Entity("CertOwl.Models.Domain", b =>

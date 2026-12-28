@@ -133,6 +133,44 @@ public class SqliteBootstrapTests : System.IDisposable
         Assert.Empty(pending);
     }
 
+    /// <summary>S2b: a database from before the activity-log generalization keeps its rows through the new migration, backfilled to target_type='domain'; rows that carried no domain stay null/null.</summary>
+    [Fact]
+    public void S2b_LegacyActivityLog_MigratesWithTargetBackfill()
+    {
+        var options = CreateSqliteOptions();
+        using (var db = new AppDbContext(options))
+        {
+            // Bring the db up to the last migration before the generalization ...
+            db.Database.Migrate("20261202065005_AddActivityLogApiKeyMask");
+        }
+
+        // ... seed legacy rows through a foreign-keys-off connection (the old DomainId FK would otherwise demand parent rows)
+        using (var conn = new Microsoft.Data.Sqlite.SqliteConnection($"Data Source={_dbPath};Foreign Keys=False"))
+        {
+            conn.Open();
+            using var cmd = conn.CreateCommand();
+            cmd.CommandText = "INSERT INTO ActivityLogs (DomainId, ActionType, Detail, Result, ErrorMessage, IpAddress, CreatedAt) VALUES (42, 'Issue', NULL, 'Success', NULL, '127.0.0.1', '2026-01-01 00:00:00');";
+            cmd.ExecuteNonQuery();
+            cmd.CommandText = "INSERT INTO ActivityLogs (DomainId, ActionType, Detail, Result, ErrorMessage, IpAddress, CreatedAt) VALUES (NULL, 'GET /ui', NULL, 'Success', NULL, '127.0.0.1', '2026-01-02 00:00:00');";
+            cmd.ExecuteNonQuery();
+        }
+
+        using (var db = new AppDbContext(options))
+        {
+            // Apply the generalization migration (rename, add TargetType, backfill)
+            db.Database.Migrate();
+        }
+
+        using var verify = new AppDbContext(options);
+        var rows = verify.ActivityLogs.ToList();
+        Assert.Equal(2, rows.Count);
+        var withDomain = rows.Single(r => r.TargetId == 42);
+        Assert.Equal("domain", withDomain.TargetType);
+        var systemLevel = rows.Single(r => r.TargetId == null);
+        Assert.Null(systemLevel.TargetType);
+        Assert.Null(systemLevel.TargetId);
+    }
+
     /// <summary>S3: spin up a lightweight web host on a temporary SQLite db; GET /v1/api/dns-auth-configs should return 200 with code=SUCCESS and an empty data list.</summary>
     [Fact]
     public async Task S3_FullStack_GetDnsAuthConfigs_Returns200EmptyList()
