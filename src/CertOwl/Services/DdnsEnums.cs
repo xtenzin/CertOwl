@@ -58,6 +58,9 @@ public static class DdnsEnumMap
         }
     }
 
+    /// <summary>Maps an address family to its wire name (the P2-04 enum table value, e.g. IPV4).</summary>
+    public static string FamilyToWire(AddressFamily family) => family == AddressFamily.Ipv4 ? "IPV4" : "IPV6";
+
     /// <summary>Maps an address family to its database value.</summary>
     public static string FamilyToDb(AddressFamily family) => family == AddressFamily.Ipv4 ? "ipv4" : "ipv6";
 

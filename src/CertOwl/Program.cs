@@ -55,9 +55,11 @@ public class Program
         builder.Services.AddScoped<CertOwl.Services.ICdnClient, CertOwl.Services.TencentCdnClient>();
         builder.Services.AddScoped<CertOwl.Services.CertificateCdnService>();
         builder.Services.AddHostedService<CertOwl.Services.CertRenewalHostedService>();
+        builder.Services.AddHostedService<CertOwl.Services.DdnsHostedService>();
         builder.Services.AddSingleton<ISecretCipher, SecretCipher>();
         builder.Services.AddScoped<CertOwl.Services.IIpFetcher, CertOwl.Services.UrlIpFetcher>();
         builder.Services.AddScoped<CertOwl.Services.IpSourceService>();
+        builder.Services.AddScoped<CertOwl.Services.DdnsService>();
 
         var app = builder.Build();
 
