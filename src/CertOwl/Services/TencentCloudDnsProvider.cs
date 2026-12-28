@@ -1,3 +1,4 @@
+using System.Globalization;
 using CertOwl.Models;
 using TencentCloud.Common;
 using TencentCloud.Common.Profile;
@@ -20,11 +21,14 @@ namespace CertOwl.Services;
 /// Check results carry business codes plus args only (see <see cref="DnsCheckCodes"/>); the UI
 /// owns the wording.
 /// </summary>
-public class TencentCloudDnsProvider : IDnsProvider
+public class TencentCloudDnsProvider : IDnsProvider, IDnsRecordOperator
 {
     // DNSPod free zones enforce a 600s minimum TTL (LimitExceeded.RecordTtlLimit);
     // 600 is also accepted by the paid plans, so one value covers every zone.
     private const ulong TxtTtl = 600;
+
+    // TTL for DDNS A/AAAA records; DNSPod enforces the same 600s minimum for every type.
+    private const ulong IpRecordTtl = 600;
 
     // DNSPod's default record line. CreateRecord must carry it explicitly:
     // the API rejects the call with MissingParameter RecordLine when it is absent.
@@ -262,6 +266,101 @@ public class TencentCloudDnsProvider : IDnsProvider
             _logger.LogWarning("Failed to delete Tencent Cloud test TXT row {Record}; it must be removed manually", recordName);
         }
         return new DnsCheckReport(string.Empty, steps);
+    }
+
+    /// <inheritdoc />
+    public async Task<List<DnsRecordRow>> ListRecordsAsync(string domain, string recordName, DnsAuthConfig credential, CancellationToken ct = default)
+    {
+        var zone = await FindZoneDomainAsync(credential, domain, ct);
+        var prefix = AliyunDnsProvider.RecordPrefix(recordName, zone);
+        var rows = new List<DnsRecordRow>();
+        ulong offset = 0;
+        const ulong size = 200;
+        while (true)
+        {
+            DescribeRecordListResponse resp;
+            try
+            {
+                // RecordType omitted on purpose: list every row under the prefix, whatever its
+                // type (rule 32 needs to see conflicting types such as CNAME).
+                resp = await Send<DescribeRecordListResponse>(credential, new DescribeRecordListRequest
+                {
+                    Domain = zone,
+                    Subdomain = prefix,
+                    Offset = offset,
+                    Limit = size,
+                }, ct);
+            }
+            catch (TencentCloudSDKException e) when (e.ErrorCode.Equals("ResourceNotFound.NoDataOfRecord", StringComparison.OrdinalIgnoreCase))
+            {
+                break; // no row matches: DNSPod answers an empty match with a business error
+            }
+            var page = resp.RecordList ?? Array.Empty<RecordListItem>();
+            foreach (var r in page.Where(r => HuaweiCloudDnsProvider.SameName(r.Name, prefix)))
+            {
+                // DNSPod row ids are 64-bit unsigned integers; the shared row shape carries them as text.
+                var id = (r.RecordId ?? 0).ToString(CultureInfo.InvariantCulture);
+                rows.Add(new DnsRecordRow(recordName, r.Type ?? string.Empty, new[] { r.Value ?? string.Empty }, id));
+            }
+            if ((ulong)page.Length < size)
+                break;
+            offset += size;
+        }
+        return rows;
+    }
+
+    /// <inheritdoc />
+    public async Task CreateRecordAsync(string domain, string recordName, string type, IReadOnlyList<string> values, DnsAuthConfig credential, CancellationToken ct = default)
+    {
+        if (values.Count == 0)
+            throw new ArgumentException("At least one record value is required.", nameof(values));
+        var zone = await FindZoneDomainAsync(credential, domain, ct);
+        var prefix = AliyunDnsProvider.RecordPrefix(recordName, zone);
+        // DNSPod models one row per value: each value gets its own row.
+        foreach (var value in values)
+        {
+            await Send<CreateRecordResponse>(credential, new CreateRecordRequest
+            {
+                Domain = zone,
+                SubDomain = prefix,
+                RecordType = type,
+                Value = value,
+                TTL = IpRecordTtl,
+                RecordLine = TxtRecordLine,
+            }, ct);
+        }
+        _logger.LogInformation("Tencent Cloud DDNS record created: {Record} ({Type}, {Count} rows)", recordName, type, values.Count);
+    }
+
+    /// <inheritdoc />
+    public async Task UpdateRecordAsync(string domain, string recordName, string type, string recordId, IReadOnlyList<string> values, DnsAuthConfig credential, CancellationToken ct = default)
+    {
+        if (values.Count != 1)
+            throw new ArgumentException("Tencent Cloud rows carry one value each; the update takes exactly one value.", nameof(values));
+        if (!ulong.TryParse(recordId, NumberStyles.Integer, CultureInfo.InvariantCulture, out var id))
+            throw new ArgumentException($"Record id '{recordId}' is not a Tencent Cloud record id.", nameof(recordId));
+        var zone = await FindZoneDomainAsync(credential, domain, ct);
+        await Send<ModifyRecordResponse>(credential, new ModifyRecordRequest
+        {
+            Domain = zone,
+            RecordId = id,
+            SubDomain = AliyunDnsProvider.RecordPrefix(recordName, zone),
+            RecordType = type,
+            Value = values[0],
+            TTL = IpRecordTtl,
+            RecordLine = TxtRecordLine,
+        }, ct);
+        _logger.LogInformation("Tencent Cloud DDNS record updated: {Record} ({Type}, id={RecordId})", recordName, type, recordId);
+    }
+
+    /// <inheritdoc />
+    public async Task DeleteRecordAsync(string domain, string recordName, string recordId, DnsAuthConfig credential, CancellationToken ct = default)
+    {
+        if (!ulong.TryParse(recordId, NumberStyles.Integer, CultureInfo.InvariantCulture, out var id))
+            throw new ArgumentException($"Record id '{recordId}' is not a Tencent Cloud record id.", nameof(recordId));
+        var zone = await FindZoneDomainAsync(credential, domain, ct);
+        await Send<DeleteRecordResponse>(credential, new DeleteRecordRequest { Domain = zone, RecordId = id }, ct);
+        _logger.LogInformation("Tencent Cloud DDNS record deleted: {Record} (id={RecordId})", recordName, recordId);
     }
 
     // Sends one request: through the recording seam in tests, through the SDK client otherwise.

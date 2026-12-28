@@ -24,9 +24,12 @@ namespace CertOwl.Services;
 /// so blocking a thread-pool thread is acceptable.
 /// Check results carry business codes plus args only (see <see cref="DnsCheckCodes"/>); the UI owns the wording.
 /// </summary>
-public class HuaweiCloudDnsProvider : IDnsProvider
+public class HuaweiCloudDnsProvider : IDnsProvider, IDnsRecordOperator
 {
     private const int TxtTtl = 300;
+
+    // TTL for DDNS A/AAAA records; Huawei Cloud accepts the same minimum for every type.
+    private const int IpRecordTtl = 300;
 
     // Provider display name passed as an arg; the UI translates provider keys to localized labels itself.
     private const string ProviderName = "Huawei Cloud";
@@ -241,6 +244,107 @@ public class HuaweiCloudDnsProvider : IDnsProvider
                 _logger.LogWarning("Failed to delete Huawei Cloud test TXT record {Record}; it must be removed manually", recordName);
             }
             return new DnsCheckReport(string.Empty, steps);
+        }, ct);
+    }
+
+    /// <inheritdoc />
+    public Task<List<DnsRecordRow>> ListRecordsAsync(string domain, string recordName, DnsAuthConfig credential, CancellationToken ct = default)
+    {
+        return Task.Run(() =>
+        {
+            var client = BuildClient(credential);
+            var zoneId = FindZoneId(client, credential, domain);
+            var rows = new List<DnsRecordRow>();
+            const int pageSize = 500;
+            var offset = 0;
+            while (true)
+            {
+                // Type omitted on purpose: list every record set under the name, whatever its type
+                // (rule 32 needs to see conflicting types such as CNAME).
+                var resp = client.ListRecordSetsByZone(new ListRecordSetsByZoneRequest
+                {
+                    ZoneId = zoneId,
+                    Name = Fqdn(recordName),
+                    SearchMode = "equal",
+                    Limit = pageSize,
+                    Offset = offset,
+                });
+                var sets = resp.Recordsets ?? new List<ListRecordSets>();
+                foreach (var set in sets.Where(s => SameName(s.Name, recordName)))
+                {
+                    var values = (set.Records ?? new List<string>()).Select(x => x.Trim('"')).Where(x => x.Length > 0).ToList();
+                    rows.Add(new DnsRecordRow(recordName, set.Type ?? string.Empty, values, set.Id ?? string.Empty));
+                }
+                var total = resp.Metadata?.TotalCount ?? offset;
+                offset += sets.Count;
+                if (sets.Count == 0 || offset >= total)
+                    break;
+            }
+            return rows;
+        }, ct);
+    }
+
+    /// <inheritdoc />
+    public Task CreateRecordAsync(string domain, string recordName, string type, IReadOnlyList<string> values, DnsAuthConfig credential, CancellationToken ct = default)
+    {
+        return Task.Run(() =>
+        {
+            if (values.Count == 0)
+                throw new ArgumentException("At least one record value is required.", nameof(values));
+            var client = BuildClient(credential);
+            var zoneId = FindZoneId(client, credential, domain);
+            // Huawei Cloud models one record set with many values; IP values are written verbatim
+            // (no TXT quoting here, unlike the challenge flow).
+            client.CreateRecordSet(new CreateRecordSetRequest
+            {
+                ZoneId = zoneId,
+                Body = new CreateRecordSetRequestBody
+                {
+                    Name = Fqdn(recordName),
+                    Type = type,
+                    Ttl = IpRecordTtl,
+                    Records = values.ToList(),
+                    Description = "managed by CertOwl DDNS",
+                },
+            });
+            _logger.LogInformation("Huawei Cloud DDNS record created: {Record} ({Type}, {Count} values)", recordName, type, values.Count);
+        }, ct);
+    }
+
+    /// <inheritdoc />
+    public Task UpdateRecordAsync(string domain, string recordName, string type, string recordId, IReadOnlyList<string> values, DnsAuthConfig credential, CancellationToken ct = default)
+    {
+        return Task.Run(() =>
+        {
+            if (values.Count == 0)
+                throw new ArgumentException("At least one record value is required.", nameof(values));
+            var client = BuildClient(credential);
+            var zoneId = FindZoneId(client, credential, domain);
+            client.UpdateRecordSet(new UpdateRecordSetRequest
+            {
+                ZoneId = zoneId,
+                RecordsetId = recordId,
+                Body = new UpdateRecordSetReq
+                {
+                    Name = Fqdn(recordName),
+                    Type = type,
+                    Ttl = IpRecordTtl,
+                    Records = values.ToList(),
+                },
+            });
+            _logger.LogInformation("Huawei Cloud DDNS record updated: {Record} ({Type}, id={RecordId})", recordName, type, recordId);
+        }, ct);
+    }
+
+    /// <inheritdoc />
+    public Task DeleteRecordAsync(string domain, string recordName, string recordId, DnsAuthConfig credential, CancellationToken ct = default)
+    {
+        return Task.Run(() =>
+        {
+            var client = BuildClient(credential);
+            var zoneId = FindZoneId(client, credential, domain);
+            client.DeleteRecordSet(new DeleteRecordSetRequest { ZoneId = zoneId, RecordsetId = recordId });
+            _logger.LogInformation("Huawei Cloud DDNS record deleted: {Record} (id={RecordId})", recordName, recordId);
         }, ct);
     }
 

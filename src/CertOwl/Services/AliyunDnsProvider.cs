@@ -24,11 +24,14 @@ namespace CertOwl.Services;
 /// Check results carry business codes plus args only (see <see cref="DnsCheckCodes"/>); the UI
 /// owns the wording.
 /// </summary>
-public class AliyunDnsProvider : IDnsProvider
+public class AliyunDnsProvider : IDnsProvider, IDnsRecordOperator
 {
     // Alidns enforces a 600-86400s TTL range and rejects 300; 600 is the minimum,
     // the same value the Tencent Cloud provider uses for its 600s-minimum zones.
     private const long TxtTtl = 600;
+
+    // TTL for DDNS A/AAAA records; Alidns enforces the same 600s minimum for every type.
+    private const long IpRecordTtl = 600;
 
     // Alidns read models can lag writes: a just-created row may still be missing
     // from record queries for a moment. The check's find step re-queries a few
@@ -274,6 +277,96 @@ public class AliyunDnsProvider : IDnsProvider
                 _logger.LogWarning("Failed to delete Alibaba Cloud test TXT row {Record}; it must be removed manually", recordName);
             }
             return new DnsCheckReport(string.Empty, steps);
+        }, ct);
+    }
+
+    /// <inheritdoc />
+    public Task<List<DnsRecordRow>> ListRecordsAsync(string domain, string recordName, DnsAuthConfig credential, CancellationToken ct = default)
+    {
+        return Task.Run(() =>
+        {
+            var zone = FindZoneDomain(credential, domain);
+            var prefix = RecordPrefix(recordName, zone);
+            var rows = new List<DnsRecordRow>();
+            var page = 1L;
+            const long size = 500;
+            while (true)
+            {
+                // Type omitted on purpose: list every row under the prefix, whatever its type
+                // (rule 32 needs to see conflicting types such as CNAME).
+                var resp = Send<DescribeDomainRecordsResponse>(credential, new DescribeDomainRecordsRequest
+                {
+                    DomainName = zone,
+                    KeyWord = prefix,
+                    SearchMode = "EXACT",
+                    PageNumber = page,
+                    PageSize = size,
+                });
+                var pageRows = resp.DomainRecords ?? new List<DescribeDomainRecordsResponse.DescribeDomainRecords_Record>();
+                foreach (var r in pageRows.Where(r => HuaweiCloudDnsProvider.SameName(r.RR, prefix)))
+                    rows.Add(new DnsRecordRow(recordName, r.Type ?? string.Empty, new[] { r._Value ?? string.Empty }, r.RecordId ?? string.Empty));
+                if (page * size >= (resp.TotalCount ?? 0) || pageRows.Count == 0)
+                    break;
+                page++;
+            }
+            return rows;
+        }, ct);
+    }
+
+    /// <inheritdoc />
+    public Task CreateRecordAsync(string domain, string recordName, string type, IReadOnlyList<string> values, DnsAuthConfig credential, CancellationToken ct = default)
+    {
+        return Task.Run(() =>
+        {
+            if (values.Count == 0)
+                throw new ArgumentException("At least one record value is required.", nameof(values));
+            var zone = FindZoneDomain(credential, domain);
+            var rr = RecordPrefix(recordName, zone);
+            // Alidns models one row per value: each value gets its own row.
+            foreach (var value in values)
+            {
+                Send<AddDomainRecordResponse>(credential, new AddDomainRecordRequest
+                {
+                    DomainName = zone,
+                    RR = rr,
+                    Type = type,
+                    _Value = value,
+                    TTL = IpRecordTtl,
+                    Line = "default",
+                });
+            }
+            _logger.LogInformation("Alibaba Cloud DDNS record created: {Record} ({Type}, {Count} rows)", recordName, type, values.Count);
+        }, ct);
+    }
+
+    /// <inheritdoc />
+    public Task UpdateRecordAsync(string domain, string recordName, string type, string recordId, IReadOnlyList<string> values, DnsAuthConfig credential, CancellationToken ct = default)
+    {
+        return Task.Run(() =>
+        {
+            if (values.Count != 1)
+                throw new ArgumentException("Alibaba Cloud rows carry one value each; the update takes exactly one value.", nameof(values));
+            var zone = FindZoneDomain(credential, domain);
+            Send<UpdateDomainRecordResponse>(credential, new UpdateDomainRecordRequest
+            {
+                RecordId = recordId,
+                RR = RecordPrefix(recordName, zone),
+                Type = type,
+                _Value = values[0],
+                TTL = IpRecordTtl,
+                Line = "default",
+            });
+            _logger.LogInformation("Alibaba Cloud DDNS record updated: {Record} ({Type}, id={RecordId})", recordName, type, recordId);
+        }, ct);
+    }
+
+    /// <inheritdoc />
+    public Task DeleteRecordAsync(string domain, string recordName, string recordId, DnsAuthConfig credential, CancellationToken ct = default)
+    {
+        return Task.Run(() =>
+        {
+            Send<DeleteDomainRecordResponse>(credential, new DeleteDomainRecordRequest { RecordId = recordId });
+            _logger.LogInformation("Alibaba Cloud DDNS record deleted: {Record} (id={RecordId})", recordName, recordId);
         }, ct);
     }
 
