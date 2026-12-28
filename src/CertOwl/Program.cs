@@ -53,6 +53,8 @@ public class Program
         builder.Services.AddScoped<CertOwl.Services.CertificateCdnService>();
         builder.Services.AddHostedService<CertOwl.Services.CertRenewalHostedService>();
         builder.Services.AddSingleton<ISecretCipher, SecretCipher>();
+        builder.Services.AddScoped<CertOwl.Services.IIpFetcher, CertOwl.Services.UrlIpFetcher>();
+        builder.Services.AddScoped<CertOwl.Services.IpSourceService>();
 
         var app = builder.Build();
 

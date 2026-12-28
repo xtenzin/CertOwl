@@ -83,7 +83,7 @@ public class DomainsIssueEndpointTests : System.IDisposable
 
     private static int FindAvailablePort()
     {
-        var sock = new Socket(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp);
+        var sock = new Socket(System.Net.Sockets.AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp);
         try
         {
             sock.Bind(new System.Net.IPEndPoint(System.Net.IPAddress.Loopback, 0));

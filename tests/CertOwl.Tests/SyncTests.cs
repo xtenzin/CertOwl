@@ -325,7 +325,7 @@ public class CertificateSyncEndpointTests : IDisposable
         app.MapRazorPages();
         app.MapControllers();
         _app = app;
-        var sock = new Socket(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp);
+        var sock = new Socket(System.Net.Sockets.AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp);
         sock.Bind(new System.Net.IPEndPoint(System.Net.IPAddress.Loopback, 0));
         var port = ((System.Net.IPEndPoint)sock.LocalEndPoint!).Port;
         sock.Close();
