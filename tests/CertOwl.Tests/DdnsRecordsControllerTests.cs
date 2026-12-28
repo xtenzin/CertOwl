@@ -130,7 +130,7 @@ public class DdnsRecordsControllerTests : IDisposable
             Name = "src",
             Provider = "url",
             ParseRule = "plain_ip",
-            Url = "https://url.q32.top/ip",
+            Url = "https://example.invalid/ip",
             AddressFamily = family,
         };
         db.DnsAuthConfigs.Add(credential);

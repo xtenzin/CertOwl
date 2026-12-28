@@ -120,7 +120,7 @@ public class IpSourcesControllerTests : IDisposable
             Name = name,
             Provider = "url",
             ParseRule = "plain_ip",
-            Url = "https://url.q32.top/ip",
+            Url = "https://example.invalid/ip",
             AddressFamily = family,
         };
         db.PublicIpSources.Add(source);
@@ -131,7 +131,7 @@ public class IpSourcesControllerTests : IDisposable
     [Fact]
     public async Task POST_CreateValid_Returns201WithWireValues()
     {
-        var json = """{"name":"测试源","provider":"url","parse_rule":"PLAIN_IP","url":"https://url.q32.top/ip","address_family":"IPV4"}""";
+        var json = """{"name":"测试源","provider":"url","parse_rule":"PLAIN_IP","url":"https://example.invalid/ip","address_family":"IPV4"}""";
         var response = await CreateClient("your-api-key-here").PostAsync("/v1/api/ip-sources", new StringContent(json, Encoding.UTF8, "application/json"));
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
         var doc = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
@@ -147,7 +147,7 @@ public class IpSourcesControllerTests : IDisposable
     [Fact]
     public async Task POST_CreateMissingName_Returns400()
     {
-        var json = """{"provider":"url","parse_rule":"PLAIN_IP","url":"https://url.q32.top/ip","address_family":"IPV4"}""";
+        var json = """{"provider":"url","parse_rule":"PLAIN_IP","url":"https://example.invalid/ip","address_family":"IPV4"}""";
         var response = await CreateClient("your-api-key-here").PostAsync("/v1/api/ip-sources", new StringContent(json, Encoding.UTF8, "application/json"));
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         var doc = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
@@ -158,7 +158,7 @@ public class IpSourcesControllerTests : IDisposable
     [Fact]
     public async Task POST_CreateUnsupportedProvider_Returns400()
     {
-        var json = """{"name":"源","provider":"dns","parse_rule":"PLAIN_IP","url":"https://url.q32.top/ip","address_family":"IPV4"}""";
+        var json = """{"name":"源","provider":"dns","parse_rule":"PLAIN_IP","url":"https://example.invalid/ip","address_family":"IPV4"}""";
         var response = await CreateClient("your-api-key-here").PostAsync("/v1/api/ip-sources", new StringContent(json, Encoding.UTF8, "application/json"));
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         var doc = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
@@ -169,7 +169,7 @@ public class IpSourcesControllerTests : IDisposable
     [Fact]
     public async Task POST_CreateMissingParseRule_Returns400()
     {
-        var json = """{"name":"源","provider":"url","url":"https://url.q32.top/ip","address_family":"IPV4"}""";
+        var json = """{"name":"源","provider":"url","url":"https://example.invalid/ip","address_family":"IPV4"}""";
         var response = await CreateClient("your-api-key-here").PostAsync("/v1/api/ip-sources", new StringContent(json, Encoding.UTF8, "application/json"));
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         var doc = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
@@ -180,7 +180,7 @@ public class IpSourcesControllerTests : IDisposable
     [Fact]
     public async Task POST_CreateMissingAddressFamily_Returns400()
     {
-        var json = """{"name":"源","provider":"url","parse_rule":"PLAIN_IP","url":"https://url.q32.top/ip"}""";
+        var json = """{"name":"源","provider":"url","parse_rule":"PLAIN_IP","url":"https://example.invalid/ip"}""";
         var response = await CreateClient("your-api-key-here").PostAsync("/v1/api/ip-sources", new StringContent(json, Encoding.UTF8, "application/json"));
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         var doc = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
@@ -239,7 +239,7 @@ public class IpSourcesControllerTests : IDisposable
     [Fact]
     public async Task PUT_Missing_Returns404()
     {
-        var json = """{"name":"源","provider":"url","parse_rule":"PLAIN_IP","url":"https://url.q32.top/ip","address_family":"IPV4"}""";
+        var json = """{"name":"源","provider":"url","parse_rule":"PLAIN_IP","url":"https://example.invalid/ip","address_family":"IPV4"}""";
         var response = await CreateClient("your-api-key-here").PutAsync("/v1/api/ip-sources/999999", new StringContent(json, Encoding.UTF8, "application/json"));
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
     }
@@ -291,7 +291,7 @@ public class IpSourcesControllerTests : IDisposable
     public async Task POST_Test_PlainIp_Returns200WithParsedIp()
     {
         _fetcher.Body = "1.2.3.4";
-        var json = """{"provider":"url","parse_rule":"PLAIN_IP","url":"https://url.q32.top/ip"}""";
+        var json = """{"provider":"url","parse_rule":"PLAIN_IP","url":"https://example.invalid/ip"}""";
         var response = await CreateClient("your-api-key-here").PostAsync("/v1/api/ip-sources/test", new StringContent(json, Encoding.UTF8, "application/json"));
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var doc = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
@@ -303,17 +303,17 @@ public class IpSourcesControllerTests : IDisposable
         Assert.Equal(JsonValueKind.Null, data.GetProperty("error_message").ValueKind);
     }
 
-    // The shape observed from the SortUrlService test instance: comma-separated IPs.
+    // A real show-IP instance may answer with a comma-separated list; the first valid IP wins.
     [Fact]
     public async Task POST_Test_CommaSeparatedList_SmartExtract_TakesFirstIp()
     {
-        _fetcher.Body = "116.205.113.138, 101.245.145.150, 116.153.93.101";
-        var json = """{"provider":"url","parse_rule":"SMART_EXTRACT","url":"https://url.q32.top/ip"}""";
+        _fetcher.Body = "1.2.3.4, 5.6.7.8, 9.10.11.12";
+        var json = """{"provider":"url","parse_rule":"SMART_EXTRACT","url":"https://example.invalid/ip"}""";
         var response = await CreateClient("your-api-key-here").PostAsync("/v1/api/ip-sources/test", new StringContent(json, Encoding.UTF8, "application/json"));
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var doc = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
         var data = doc.RootElement.GetProperty("data");
-        Assert.Equal("116.205.113.138", data.GetProperty("ip").GetString());
+        Assert.Equal("1.2.3.4", data.GetProperty("ip").GetString());
         Assert.Equal("IPV4", data.GetProperty("address_family").GetString());
         Assert.Equal(JsonValueKind.Null, data.GetProperty("error_message").ValueKind);
     }
@@ -322,13 +322,13 @@ public class IpSourcesControllerTests : IDisposable
     [Fact]
     public async Task POST_Test_Ipv4MappedPrefix_SmartExtract_StripsPrefix()
     {
-        _fetcher.Body = " ::ffff:171.205.113.138 ";
-        var json = """{"provider":"url","parse_rule":"SMART_EXTRACT","url":"https://url.q32.top/ip"}""";
+        _fetcher.Body = " ::ffff:1.2.3.4 ";
+        var json = """{"provider":"url","parse_rule":"SMART_EXTRACT","url":"https://example.invalid/ip"}""";
         var response = await CreateClient("your-api-key-here").PostAsync("/v1/api/ip-sources/test", new StringContent(json, Encoding.UTF8, "application/json"));
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var doc = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
         var data = doc.RootElement.GetProperty("data");
-        Assert.Equal("171.205.113.138", data.GetProperty("ip").GetString());
+        Assert.Equal("1.2.3.4", data.GetProperty("ip").GetString());
         Assert.Equal("IPV4", data.GetProperty("address_family").GetString());
     }
 
@@ -337,7 +337,7 @@ public class IpSourcesControllerTests : IDisposable
     public async Task POST_Test_ParseFailure_StillReturns200WithReason()
     {
         _fetcher.Body = "hello world";
-        var json = """{"provider":"url","parse_rule":"PLAIN_IP","url":"https://url.q32.top/ip"}""";
+        var json = """{"provider":"url","parse_rule":"PLAIN_IP","url":"https://example.invalid/ip"}""";
         var response = await CreateClient("your-api-key-here").PostAsync("/v1/api/ip-sources/test", new StringContent(json, Encoding.UTF8, "application/json"));
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var doc = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
@@ -351,7 +351,7 @@ public class IpSourcesControllerTests : IDisposable
     [Fact]
     public async Task POST_Test_MissingParseRule_Returns400()
     {
-        var json = """{"provider":"url","url":"https://url.q32.top/ip"}""";
+        var json = """{"provider":"url","url":"https://example.invalid/ip"}""";
         var response = await CreateClient("your-api-key-here").PostAsync("/v1/api/ip-sources/test", new StringContent(json, Encoding.UTF8, "application/json"));
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         var doc = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
