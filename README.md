@@ -21,7 +21,7 @@ before it expires — through a web UI and a REST API, with no command-line runs
 
 ## Status
 
-Released: **v0.3.2** (2026-12-26), running in the maintainers' own environment.
+Released: **v0.4.0** (2026-12-28), running in the maintainers' own environment.
 `main` is the stable branch (cut at releases), `dev` the integration branch.
 Container images are published to `ghcr.io/xtenzin/certowl` on every release tag.
 
@@ -57,6 +57,12 @@ For compose-based deployment and every configuration option see
   certificates (Huawei Cloud, Alibaba Cloud and Tencent Cloud CDN). Renewals
   sync hosting automatically; pushing to CDN stays a human-triggered
   one-click action.
+- **DDNS**: keep cloud DNS records pointed at your current public IP. Each
+  record binds one domain name to one DNS credential config and one public IP
+  source, refreshes on its own interval or on demand, and carries an optional
+  description that is synced to the cloud record where the provider supports it.
+- **Public IP sources**: managed show-IP fetch configurations (plain IP body or
+  smart extraction from text) with a one-click test, feeding the DDNS records.
 - Paginated lists: 10 entries per page by default, switchable to
   10/15/30/50/100.
 - Web UI served at `/ui`, REST API under `/v1/api`. All data endpoints require
@@ -66,6 +72,20 @@ For compose-based deployment and every configuration option see
   be backed up by copying it.
 - Docker-only distribution: multi-stage image, restart policy, log rotation,
   container healthcheck, configurable host port.
+
+## Screenshots
+
+The screenshots below come from a demo instance populated with fictional data.
+
+![Dashboard](assets/screenshots/en-dashboard.png)
+
+![Certificates](assets/screenshots/en-certificates.png)
+
+![DNS configurations](assets/screenshots/en-dns-configs.png)
+
+![DDNS records](assets/screenshots/en-ddns.png)
+
+![Public IP sources](assets/screenshots/en-ip-sources.png)
 
 ## Requirements
 

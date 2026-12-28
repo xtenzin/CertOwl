@@ -22,7 +22,7 @@ Web 页面和 REST API 操作，不需要手动运行命令行。
 
 ## 状态
 
-已发布：**v0.3.2**（2026-12-26），在维护者自己的环境中持续运行。`main` 是
+已发布：**v0.4.0**（2026-12-28），在维护者自己的环境中持续运行。`main` 是
 稳定分支（发布时切出），`dev` 是集成分支。容器镜像随每个发布标签发布在
 `ghcr.io/xtenzin/certowl`。
 
@@ -55,6 +55,11 @@ CA 沙箱环境走全流程验证（不消耗生产配额），默认使用生�
 - 证书同步到云托管（华为云 SCM、阿里云 CAS、腾讯云 SSL）、CDN 加速域名
   HTTPS 证书更新（华为云、阿里云、腾讯云 CDN）。续签后自动同步托管，
   CDN 下发保持人工一键。
+- **DDNS**：让云端解析记录始终指向你当前的公网 IP。每条记录把一个域名绑定到
+  一个 DNS 凭证配置与一个公网 IP 源，按自身间隔或手动触发更新，并可携带可选
+  描述，在云平台支持时同步到云端记录。
+- **公网 IP 源**：可管理的显 IP 抓取配置（纯 IP 响应或从文本中智能提取），
+  带一键测试，为 DDNS 记录提供当前 IP。
 - 列表分页：默认每页 10 条，可切换 10/15/30/50/100。
 - Web 页面挂载在 `/ui`，REST API 在 `/v1/api`。所有数据接口需要 API 密钥
   （`X-API-Key` 标头或 `Authorization: Bearer`）。
@@ -62,6 +67,20 @@ CA 沙箱环境走全流程验证（不消耗生产配额），默认使用生�
 - SQLite 存储；全部运行状态集中在一个数据目录，整目录拷贝即完成备份。
 - 仅以 Docker 分发：多阶段镜像、重启策略、日志轮转、容器健康探测、
   宿主端口可配置。
+
+## 界面截图
+
+以下截图来自填充了虚构数据的演示实例。
+
+![仪表盘](assets/screenshots/zh-dashboard.png)
+
+![证书管理](assets/screenshots/zh-certificates.png)
+
+![DNS 配置](assets/screenshots/zh-dns-configs.png)
+
+![DDNS 记录](assets/screenshots/zh-ddns.png)
+
+![公网 IP 源](assets/screenshots/zh-ip-sources.png)
 
 ## 环境要求
 
