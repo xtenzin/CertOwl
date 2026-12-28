@@ -1,0 +1,30 @@
+@page
+@{
+    ViewData["PageId"] = "ddns.edit";
+}
+
+<h2 data-i18n="ddns.edit.title"></h2>
+
+<partial name="_Form" />
+
+@section Scripts {
+<script>
+CertOwl.ready(async function () {
+    var C = CertOwl;
+    var id = new URLSearchParams(location.search).get('id');
+    try {
+        var results = await Promise.all([
+            C.get('/dnsauthconfigs'),
+            C.get('/ip-sources'),
+            C.get('/ddns-records/' + encodeURIComponent(id))
+        ]);
+        DdnsForm.fill(results[0].data.items, results[1].data.items, results[2].data);
+    } catch (err) {
+        if (err.status === 404) { location.replace('/ui/Ddns'); return; }
+        C.showAlert(document.getElementById('formError'), 'danger', C.t('ddns.edit.loadFailed') + err.message);
+        return;
+    }
+    DdnsForm.bind(function (d) { return C.put('/ddns-records/' + encodeURIComponent(id), d); });
+});
+</script>
+}

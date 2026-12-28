@@ -1,0 +1,47 @@
+@page
+@{ ViewData["PageId"] = "ipsources.delete"; }
+
+
+<h2 data-i18n="ipsources.delete.title"></h2>
+
+<div id="deleteError"></div>
+
+<table class="table table-sm">
+    <tr><td data-i18n="ipsources.delete.colName"></td><td id="srcName">-</td></tr>
+    <tr><td data-i18n="ipsources.delete.colProvider"></td><td id="srcProvider">-</td></tr>
+    <tr><td data-i18n="ipsources.delete.colUrl"></td><td id="srcUrl">-</td></tr>
+</table>
+
+<p data-i18n="ipsources.delete.confirm"></p>
+<button type="button" class="btn btn-danger" id="confirmDelete" disabled data-i18n="ipsources.delete.confirmBtn"></button>
+<a href="/ui/IpSources" class="btn btn-secondary" data-i18n="ipsources.delete.cancel"></a>
+
+@section Scripts {
+<script>
+CertOwl.ready(async function () {
+    var C = CertOwl;
+    var id = new URLSearchParams(location.search).get('id');
+    var errorBox = document.getElementById('deleteError');
+    var button = document.getElementById('confirmDelete');
+    try {
+        var s = (await C.get('/ip-sources/' + encodeURIComponent(id))).data;
+        document.getElementById('srcName').textContent = s.name || '-';
+        document.getElementById('srcProvider').textContent = s.provider || '-';
+        document.getElementById('srcUrl').textContent = s.url || '-';
+        button.disabled = false;
+    } catch (err) {
+        if (err.status === 404) { location.replace('/ui/IpSources'); return; }
+        C.showAlert(errorBox, 'danger', C.t('ipsources.delete.loadFailed') + err.message);
+        return;
+    }
+    button.addEventListener('click', async function () {
+        await C.withBusy(button, C.t('ipsources.delete.deleting'), async function () {
+            try {
+                await C.del('/ip-sources/' + encodeURIComponent(id));
+                location.href = '/ui/IpSources';
+            } catch (err) { C.showAlert(errorBox, 'danger', C.t('ipsources.delete.deleteFailed') + err.message); }
+        });
+    });
+});
+</script>
+}

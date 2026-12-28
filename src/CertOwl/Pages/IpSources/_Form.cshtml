@@ -1,0 +1,90 @@
+@* Public IP source form shared by the Create and Edit pages; the test button exercises the
+   current (possibly unsaved) values with one real fetch-and-parse run. *@
+<div id="formError"></div>
+<form id="ipSourceForm" novalidate>
+    <div class="mb-3">
+        <label for="Name" class="form-label" data-i18n="ipsources.form.name"></label>
+        <input id="Name" class="form-control" placeholder="" data-i18n-placeholder="ipsources.form.namePlaceholder" />
+    </div>
+    <div class="mb-3">
+        <label for="Provider" class="form-label" data-i18n="ipsources.form.provider"></label>
+        <select id="Provider" class="form-select">
+            <option value="url">URL</option>
+        </select>
+    </div>
+    <div class="mb-3">
+        <label for="ParseRule" class="form-label" data-i18n="ipsources.form.parseRule"></label>
+        <select id="ParseRule" class="form-select">
+            <option value="PLAIN_IP" data-i18n="ipsources.form.parseRulePlain"></option>
+            <option value="SMART_EXTRACT" data-i18n="ipsources.form.parseRuleSmart"></option>
+        </select>
+    </div>
+    <div class="mb-3">
+        <label for="Url" class="form-label" data-i18n="ipsources.form.url"></label>
+        <input id="Url" class="form-control" placeholder="" data-i18n-placeholder="ipsources.form.urlPlaceholder" />
+    </div>
+    <div class="mb-3">
+        <label for="AddressFamily" class="form-label" data-i18n="ipsources.form.addressFamily"></label>
+        <select id="AddressFamily" class="form-select">
+            <option value="IPV4">IPv4</option>
+            <option value="IPV6">IPv6</option>
+        </select>
+    </div>
+    <div id="testResult" class="mb-3"></div>
+    <button type="submit" class="btn btn-primary" data-i18n="ipsources.form.save"></button>
+    <button type="button" class="btn btn-outline-success" id="testBtn" data-i18n="ipsources.form.test"></button>
+    <a href="/ui/IpSources" class="btn btn-secondary" data-i18n="ipsources.form.cancel"></a>
+</form>
+<script>
+window.IpSourceForm = {
+    fill: function (s) {
+        if (!s) return;
+        document.getElementById('Name').value = s.name || '';
+        document.getElementById('Provider').value = s.provider || 'url';
+        document.getElementById('ParseRule').value = s.parse_rule || 'PLAIN_IP';
+        document.getElementById('Url').value = s.url || '';
+        document.getElementById('AddressFamily').value = s.address_family || 'IPV4';
+    },
+    read: function () {
+        return {
+            name: document.getElementById('Name').value.trim(),
+            provider: document.getElementById('Provider').value,
+            parse_rule: document.getElementById('ParseRule').value,
+            url: document.getElementById('Url').value.trim(),
+            address_family: document.getElementById('AddressFamily').value
+        };
+    },
+    bind: function (save) {
+        var form = document.getElementById('ipSourceForm');
+        var errorBox = document.getElementById('formError');
+        var testBox = document.getElementById('testResult');
+        // The test button works on unsaved values too, so a configuration can be verified first (HI05-006).
+        document.getElementById('testBtn').addEventListener('click', async function () {
+            var d = IpSourceForm.read();
+            if (!d.name || !d.url) { CertOwl.showAlert(errorBox, 'danger', CertOwl.t('ipsources.form.validateRequired')); return; }
+            var btn = document.getElementById('testBtn');
+            await CertOwl.withBusy(btn, CertOwl.t('ipsources.test.testing'), async function () {
+                try {
+                    var report = (await CertOwl.post('/ip-sources/test', { provider: d.provider, parse_rule: d.parse_rule, url: d.url })).data;
+                    var family = report.address_family === 'IPV4' ? 'IPv4' : report.address_family === 'IPV6' ? 'IPv6' : (report.address_family || '-');
+                    var html = report.ip
+                        ? '<div class="alert alert-success mb-2" role="alert">' + CertOwl.h(CertOwl.t('ipsources.test.ok').replace('{ip}', report.ip).replace('{family}', family)) + '</div>'
+                        : '<div class="alert alert-danger mb-2" role="alert">' + CertOwl.h(CertOwl.t('ipsources.test.fail').replace('{error}', report.error_message || '-')) + '</div>';
+                    testBox.innerHTML = html + '<p class="small text-muted mb-0">' + CertOwl.h(CertOwl.t('ipsources.test.raw').replace('{raw}', report.raw_response || '')) + '</p>';
+                } catch (err) { CertOwl.showAlert(testBox, 'danger', CertOwl.t('ipsources.test.failed') + err.message); }
+            });
+        });
+        form.addEventListener('submit', async function (e) {
+            e.preventDefault();
+            var d = IpSourceForm.read();
+            if (!d.name || !d.url) { CertOwl.showAlert(errorBox, 'danger', CertOwl.t('ipsources.form.validateRequired')); return; }
+            await CertOwl.withBusy(form.querySelector('button[type="submit"]'), CertOwl.t('ipsources.form.saving'), async function () {
+                try {
+                    await save(d);
+                    location.href = '/ui/IpSources';
+                } catch (err) { CertOwl.showAlert(errorBox, 'danger', CertOwl.t('ipsources.form.saveFailed') + err.message); }
+            });
+        });
+    }
+};
+</script>

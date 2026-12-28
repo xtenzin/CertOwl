@@ -1,0 +1,85 @@
+@page
+@{ ViewData["PageId"] = "ipsources"; }
+
+
+<h2 data-i18n="ipsources.index.title"></h2>
+
+<p><a href="/ui/IpSources/Create" class="btn btn-primary" data-i18n="ipsources.index.create"></a></p>
+
+<div id="testReport"></div>
+
+<table class="table table-striped">
+    <thead>
+        <tr>
+            <th data-i18n="ipsources.index.colName"></th>
+            <th data-i18n="ipsources.index.colProvider"></th>
+            <th data-i18n="ipsources.index.colParseRule"></th>
+            <th data-i18n="ipsources.index.colAddressFamily"></th>
+            <th data-i18n="ipsources.index.colUrl"></th>
+            <th data-i18n="ipsources.index.colUpdated"></th>
+            <th data-i18n="ipsources.index.colActions"></th>
+        </tr>
+    </thead>
+    <tbody id="sourceRows"><tr><td colspan="7" class="text-muted" data-i18n="ipsources.index.loading"></td></tr></tbody>
+</table>
+<div id="pager"></div>
+
+@section Scripts {
+<script>
+CertOwl.ready(async function () {
+    var C = CertOwl;
+    var tbody = document.getElementById('sourceRows');
+    var reportBox = document.getElementById('testReport');
+    var pagerBox = document.getElementById('pager');
+    var pg = { page: 1, size: C.pagerState('IpSources'), total: 0 };
+    var rows = [];
+
+    // Wire names stay technical; the display tokens are universal.
+    function familyLabel(f) { return f === 'IPV4' ? 'IPv4' : f === 'IPV6' ? 'IPv6' : (f || '-'); }
+    function ruleLabel(r) { return C.t(r === 'PLAIN_IP' ? 'ipsources.form.parseRulePlain' : 'ipsources.form.parseRuleSmart'); }
+
+    async function load() {
+        try {
+            var resp = await C.get('/ip-sources?page=' + pg.page + '&page_size=' + pg.size);
+            pg.total = resp.data.total;
+            rows = resp.data.items;
+            tbody.innerHTML = rows.length ? rows.map(function (s) {
+                return '<tr><td>' + C.h(s.name) + '</td><td>' + C.h(s.provider) + '</td><td>' + C.h(ruleLabel(s.parse_rule)) + '</td><td>'
+                    + C.h(familyLabel(s.address_family)) + '</td><td>' + C.h(s.url) + '</td><td>' + C.h(C.fmt(s.updated_at)) + '</td><td>'
+                    + '<button type="button" class="btn btn-sm btn-outline-success" data-action="test" data-id="' + s.id + '">' + C.t('ipsources.index.test') + '</button> '
+                    + '<a href="/ui/IpSources/Edit?id=' + s.id + '" class="btn btn-sm btn-outline-primary">' + C.t('ipsources.index.edit') + '</a> '
+                    + '<a href="/ui/IpSources/Delete?id=' + s.id + '" class="btn btn-sm btn-outline-danger">' + C.t('ipsources.index.delete') + '</a>'
+                    + '</td></tr>';
+            }).join('') : '<tr><td colspan="7" class="text-muted">' + C.t('ipsources.index.empty') + '</td></tr>';
+        } catch (err) { C.tableError(tbody, 7, err); }
+        C.pager(pagerBox, 'IpSources', pg, function (p, s) { pg.page = p; pg.size = s; load(); });
+    }
+    load();
+
+    // The test fetches the configured URL and may take a few seconds; the button stays busy meanwhile.
+    tbody.addEventListener('click', async function (e) {
+        var btn = e.target.closest('button[data-action="test"]');
+        if (!btn) return;
+        var id = parseInt(btn.getAttribute('data-id'), 10);
+        var s = rows.find(function (x) { return x.id === id; });
+        if (!s) return;
+        await C.withBusy(btn, C.t('ipsources.test.testing'), async function () {
+            try {
+                var report = (await C.post('/ip-sources/test', { provider: s.provider, parse_rule: s.parse_rule, url: s.url })).data;
+                renderReport(report);
+            } catch (err) { C.showAlert(reportBox, 'danger', C.t('ipsources.test.failed') + err.message); }
+        });
+    });
+
+    // One fetch-and-parse run: the parsed IP on success, the reason on failure; the raw
+    // response stays visible either way so odd outputs can be diagnosed.
+    function renderReport(report) {
+        var html = report.ip
+            ? '<div class="alert alert-success" role="alert">' + C.h(C.t('ipsources.test.ok').replace('{ip}', report.ip).replace('{family}', familyLabel(report.address_family))) + '</div>'
+            : '<div class="alert alert-danger" role="alert">' + C.h(C.t('ipsources.test.fail').replace('{error}', report.error_message || '-')) + '</div>';
+        html += '<p class="small text-muted mb-0">' + C.h(C.t('ipsources.test.raw').replace('{raw}', report.raw_response || '')) + '</p>';
+        reportBox.innerHTML = html;
+    }
+});
+</script>
+}

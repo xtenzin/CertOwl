@@ -1,0 +1,77 @@
+@* DDNS record form shared by the Create and Edit pages. Submitting calls the API from the page script. *@
+<div id="formError"></div>
+<form id="ddnsForm" novalidate>
+    <div class="mb-3">
+        <label for="Domain" class="form-label" data-i18n="ddns.form.domain"></label>
+        <input id="Domain" class="form-control" placeholder="" data-i18n-placeholder="ddns.form.domainPlaceholder" />
+    </div>
+    <div class="mb-3">
+        <label for="DnsAuthConfigId" class="form-label" data-i18n="ddns.form.dns"></label>
+        <select id="DnsAuthConfigId" class="form-select"><option value="" data-i18n="ddns.form.loading"></option></select>
+    </div>
+    <div class="mb-3">
+        <label for="IpSourceId" class="form-label" data-i18n="ddns.form.ipSource"></label>
+        <select id="IpSourceId" class="form-select"><option value="" data-i18n="ddns.form.loading"></option></select>
+    </div>
+    <div class="mb-3">
+        <label for="UpdateIntervalSeconds" class="form-label" data-i18n="ddns.form.interval"></label>
+        <input id="UpdateIntervalSeconds" class="form-control" type="number" min="10" step="1" value="600" />
+        <div class="form-text text-muted" data-i18n="ddns.form.intervalHint"></div>
+    </div>
+    <div class="form-check form-switch mb-3">
+        <input class="form-check-input" type="checkbox" id="Enabled" checked />
+        <label class="form-check-label" for="Enabled" data-i18n="ddns.form.enabled"></label>
+    </div>
+    <button type="submit" class="btn btn-primary" data-i18n="ddns.form.save"></button>
+    <a href="/ui/Ddns" class="btn btn-secondary" data-i18n="ddns.form.cancel"></a>
+</form>
+<script>
+window.DdnsForm = {
+    // dropdowns show the config/source names; the AK stays masked like on the domains page,
+    // and the source family rides along so the A/AAAA consequence is visible at pick time
+    fill: function (configs, sources, r) {
+        var dnsSel = document.getElementById('DnsAuthConfigId');
+        dnsSel.innerHTML = '<option value="">' + CertOwl.t('domains.form.selectPrompt') + '</option>' + configs.map(function (c) {
+            return '<option value="' + c.id + '">' + CertOwl.h((c.name || c.provider_type) + ' (' + CertOwl.maskKey(c.access_key_id) + ')') + '</option>';
+        }).join('');
+        var srcSel = document.getElementById('IpSourceId');
+        srcSel.innerHTML = '<option value="">' + CertOwl.t('domains.form.selectPrompt') + '</option>' + sources.map(function (s) {
+            return '<option value="' + s.id + '">' + CertOwl.h(s.name + ' (' + (s.address_family === 'IPV6' ? 'IPv6' : 'IPv4') + ')') + '</option>';
+        }).join('');
+        if (r) {
+            document.getElementById('Domain').value = r.domain || '';
+            dnsSel.value = String(r.dns_auth_config_id);
+            srcSel.value = String(r.ip_source_id);
+            document.getElementById('UpdateIntervalSeconds').value = String(r.update_interval_seconds);
+            document.getElementById('Enabled').checked = !!r.enabled;
+        }
+    },
+    read: function () {
+        return {
+            domain: document.getElementById('Domain').value.trim(),
+            dns_auth_config_id: parseInt(document.getElementById('DnsAuthConfigId').value, 10) || 0,
+            ip_source_id: parseInt(document.getElementById('IpSourceId').value, 10) || 0,
+            update_interval_seconds: parseInt(document.getElementById('UpdateIntervalSeconds').value, 10),
+            enabled: document.getElementById('Enabled').checked
+        };
+    },
+    bind: function (save) {
+        var form = document.getElementById('ddnsForm');
+        var errorBox = document.getElementById('formError');
+        form.addEventListener('submit', async function (e) {
+            e.preventDefault();
+            var d = DdnsForm.read();
+            var problem = null;
+            if (!d.domain || d.dns_auth_config_id <= 0 || d.ip_source_id <= 0) problem = CertOwl.t('ddns.form.required');
+            else if (!(d.update_interval_seconds >= 10)) problem = CertOwl.t('ddns.form.validateInterval');
+            if (problem) { CertOwl.showAlert(errorBox, 'danger', problem); return; }
+            await CertOwl.withBusy(form.querySelector('button[type="submit"]'), CertOwl.t('ddns.form.saving'), async function () {
+                try {
+                    await save(d);
+                    location.href = '/ui/Ddns';
+                } catch (err) { CertOwl.showAlert(errorBox, 'danger', CertOwl.t('ddns.form.saveFailed') + err.message); }
+            });
+        });
+    }
+};
+</script>

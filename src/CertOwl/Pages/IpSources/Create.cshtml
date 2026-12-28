@@ -1,0 +1,17 @@
+@page
+@{
+    ViewData["PageId"] = "ipsources.create";
+}
+
+<h2 data-i18n="ipsources.create.title"></h2>
+
+<partial name="_Form" />
+
+@section Scripts {
+<script>
+CertOwl.ready(async function () {
+    var C = CertOwl;
+    IpSourceForm.bind(function (d) { return C.post('/ip-sources', d); });
+});
+</script>
+}

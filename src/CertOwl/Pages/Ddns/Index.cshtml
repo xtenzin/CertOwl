@@ -1,0 +1,161 @@
+@page
+@{ ViewData["PageId"] = "ddns"; }
+
+
+<h2 data-i18n="ddns.index.title"></h2>
+
+<p><a href="/ui/Ddns/Create" class="btn btn-primary" data-i18n="ddns.index.create"></a></p>
+
+<div id="ddnsMessage"></div>
+
+<table class="table table-striped">
+    <thead>
+        <tr>
+            <th data-i18n="ddns.index.colDomain"></th>
+            <th data-i18n="ddns.index.colDns"></th>
+            <th data-i18n="ddns.index.colSource"></th>
+            <th data-i18n="ddns.index.colType"></th>
+            <th data-i18n="ddns.index.colInterval"></th>
+            <th data-i18n="ddns.index.colEnabled"></th>
+            <th data-i18n="ddns.index.colUpdated"></th>
+            <th data-i18n="ddns.index.colCurrentIp"></th>
+            <th data-i18n="ddns.index.colLastResult"></th>
+            <th data-i18n="ddns.index.colActions"></th>
+        </tr>
+    </thead>
+    <tbody id="ddnsRows"><tr><td colspan="10" class="text-muted" data-i18n="ddns.index.loading"></td></tr></tbody>
+</table>
+<div id="pager"></div>
+
+@* Manual run: one resolution right now; overwrite mode deletes every record of the domain first (rule 32). *@
+<div class="modal fade" id="triggerModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" data-i18n="ddns.index.triggerTitle"></h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="" data-i18n-aria-label="ddns.index.close"></button>
+            </div>
+            <div class="modal-body">
+                <div id="triggerError"></div>
+                <p class="mb-2"><strong id="triggerDomain"></strong></p>
+                <p class="small text-muted" data-i18n="ddns.index.triggerNote"></p>
+                <div class="form-check">
+                    <input class="form-check-input" type="checkbox" id="triggerOverwrite" />
+                    <label class="form-check-label small" for="triggerOverwrite" data-i18n="ddns.index.overwrite"></label>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal" data-i18n="ddns.index.close"></button>
+                <button type="button" class="btn btn-primary" id="triggerGo" data-i18n="ddns.index.triggerConfirm"></button>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+<script>
+CertOwl.ready(async function () {
+    var C = CertOwl;
+    var tbody = document.getElementById('ddnsRows');
+    var message = document.getElementById('ddnsMessage');
+    var pagerBox = document.getElementById('pager');
+    var pg = { page: 1, size: C.pagerState('Ddns'), total: 0 };
+    var rows = [];
+    var dnsNames = {};
+    var sourceNames = {};
+    var triggerId = 0;
+    var modal = new bootstrap.Modal(document.getElementById('triggerModal'));
+
+    async function load() {
+        try {
+            var results = await Promise.all([
+                C.get('/dnsauthconfigs'),
+                C.get('/ip-sources'),
+                C.get('/ddns-records?page=' + pg.page + '&page_size=' + pg.size)
+            ]);
+            results[0].data.items.forEach(function (c) { dnsNames[c.id] = c.name || c.provider_type; });
+            results[1].data.items.forEach(function (s) { sourceNames[s.id] = s.name; });
+            pg.total = results[2].data.total;
+            rows = results[2].data.items;
+            tbody.innerHTML = rows.length ? rows.map(rowHtml).join('') : '<tr><td colspan="10" class="text-muted">' + C.t('ddns.index.empty') + '</td></tr>';
+        } catch (err) { C.tableError(tbody, 10, err); }
+        C.pager(pagerBox, 'Ddns', pg, function (p, s) { pg.page = p; pg.size = s; load(); });
+    }
+
+    // Rule 30 columns: the snapshot (last update time, current IP, last result with its reason)
+    // tells the state of the world without opening anything.
+    function rowHtml(r) {
+        var resultCell;
+        if (!r.last_result) {
+            resultCell = '<span class="text-muted">' + C.t('ddns.index.neverRun') + '</span>';
+        } else if (r.last_result === 'SUCCESS') {
+            resultCell = C.resultBadge('Success');
+        } else {
+            resultCell = C.resultBadge('Failure') + (r.last_error_message ? ' <span class="small text-danger d-block">' + C.h(r.last_error_message) + '</span>' : '');
+        }
+        return '<tr><td>' + C.h(r.domain) + '</td><td>' + C.h(dnsNames[r.dns_auth_config_id] || r.dns_auth_config_id) + '</td><td>'
+            + C.h(sourceNames[r.ip_source_id] || r.ip_source_id) + '</td><td>' + C.h(r.record_type || '-') + '</td><td>' + C.h(r.update_interval_seconds) + '</td><td>'
+            + '<div class="form-check form-switch mb-0"><input class="form-check-input" type="checkbox" data-action="toggle" data-id="' + r.id + '"' + (r.enabled ? ' checked' : '') + ' /></div></td><td>'
+            + C.h(C.fmt(r.last_updated_at)) + '</td><td>' + C.h(r.current_ip || '-') + '</td><td>' + resultCell + '</td><td>'
+            + '<button type="button" class="btn btn-sm btn-outline-success" data-action="run" data-id="' + r.id + '">' + C.t('ddns.index.trigger') + '</button> '
+            + '<a href="/ui/Ddns/Edit?id=' + r.id + '" class="btn btn-sm btn-outline-primary">' + C.t('ddns.index.edit') + '</a> '
+            + '<a href="/ui/Ddns/Delete?id=' + r.id + '" class="btn btn-sm btn-outline-danger">' + C.t('ddns.index.delete') + '</a>'
+            + '</td></tr>';
+    }
+    load();
+
+    tbody.addEventListener('click', async function (e) {
+        var runBtn = e.target.closest('button[data-action="run"]');
+        if (!runBtn) return;
+        triggerId = parseInt(runBtn.getAttribute('data-id'), 10);
+        var r = rows.find(function (x) { return x.id === triggerId; });
+        document.getElementById('triggerDomain').textContent = r ? r.domain : '';
+        document.getElementById('triggerOverwrite').checked = false;
+        modal.show();
+    });
+
+    // The switch toggles the record on the spot; a failed save reverts it so the UI never lies.
+    tbody.addEventListener('change', async function (e) {
+        var input = e.target.closest('input[data-action="toggle"]');
+        if (!input) return;
+        var id = parseInt(input.getAttribute('data-id'), 10);
+        var r = rows.find(function (x) { return x.id === id; });
+        if (!r) return;
+        var next = input.checked;
+        try {
+            await C.put('/ddns-records/' + id, {
+                domain: r.domain,
+                dns_auth_config_id: r.dns_auth_config_id,
+                ip_source_id: r.ip_source_id,
+                update_interval_seconds: r.update_interval_seconds,
+                enabled: next
+            });
+            r.enabled = next;
+        } catch (err) {
+            input.checked = !next;
+            C.showAlert(message, 'danger', C.t('ddns.index.saveFailed') + err.message);
+        }
+    });
+
+    document.getElementById('triggerGo').addEventListener('click', async function () {
+        var btn = document.getElementById('triggerGo');
+        var overwrite = document.getElementById('triggerOverwrite').checked;
+        await C.withBusy(btn, C.t('ddns.index.triggering'), async function () {
+            try {
+                // A failed run still answers 200 with the reason in the body (HI06-006).
+                var report = (await C.post('/ddns-records/' + triggerId + '/trigger', { overwrite: overwrite })).data;
+                modal.hide();
+                if (report.result === 'SUCCESS') {
+                    C.showAlert(message, 'success', C.t('ddns.index.ok').replace('{domain}', report.domain || ''));
+                } else {
+                    C.showAlert(message, 'danger', C.t('ddns.index.fail').replace('{error}', report.error_message || '-'));
+                }
+                load();
+            } catch (err) {
+                C.showAlert(document.getElementById('triggerError'), 'danger', C.t('ddns.index.triggerFailed') + err.message);
+            }
+        });
+    });
+});
+</script>
+}

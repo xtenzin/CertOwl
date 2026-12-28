@@ -147,6 +147,14 @@ public class WebPageTests : System.IDisposable
     [InlineData("/ui/DnsAuthConfigs/Create")]
     [InlineData("/ui/DnsAuthConfigs/Edit?id=1")]
     [InlineData("/ui/DnsAuthConfigs/Delete?id=1")]
+    [InlineData("/ui/Ddns")]
+    [InlineData("/ui/Ddns/Create")]
+    [InlineData("/ui/Ddns/Edit?id=1")]
+    [InlineData("/ui/Ddns/Delete?id=1")]
+    [InlineData("/ui/IpSources")]
+    [InlineData("/ui/IpSources/Create")]
+    [InlineData("/ui/IpSources/Edit?id=1")]
+    [InlineData("/ui/IpSources/Delete?id=1")]
     [InlineData("/ui/ActivityLogs")]
     [InlineData("/ui/login")]
     public async Task GET_Page_WithoutKey_Returns200AndLoadsApiJs(string path)
@@ -167,6 +175,10 @@ public class WebPageTests : System.IDisposable
     [InlineData("/ui/DnsAuthConfigs")]
     [InlineData("/ui/DnsAuthConfigs/Edit?id={config}")]
     [InlineData("/ui/DnsAuthConfigs/Delete?id={config}")]
+    [InlineData("/ui/Ddns")]
+    [InlineData("/ui/Ddns/Create")]
+    [InlineData("/ui/IpSources")]
+    [InlineData("/ui/IpSources/Create")]
     [InlineData("/ui/ActivityLogs")]
     public async Task GET_Page_ContainsNoBusinessData(string pathTemplate)
     {
@@ -192,6 +204,10 @@ public class WebPageTests : System.IDisposable
     [InlineData("/ui/Domains/Edit?id=1", "/ui/Domains")]
     [InlineData("/ui/Certificates", "/ui/Certificates")]
     [InlineData("/ui/DnsAuthConfigs", "/ui/DnsAuthConfigs")]
+    [InlineData("/ui/Ddns", "/ui/Ddns")]
+    [InlineData("/ui/Ddns/Edit?id=1", "/ui/Ddns")]
+    [InlineData("/ui/IpSources", "/ui/IpSources")]
+    [InlineData("/ui/IpSources/Create", "/ui/IpSources")]
     [InlineData("/ui/ActivityLogs", "/ui/ActivityLogs")]
     public async Task GET_Page_HighlightsCurrentNav(string path, string activeHref)
     {

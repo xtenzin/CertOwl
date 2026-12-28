@@ -1,0 +1,25 @@
+@page
+@{
+    ViewData["PageId"] = "ipsources.edit";
+}
+
+<h2 data-i18n="ipsources.edit.title"></h2>
+
+<partial name="_Form" />
+
+@section Scripts {
+<script>
+CertOwl.ready(async function () {
+    var C = CertOwl;
+    var id = new URLSearchParams(location.search).get('id');
+    try {
+        IpSourceForm.fill((await C.get('/ip-sources/' + encodeURIComponent(id))).data);
+    } catch (err) {
+        if (err.status === 404) { location.replace('/ui/IpSources'); return; }
+        C.showAlert(document.getElementById('formError'), 'danger', C.t('ipsources.edit.loadFailed') + err.message);
+        return;
+    }
+    IpSourceForm.bind(function (d) { return C.put('/ip-sources/' + encodeURIComponent(id), d); });
+});
+</script>
+}
