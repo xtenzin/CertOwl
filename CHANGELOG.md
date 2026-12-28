@@ -6,6 +6,35 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project
 adheres to [Semantic Versioning](https://semver.org/).
 
+## [0.4.1] - 2026-12-28
+
+### Added
+
+- Public IP sources now record the state of their last fetch: the time of the last real
+  fetch, the latest successfully parsed IP, and the reason of the last failure (cleared
+  after a success). The list page shows the last fetch time and the latest IP with the
+  failure reason attached, and the API returns `last_fetched_at`, `last_ip` and
+  `last_error_message` on every source.
+- Testing a saved IP source (`POST /v1/api/ip-sources/test` with an optional `id`)
+  refreshes that source's snapshot; testing an unsaved configuration still touches no record.
+- DDNS records carry a last-run heartbeat: every scheduled check refreshes `last_run_at`,
+  including runs that skipped because the IP did not change. The record list shows the
+  column and the API returns the field.
+
+### Changed
+
+- Automatic DDNS runs no longer write activity logs when they skip because the IP did not
+  change; failures, manual runs and real cloud writes are still logged, keeping the
+  activity log readable on frequent schedules.
+- A successful IP source fetch is reused per source for 5 seconds and concurrent runs merge
+  into one real request, so several DDNS records sharing one source no longer multiply the
+  show-IP calls; failures and empty results are never reused.
+
+### Fixed
+
+- Web UI timestamps are now shown in the browser's local timezone instead of raw UTC, so
+  displayed times match the reader's clock; storage and the API stay UTC.
+
 ## [0.4.0] - 2026-12-28
 
 ### Added
