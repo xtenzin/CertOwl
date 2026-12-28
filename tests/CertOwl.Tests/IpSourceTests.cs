@@ -50,6 +50,7 @@ public class IpParserTests
     [InlineData("123")]
     [InlineData("999.1.1.1")]
     [InlineData("\"1.2.3.4\"")]
+    [InlineData("1.2.3.4, 5.6.7.8")] // a list is not the IP itself
     public void PlainIp_InvalidBodies_Fail(string raw)
     {
         var result = IpParser.Parse(IpParseRule.PlainIp, raw);
@@ -64,6 +65,7 @@ public class IpParserTests
     [InlineData("::ffff:171.213.1.100", "171.213.1.100")]
     [InlineData("v999.1.1.1 real 10.0.0.1", "10.0.0.1")]
     [InlineData("2001:db8::1 and 8.8.8.8", "8.8.8.8")]
+    [InlineData("1.2.3.4, 5.6.7.8, 9.10.11.12", "1.2.3.4")] // comma-separated list: the first IP wins
     public void SmartExtract_Ipv4Found(string raw, string expectedIp)
     {
         var result = IpParser.Parse(IpParseRule.SmartExtract, raw);
