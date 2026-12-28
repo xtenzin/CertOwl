@@ -49,7 +49,7 @@ public interface IDnsRecordOperator
     /// <param name="values">The record values to create.</param>
     /// <param name="credential">The DNS credential config used for the API calls.</param>
     /// <param name="ct">Cancellation token.</param>
-    Task CreateRecordAsync(string domain, string recordName, string type, IReadOnlyList<string> values, DnsAuthConfig credential, CancellationToken ct = default);
+    Task CreateRecordAsync(string domain, string recordName, string type, IReadOnlyList<string> values, DnsAuthConfig credential, string? description = null, CancellationToken ct = default);
 
     /// <summary>
     /// Updates one existing record row addressed by its provider-side id. Huawei Cloud replaces
@@ -63,7 +63,7 @@ public interface IDnsRecordOperator
     /// <param name="values">The new record values; exactly one on Alibaba Cloud and Tencent Cloud.</param>
     /// <param name="credential">The DNS credential config used for the API calls.</param>
     /// <param name="ct">Cancellation token.</param>
-    Task UpdateRecordAsync(string domain, string recordName, string type, string recordId, IReadOnlyList<string> values, DnsAuthConfig credential, CancellationToken ct = default);
+    Task UpdateRecordAsync(string domain, string recordName, string type, string recordId, IReadOnlyList<string> values, DnsAuthConfig credential, string? description = null, CancellationToken ct = default);
 
     /// <summary>
     /// Deletes one existing record row addressed by its provider-side id. On Alibaba Cloud the

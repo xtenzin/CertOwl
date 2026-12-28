@@ -314,7 +314,9 @@ public class AliyunDnsProvider : IDnsProvider, IDnsRecordOperator
     }
 
     /// <inheritdoc />
-    public Task CreateRecordAsync(string domain, string recordName, string type, IReadOnlyList<string> values, DnsAuthConfig credential, CancellationToken ct = default)
+    // The description parameter is accepted for interface symmetry only: the Alibaba Cloud record
+    // API carries no description field (rule 33), so nothing is sent for it.
+    public Task CreateRecordAsync(string domain, string recordName, string type, IReadOnlyList<string> values, DnsAuthConfig credential, string? description = null, CancellationToken ct = default)
     {
         return Task.Run(() =>
         {
@@ -340,7 +342,9 @@ public class AliyunDnsProvider : IDnsProvider, IDnsRecordOperator
     }
 
     /// <inheritdoc />
-    public Task UpdateRecordAsync(string domain, string recordName, string type, string recordId, IReadOnlyList<string> values, DnsAuthConfig credential, CancellationToken ct = default)
+    // The description parameter is accepted for interface symmetry only: the Alibaba Cloud record
+    // API carries no description field (rule 33), so nothing is sent for it.
+    public Task UpdateRecordAsync(string domain, string recordName, string type, string recordId, IReadOnlyList<string> values, DnsAuthConfig credential, string? description = null, CancellationToken ct = default)
     {
         return Task.Run(() =>
         {

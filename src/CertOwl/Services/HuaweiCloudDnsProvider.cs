@@ -34,6 +34,9 @@ public class HuaweiCloudDnsProvider : IDnsProvider, IDnsRecordOperator
     // Provider display name passed as an arg; the UI translates provider keys to localized labels itself.
     private const string ProviderName = "Huawei Cloud";
 
+    /// <summary>Marker written as the record-set description when the record carries none (rule 33).</summary>
+    private const string DefaultDescription = "managed by CertOwl DDNS";
+
     // Huawei Cloud IAM 403 message: ... is not authorized to perform: dns:zone:list on resource: dns::xxx:zone:* because ...
     private static readonly Regex DeniedAction = new(
         @"perform:\s*(?<action>[\w:\-\*]+)\s+on resource:\s*(?<resource>\S+)",
@@ -285,7 +288,16 @@ public class HuaweiCloudDnsProvider : IDnsProvider, IDnsRecordOperator
     }
 
     /// <inheritdoc />
-    public Task CreateRecordAsync(string domain, string recordName, string type, IReadOnlyList<string> values, DnsAuthConfig credential, CancellationToken ct = default)
+    /// <summary>
+    /// The record-set description to write: the record's own description clipped to the provider
+    /// cap, or the management marker when the record carries none (rule 33).
+    /// </summary>
+    /// <param name="description">The record description as stored locally.</param>
+    /// <returns>The description to send to the API.</returns>
+    private string DescriptionFor(string? description)
+        => DnsRecordDescription.Clip(description, DnsRecordDescription.CapFor(ProviderType)) ?? DefaultDescription;
+
+    public Task CreateRecordAsync(string domain, string recordName, string type, IReadOnlyList<string> values, DnsAuthConfig credential, string? description = null, CancellationToken ct = default)
     {
         return Task.Run(() =>
         {
@@ -304,7 +316,7 @@ public class HuaweiCloudDnsProvider : IDnsProvider, IDnsRecordOperator
                     Type = type,
                     Ttl = IpRecordTtl,
                     Records = values.ToList(),
-                    Description = "managed by CertOwl DDNS",
+                    Description = DescriptionFor(description),
                 },
             });
             _logger.LogInformation("Huawei Cloud DDNS record created: {Record} ({Type}, {Count} values)", recordName, type, values.Count);
@@ -312,7 +324,7 @@ public class HuaweiCloudDnsProvider : IDnsProvider, IDnsRecordOperator
     }
 
     /// <inheritdoc />
-    public Task UpdateRecordAsync(string domain, string recordName, string type, string recordId, IReadOnlyList<string> values, DnsAuthConfig credential, CancellationToken ct = default)
+    public Task UpdateRecordAsync(string domain, string recordName, string type, string recordId, IReadOnlyList<string> values, DnsAuthConfig credential, string? description = null, CancellationToken ct = default)
     {
         return Task.Run(() =>
         {
@@ -330,6 +342,7 @@ public class HuaweiCloudDnsProvider : IDnsProvider, IDnsRecordOperator
                     Type = type,
                     Ttl = IpRecordTtl,
                     Records = values.ToList(),
+                    Description = DescriptionFor(description),
                 },
             });
             _logger.LogInformation("Huawei Cloud DDNS record updated: {Record} ({Type}, id={RecordId})", recordName, type, recordId);

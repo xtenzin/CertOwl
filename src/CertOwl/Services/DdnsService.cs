@@ -208,7 +208,7 @@ public class DdnsService
                 // delete-then-add propagates faster than an in-place update.
                 foreach (var row in rows)
                     await op.DeleteRecordAsync(record.Domain, record.Domain, row.Id, credential, ct);
-                await op.CreateRecordAsync(record.Domain, record.Domain, targetType, new[] { ip }, credential, ct);
+                await op.CreateRecordAsync(record.Domain, record.Domain, targetType, new[] { ip }, credential, record.Description, ct);
                 return new RunOutcome(RunKind.Overwritten, ip, null);
             }
             if (others.Count > 0)
@@ -220,12 +220,12 @@ public class DdnsService
             }
             if (target.Count == 0)
             {
-                await op.CreateRecordAsync(record.Domain, record.Domain, targetType, new[] { ip }, credential, ct);
+                await op.CreateRecordAsync(record.Domain, record.Domain, targetType, new[] { ip }, credential, record.Description, ct);
                 return new RunOutcome(RunKind.Created, ip, null);
             }
             if (target.Count == 1 && target[0].Values.Count == 1 && target[0].Values[0] == ip)
                 return new RunOutcome(RunKind.Unchanged, ip, null); // rule 23: the cloud already matches
-            await op.UpdateRecordAsync(record.Domain, record.Domain, targetType, target[0].Id, new[] { ip }, credential, ct);
+            await op.UpdateRecordAsync(record.Domain, record.Domain, targetType, target[0].Id, new[] { ip }, credential, record.Description, ct);
             foreach (var extra in target.Skip(1))
                 await op.DeleteRecordAsync(record.Domain, record.Domain, extra.Id, credential, ct);
             return new RunOutcome(RunKind.Updated, ip, null);

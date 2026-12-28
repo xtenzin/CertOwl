@@ -284,6 +284,37 @@ public class DnsRecordOperatorTests
         Assert.Equal("默认", m.RecordLine);
     }
 
+    // R11b: the Tencent Cloud create carries the clipped record description as Remark (rule 33)
+    [Fact]
+    public async Task Tencent_Create_CarriesClippedRemark()
+    {
+        var fake = new FakeDnspod();
+        await Tencent(fake).CreateRecordAsync("ddns.example.com", "ddns.example.com", "A", new[] { "1.1.1.1" }, TencentCred(), new string('D', 300));
+        var c = Assert.Single(fake.Created);
+        Assert.Equal(new string('D', 48), c.Remark);
+    }
+
+    // R11c: without a description the create leaves Remark unset (rule 33)
+    [Fact]
+    public async Task Tencent_Create_WithoutDescription_LeavesRemarkUnset()
+    {
+        var fake = new FakeDnspod();
+        await Tencent(fake).CreateRecordAsync("ddns.example.com", "ddns.example.com", "A", new[] { "1.1.1.1" }, TencentCred());
+        var c = Assert.Single(fake.Created);
+        Assert.Null(c.Remark);
+    }
+
+    // R11d: the Tencent Cloud update sets the Remark, or clears it when the description is empty (rule 33)
+    [Fact]
+    public async Task Tencent_Update_SetsOrClearsRemark()
+    {
+        var fake = new FakeDnspod();
+        await Tencent(fake).UpdateRecordAsync("ddns.example.com", "ddns.example.com", "A", "42", new[] { "9.9.9.9" }, TencentCred(), "home edge");
+        await Tencent(fake).UpdateRecordAsync("ddns.example.com", "ddns.example.com", "A", "42", new[] { "9.9.9.9" }, TencentCred(), "");
+        Assert.Equal("home edge", fake.Modified[0].Remark);
+        Assert.Equal(string.Empty, fake.Modified[1].Remark);
+    }
+
     // R12: the Tencent Cloud update rejects a foreign row id and more than one value
     [Fact]
     public async Task Tencent_Update_InvalidInputs_Throw()

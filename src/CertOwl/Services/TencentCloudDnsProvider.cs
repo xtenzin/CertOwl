@@ -310,7 +310,7 @@ public class TencentCloudDnsProvider : IDnsProvider, IDnsRecordOperator
     }
 
     /// <inheritdoc />
-    public async Task CreateRecordAsync(string domain, string recordName, string type, IReadOnlyList<string> values, DnsAuthConfig credential, CancellationToken ct = default)
+    public async Task CreateRecordAsync(string domain, string recordName, string type, IReadOnlyList<string> values, DnsAuthConfig credential, string? description = null, CancellationToken ct = default)
     {
         if (values.Count == 0)
             throw new ArgumentException("At least one record value is required.", nameof(values));
@@ -327,13 +327,15 @@ public class TencentCloudDnsProvider : IDnsProvider, IDnsRecordOperator
                 Value = value,
                 TTL = IpRecordTtl,
                 RecordLine = TxtRecordLine,
+                // Remark carries the record description; null leaves the field unset (rule 33).
+                Remark = DnsRecordDescription.Clip(description, DnsRecordDescription.CapFor(ProviderType)),
             }, ct);
         }
         _logger.LogInformation("Tencent Cloud DDNS record created: {Record} ({Type}, {Count} rows)", recordName, type, values.Count);
     }
 
     /// <inheritdoc />
-    public async Task UpdateRecordAsync(string domain, string recordName, string type, string recordId, IReadOnlyList<string> values, DnsAuthConfig credential, CancellationToken ct = default)
+    public async Task UpdateRecordAsync(string domain, string recordName, string type, string recordId, IReadOnlyList<string> values, DnsAuthConfig credential, string? description = null, CancellationToken ct = default)
     {
         if (values.Count != 1)
             throw new ArgumentException("Tencent Cloud rows carry one value each; the update takes exactly one value.", nameof(values));
@@ -349,6 +351,8 @@ public class TencentCloudDnsProvider : IDnsProvider, IDnsRecordOperator
             Value = values[0],
             TTL = IpRecordTtl,
             RecordLine = TxtRecordLine,
+            // An empty Remark clears the note on the cloud side (rule 33).
+            Remark = DnsRecordDescription.Clip(description, DnsRecordDescription.CapFor(ProviderType)) ?? string.Empty,
         }, ct);
         _logger.LogInformation("Tencent Cloud DDNS record updated: {Record} ({Type}, id={RecordId})", recordName, type, recordId);
     }

@@ -34,6 +34,8 @@ public class DdnsServiceTests : IDisposable
         public string ProviderType { get; set; } = "aliyun";
         public List<DnsRecordRow> Rows { get; } = new();
         public List<string> Calls { get; } = new();
+        public List<string?> CreatedDescriptions { get; } = new();
+        public List<string?> UpdatedDescriptions { get; } = new();
         public Exception? ThrowOnList { get; set; }
 
         public Task<List<DnsRecordRow>> ListRecordsAsync(string domain, string recordName, DnsAuthConfig credential, CancellationToken ct = default)
@@ -44,16 +46,18 @@ public class DdnsServiceTests : IDisposable
             return Task.FromResult(Rows.ToList());
         }
 
-        public Task CreateRecordAsync(string domain, string recordName, string type, IReadOnlyList<string> values, DnsAuthConfig credential, CancellationToken ct = default)
+        public Task CreateRecordAsync(string domain, string recordName, string type, IReadOnlyList<string> values, DnsAuthConfig credential, string? description = null, CancellationToken ct = default)
         {
             Calls.Add($"create {type} [{string.Join(",", values)}]");
+            CreatedDescriptions.Add(description);
             Rows.Add(new DnsRecordRow(recordName, type, values.ToList(), "row-" + (Rows.Count + 1)));
             return Task.CompletedTask;
         }
 
-        public Task UpdateRecordAsync(string domain, string recordName, string type, string recordId, IReadOnlyList<string> values, DnsAuthConfig credential, CancellationToken ct = default)
+        public Task UpdateRecordAsync(string domain, string recordName, string type, string recordId, IReadOnlyList<string> values, DnsAuthConfig credential, string? description = null, CancellationToken ct = default)
         {
             Calls.Add($"update {recordId} [{string.Join(",", values)}]");
+            UpdatedDescriptions.Add(description);
             var index = Rows.FindIndex(r => r.Id == recordId);
             if (index >= 0)
                 Rows[index] = Rows[index] with { Values = values.ToList() };
@@ -82,7 +86,7 @@ public class DdnsServiceTests : IDisposable
 
     // Seeds a credential (encrypted secret), an ipv4/ipv6 source and one DDNS record; returns the record id.
     private async Task<int> SeedRecordAsync(string domain = "ddns.example.com", string family = "ipv4",
-        string currentIp = "", string lastResult = "", bool enabled = true)
+        string currentIp = "", string lastResult = "", bool enabled = true, string? description = null)
     {
         using var db = new AppDbContext(_options);
         var credential = new DnsAuthConfig
@@ -110,6 +114,7 @@ public class DdnsServiceTests : IDisposable
             IpSourceId = source.Id,
             UpdateIntervalSeconds = 600,
             Enabled = enabled,
+            Description = description,
             CurrentIp = currentIp,
             LastResult = lastResult,
         };
@@ -311,6 +316,31 @@ public class DdnsServiceTests : IDisposable
         var record = await db.DdnsRecords.SingleAsync(r => r.Id == id);
         Assert.Equal("FAILED", record.LastResult);
         Assert.Equal("boom", record.LastErrorMessage);
+    }
+
+    // S13: the record description rides along to the create call (rule 33)
+    [Fact]
+    public async Task Execute_Creates_PassesDescription()
+    {
+        var id = await SeedRecordAsync(description: "edge box in Chengdu");
+        var fetcher = new FakeIpFetcher { Body = "1.2.3.4" };
+        var op = new FakeRecordOperator();
+        var result = await Service(fetcher, op).ExecuteAsync(id, overwrite: false, DdnsActionTypes.Auto);
+        Assert.True(result.Success);
+        Assert.Equal(new[] { "edge box in Chengdu" }, op.CreatedDescriptions);
+    }
+
+    // S14: the record description rides along to the update call (rule 33)
+    [Fact]
+    public async Task Execute_Updates_PassesDescription()
+    {
+        var id = await SeedRecordAsync(description: "edge box in Chengdu");
+        var fetcher = new FakeIpFetcher { Body = "1.2.3.4" };
+        var op = new FakeRecordOperator();
+        op.Rows.Add(new DnsRecordRow("ddns.example.com", "A", new[] { "5.6.7.8" }, "row-1"));
+        var result = await Service(fetcher, op).ExecuteAsync(id, overwrite: false, DdnsActionTypes.Auto);
+        Assert.True(result.Success);
+        Assert.Equal(new[] { "edge box in Chengdu" }, op.UpdatedDescriptions);
     }
 
     // S12: a missing record returns a failed result without touching anything
