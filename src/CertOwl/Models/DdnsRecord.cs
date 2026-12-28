@@ -33,6 +33,10 @@ public class DdnsRecord
     /// <summary>Last update time; null means never updated.</summary>
     public DateTime? LastUpdatedAt { get; set; }
 
+    /// <summary>Last scheduled-check time (UTC), moved on every automatic run including the
+    /// skipped ones (rule 36); null means the record was never scheduled-checked.</summary>
+    public DateTime? LastRunAt { get; set; }
+
     /// <summary>Last result: SUCCESS or FAILED; empty means never updated.</summary>
     public string LastResult { get; set; } = string.Empty;
 

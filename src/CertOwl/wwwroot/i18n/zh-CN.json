@@ -248,6 +248,7 @@
   "ddns.index.colLastResult": "最近结果",
   "ddns.index.colSource": "IP 源",
   "ddns.index.colType": "记录类型",
+  "ddns.index.colLastRun": "最后执行时间",
   "ddns.index.colUpdated": "最近更新时间",
   "ddns.index.close": "关闭",
   "ddns.index.create": "新建记录",

@@ -248,6 +248,7 @@
   "ddns.index.colLastResult": "Last result",
   "ddns.index.colSource": "IP source",
   "ddns.index.colType": "Record type",
+  "ddns.index.colLastRun": "Last run",
   "ddns.index.colUpdated": "Last updated",
   "ddns.index.close": "Close",
   "ddns.index.create": "New record",

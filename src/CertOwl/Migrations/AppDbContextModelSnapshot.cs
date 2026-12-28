@@ -155,6 +155,9 @@ namespace CertOwl.Migrations
                         .IsRequired()
                         .HasColumnType("TEXT");
 
+                    b.Property<DateTime?>("LastRunAt")
+                        .HasColumnType("TEXT");
+
                     b.Property<DateTime?>("LastUpdatedAt")
                         .HasColumnType("TEXT");
 

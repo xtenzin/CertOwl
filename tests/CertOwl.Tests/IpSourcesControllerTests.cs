@@ -59,7 +59,7 @@ public class IpSourcesControllerTests : IDisposable
         builder.Services.AddUnifiedApiErrors();
         builder.Services.AddSingleton<ISecretCipher, SecretCipher>();
         builder.Services.AddSingleton<IIpFetcher>(_fetcher);
-        builder.Services.AddScoped<IpSourceService>();
+        builder.Services.AddSingleton<IpSourceService>();
         builder.Services.AddRazorPages();
 
         builder.Services.AddSingleton<ILogger<ApiKeyAuthenticationMiddleware>, NullLogger<ApiKeyAuthenticationMiddleware>>();

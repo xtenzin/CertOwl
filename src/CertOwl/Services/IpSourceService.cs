@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Text.RegularExpressions;
 using CertOwl.Models;
 
@@ -176,18 +177,37 @@ public record IpSourceTestOutcome(string RawResponse, string? Ip, AddressFamily?
     public static IpSourceTestOutcome Fail(string? raw, string error) => new(raw ?? string.Empty, null, null, error);
 }
 
-/// <summary>Fetches the current public IP from a configured source and applies its parse rule (rules 21, 24, 29).</summary>
+/// <summary>Fetches the current public IP from a configured source and applies its parse rule (rules 21, 24, 29, 34).</summary>
 public class IpSourceService
 {
-    private readonly IIpFetcher _fetcher;
+    // Rule 34: a successful result is reused per source for this long. Failures and empty
+    // results are never cached, so the worst case is the pre-cache behaviour.
+    private static readonly TimeSpan CacheTtl = TimeSpan.FromSeconds(5);
 
-    /// <summary>Constructor.</summary>
-    public IpSourceService(IIpFetcher fetcher)
+    private readonly IIpFetcher _fetcher;
+    private readonly Func<DateTime> _utcNow;
+
+    // One entry and one gate per source content key (id + provider + url + parse rule); the gate
+    // merges concurrent expiries into a single real request (rule 34, single flight).
+    private readonly ConcurrentDictionary<string, CacheEntry> _cache = new();
+    private readonly ConcurrentDictionary<string, SemaphoreSlim> _gates = new();
+
+    /// <summary>Constructor for production use.</summary>
+    public IpSourceService(IIpFetcher fetcher) : this(fetcher, () => DateTime.UtcNow)
     {
-        _fetcher = fetcher;
     }
 
-    /// <summary>Runs one fetch-and-parse pass for unsaved parameters; the test operation never touches any record (rule 29).</summary>
+    /// <summary>Constructor with an injectable clock, letting tests expire the cache instantly.</summary>
+    internal IpSourceService(IIpFetcher fetcher, Func<DateTime> utcNow)
+    {
+        _fetcher = fetcher;
+        _utcNow = utcNow;
+    }
+
+    /// <summary>One cached fetch-and-parse result with its expiry moment.</summary>
+    private sealed record CacheEntry(IpSourceTestOutcome Outcome, DateTime ExpiresAt);
+
+    /// <summary>Runs one fetch-and-parse pass for unsaved parameters; the test operation never touches any record (rule 29) and never uses the cache (rule 34).</summary>
     public async Task<IpSourceTestOutcome> TestAsync(string provider, IpParseRule parseRule, string url, CancellationToken ct = default)
     {
         var fetch = await _fetcher.FetchAsync(provider, url, ct);
@@ -199,11 +219,44 @@ public class IpSourceService
         return IpSourceTestOutcome.Ok(fetch.Raw!, parse.Ip!, parse.Family!.Value);
     }
 
-    /// <summary>Fetches and parses the current IP of a saved source; the caller verifies the family against the source's declared one.</summary>
-    public async Task<IpSourceTestOutcome> FetchCurrentAsync(PublicIpSource source, CancellationToken ct = default)
+    /// <summary>Fetches and parses the current IP of a saved source; the caller verifies the family
+    /// against the source's declared one. Automatic runs reuse a fresh cached result (rule 34);
+    /// manual runs pass <c>bypassCache: true</c> to force a real request.</summary>
+    public async Task<IpSourceTestOutcome> FetchCurrentAsync(PublicIpSource source, bool bypassCache, CancellationToken ct = default)
     {
         if (!DdnsEnumMap.TryParseRuleFromDb(source.ParseRule, out var rule))
             return IpSourceTestOutcome.Fail(null, $"ip source '{source.Name}' has an unknown parse rule '{source.ParseRule}'.");
-        return await TestAsync(source.Provider, rule, source.Url, ct);
+        var key = $"{source.Id}|{source.Provider}|{source.Url}|{source.ParseRule}";
+        if (!bypassCache && TryGetFresh(key, out var cached))
+            return cached;
+        var gate = _gates.GetOrAdd(key, _ => new SemaphoreSlim(1, 1));
+        await gate.WaitAsync(ct);
+        try
+        {
+            // Single flight: whoever arrives second finds the first one's fresh result.
+            if (!bypassCache && TryGetFresh(key, out cached))
+                return cached;
+            var outcome = await TestAsync(source.Provider, rule, source.Url, ct);
+            // Rule 34: only a successful, non-empty result is cached.
+            if (outcome.ErrorMessage == null && !string.IsNullOrEmpty(outcome.Ip))
+                _cache[key] = new CacheEntry(outcome, _utcNow().Add(CacheTtl));
+            return outcome;
+        }
+        finally
+        {
+            gate.Release();
+        }
+    }
+
+    // True when the source has a cached result that is still inside its buffer window.
+    private bool TryGetFresh(string key, out IpSourceTestOutcome outcome)
+    {
+        outcome = null!;
+        if (_cache.TryGetValue(key, out var entry) && _utcNow() < entry.ExpiresAt)
+        {
+            outcome = entry.Outcome;
+            return true;
+        }
+        return false;
     }
 }

@@ -61,7 +61,7 @@ public class DdnsRecordsControllerTests : IDisposable
         builder.Services.AddSingleton<ISecretCipher, SecretCipher>();
         builder.Services.AddSingleton<IIpFetcher>(_fetcher);
         builder.Services.AddSingleton<IDnsRecordOperator>(_recordOp);
-        builder.Services.AddScoped<IpSourceService>();
+        builder.Services.AddSingleton<IpSourceService>();
         builder.Services.AddScoped<DdnsService>();
         builder.Services.AddRazorPages();
 
@@ -361,6 +361,7 @@ public class DdnsRecordsControllerTests : IDisposable
         var doc = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
         var id = doc.RootElement.GetProperty("data").GetProperty("id").GetInt32();
         Assert.True(id > 0);
+        Assert.True(doc.RootElement.GetProperty("data").TryGetProperty("last_run_at", out _)); // rule 36 field is on the wire
         using (var scope = _app.Services.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();

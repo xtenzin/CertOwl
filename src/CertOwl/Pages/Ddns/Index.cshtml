@@ -17,13 +17,14 @@
             <th data-i18n="ddns.index.colType"></th>
             <th data-i18n="ddns.index.colInterval"></th>
             <th data-i18n="ddns.index.colEnabled"></th>
+            <th data-i18n="ddns.index.colLastRun"></th>
             <th data-i18n="ddns.index.colUpdated"></th>
             <th data-i18n="ddns.index.colCurrentIp"></th>
             <th data-i18n="ddns.index.colLastResult"></th>
             <th data-i18n="ddns.index.colActions"></th>
         </tr>
     </thead>
-    <tbody id="ddnsRows"><tr><td colspan="10" class="text-muted" data-i18n="ddns.index.loading"></td></tr></tbody>
+    <tbody id="ddnsRows"><tr><td colspan="11" class="text-muted" data-i18n="ddns.index.loading"></td></tr></tbody>
 </table>
 <div id="pager"></div>
 
@@ -77,13 +78,13 @@ CertOwl.ready(async function () {
             results[1].data.items.forEach(function (s) { sourceNames[s.id] = s.name; });
             pg.total = results[2].data.total;
             rows = results[2].data.items;
-            tbody.innerHTML = rows.length ? rows.map(rowHtml).join('') : '<tr><td colspan="10" class="text-muted">' + C.t('ddns.index.empty') + '</td></tr>';
+            tbody.innerHTML = rows.length ? rows.map(rowHtml).join('') : '<tr><td colspan="11" class="text-muted">' + C.t('ddns.index.empty') + '</td></tr>';
         } catch (err) { C.tableError(tbody, 10, err); }
         C.pager(pagerBox, 'Ddns', pg, function (p, s) { pg.page = p; pg.size = s; load(); });
     }
 
-    // Rule 30 columns: the snapshot (last update time, current IP, last result with its reason)
-    // tells the state of the world without opening anything.
+    // Rule 30/36 columns: the snapshot (last run heartbeat, last update time, current IP, last
+    // result with its reason) tells the state of the world without opening anything.
     function rowHtml(r) {
         var resultCell;
         if (!r.last_result) {
@@ -96,6 +97,7 @@ CertOwl.ready(async function () {
         return '<tr><td>' + C.h(r.domain) + '</td><td>' + C.h(dnsNames[r.dns_auth_config_id] || r.dns_auth_config_id) + '</td><td>'
             + C.h(sourceNames[r.ip_source_id] || r.ip_source_id) + '</td><td>' + C.h(r.record_type || '-') + '</td><td>' + C.h(r.update_interval_seconds) + '</td><td>'
             + '<div class="form-check form-switch mb-0"><input class="form-check-input" type="checkbox" data-action="toggle" data-id="' + r.id + '"' + (r.enabled ? ' checked' : '') + ' /></div></td><td>'
+            + C.h(C.fmt(r.last_run_at)) + '</td><td>'
             + C.h(C.fmt(r.last_updated_at)) + '</td><td>' + C.h(r.current_ip || '-') + '</td><td>' + resultCell + '</td><td>'
             + '<button type="button" class="btn btn-sm btn-outline-success" data-action="run" data-id="' + r.id + '">' + C.t('ddns.index.trigger') + '</button> '
             + '<a href="/ui/Ddns/Edit?id=' + r.id + '" class="btn btn-sm btn-outline-primary">' + C.t('ddns.index.edit') + '</a> '

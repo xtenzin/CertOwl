@@ -152,7 +152,7 @@ public class IpSourceServiceTests
     {
         var fetcher = new FakeIpFetcher { Result = IpFetchResult.Success("1.2.3.4") };
         var service = new IpSourceService(fetcher);
-        var outcome = await service.FetchCurrentAsync(Source("smart_extract"));
+        var outcome = await service.FetchCurrentAsync(Source("smart_extract"), bypassCache: false);
         Assert.True(outcome.ErrorMessage is null);
         Assert.Equal("1.2.3.4", outcome.Ip);
     }
@@ -161,7 +161,7 @@ public class IpSourceServiceTests
     public async Task FetchCurrentAsync_UnknownRule_Fails()
     {
         var service = new IpSourceService(new FakeIpFetcher());
-        var outcome = await service.FetchCurrentAsync(Source("weird_rule"));
+        var outcome = await service.FetchCurrentAsync(Source("weird_rule"), bypassCache: false);
         Assert.NotNull(outcome.ErrorMessage);
         Assert.Contains("unknown parse rule", outcome.ErrorMessage);
     }

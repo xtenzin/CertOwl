@@ -19,12 +19,15 @@ public class DdnsServiceTests : IDisposable
         public string Body { get; set; } = "1.2.3.4";
         public bool FetchOk { get; set; } = true;
         public string? FetchError { get; set; }
+        public TimeSpan Delay { get; set; }
         public int Fetches { get; private set; }
 
-        public Task<IpFetchResult> FetchAsync(string provider, string url, CancellationToken ct = default)
+        public async Task<IpFetchResult> FetchAsync(string provider, string url, CancellationToken ct = default)
         {
             Fetches++;
-            return Task.FromResult(FetchOk ? IpFetchResult.Success(Body) : IpFetchResult.Failure(null, FetchError ?? "fetch failed"));
+            if (Delay > TimeSpan.Zero)
+                await Task.Delay(Delay, ct);
+            return FetchOk ? IpFetchResult.Success(Body) : IpFetchResult.Failure(null, FetchError ?? "fetch failed");
         }
     }
 
@@ -82,7 +85,11 @@ public class DdnsServiceTests : IDisposable
     public void Dispose() => _sqlite.Dispose();
 
     private DdnsService Service(FakeIpFetcher fetcher, FakeRecordOperator op) =>
-        new(new AppDbContext(_options), new IpSourceService(fetcher), new[] { op }, TestCredentialKey.Cipher, NullLogger<DdnsService>.Instance);
+        Service(new IpSourceService(fetcher), op);
+
+    // Overload for the cache tests: several runs must share one IpSourceService instance.
+    private DdnsService Service(IpSourceService ipSource, FakeRecordOperator op) =>
+        new(new AppDbContext(_options), ipSource, new[] { op }, TestCredentialKey.Cipher, NullLogger<DdnsService>.Instance);
 
     // Seeds a credential (encrypted secret), an ipv4/ipv6 source and one DDNS record; returns the record id.
     private async Task<int> SeedRecordAsync(string domain = "ddns.example.com", string family = "ipv4",
@@ -139,6 +146,7 @@ public class DdnsServiceTests : IDisposable
         var record = await db.DdnsRecords.SingleAsync(r => r.Id == id);
         Assert.Equal("1.2.3.4", record.CurrentIp);
         Assert.NotNull(record.LastUpdatedAt);
+        Assert.NotNull(record.LastRunAt); // rule 36: the heartbeat moves on every scheduled run
         Assert.Equal("SUCCESS", record.LastResult);
         Assert.Equal(string.Empty, record.LastErrorMessage);
         var log = await db.ActivityLogs.SingleAsync();
@@ -150,9 +158,10 @@ public class DdnsServiceTests : IDisposable
         Assert.Contains("\"action_type\":\"auto\"", log.Detail);
     }
 
-    // S2: a scheduled run whose IP did not change and whose last run succeeded skips the cloud entirely (rule 23)
+    // S2: a scheduled run whose IP did not change and whose last run succeeded skips the cloud
+    // entirely (rule 23), writes no activity log (rule 35) and only moves the heartbeat (rule 36)
     [Fact]
-    public async Task Execute_AutoUnchangedAfterSuccess_SkipsCloud()
+    public async Task Execute_AutoUnchangedAfterSuccess_SkipsCloud_Quietly()
     {
         var id = await SeedRecordAsync(currentIp: "1.2.3.4", lastResult: "SUCCESS");
         var fetcher = new FakeIpFetcher { Body = "1.2.3.4" };
@@ -163,8 +172,8 @@ public class DdnsServiceTests : IDisposable
         using var db = new AppDbContext(_options);
         var record = await db.DdnsRecords.SingleAsync(r => r.Id == id);
         Assert.Null(record.LastUpdatedAt); // untouched: the record was never actually updated
-        var log = await db.ActivityLogs.SingleAsync();
-        Assert.Contains("\"outcome\":\"skipped\"", log.Detail);
+        Assert.NotNull(record.LastRunAt); // rule 36: the heartbeat moves even on a skip
+        Assert.Empty(await db.ActivityLogs.ToListAsync()); // rule 35: a skipped run logs nothing
     }
 
     // S3: a failed last run is always retried, even when the IP did not change (rule 26)
@@ -354,5 +363,101 @@ public class DdnsServiceTests : IDisposable
         Assert.Equal(string.Empty, result.Domain);
         Assert.Empty(op.Calls);
         Assert.Equal(0, fetcher.Fetches);
+    }
+
+    // ── IP source result cache (rule 34) and last-run heartbeat (rule 36) ──
+
+    // C1: within the buffer window a second automatic run reuses the cached result — no real
+    // request, no second cloud round, and the skipped run stays out of the activity log.
+    [Fact]
+    public async Task Execute_AutoWithinCacheWindow_ReusesCachedResult()
+    {
+        var id = await SeedRecordAsync();
+        var fetcher = new FakeIpFetcher { Body = "1.2.3.4" };
+        var op = new FakeRecordOperator();
+        var ipSource = new IpSourceService(fetcher);
+        var first = await Service(ipSource, op).ExecuteAsync(id, overwrite: false, DdnsActionTypes.Auto);
+        Assert.True(first.Success);
+        Assert.Equal(1, fetcher.Fetches);
+        var second = await Service(ipSource, op).ExecuteAsync(id, overwrite: false, DdnsActionTypes.Auto);
+        Assert.True(second.Success);
+        Assert.Equal(1, fetcher.Fetches); // the cache answered the second run
+        Assert.Equal(new[] { "list", "create A [1.2.3.4]" }, op.Calls); // no second cloud round
+        using var db = new AppDbContext(_options);
+        var log = await db.ActivityLogs.SingleAsync(); // only the first (created) run logged
+        Assert.Contains("\"outcome\":\"created\"", log.Detail);
+    }
+
+    // C2: after the buffer window expires, the next run fetches for real again.
+    [Fact]
+    public async Task Execute_AutoAfterCacheExpiry_FetchesAgain()
+    {
+        var id = await SeedRecordAsync();
+        var fetcher = new FakeIpFetcher { Body = "1.2.3.4" };
+        var op = new FakeRecordOperator();
+        var now = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+        var ipSource = new IpSourceService(fetcher, () => now);
+        await Service(ipSource, op).ExecuteAsync(id, overwrite: false, DdnsActionTypes.Auto);
+        Assert.Equal(1, fetcher.Fetches);
+        now = now.AddSeconds(6); // past the 5-second window
+        await Service(ipSource, op).ExecuteAsync(id, overwrite: false, DdnsActionTypes.Auto);
+        Assert.Equal(2, fetcher.Fetches);
+    }
+
+    // C3: a failed fetch is never cached; the next run retries immediately.
+    [Fact]
+    public async Task Execute_FailedFetch_NotCached()
+    {
+        var id = await SeedRecordAsync();
+        var fetcher = new FakeIpFetcher { FetchOk = false, FetchError = "boom" };
+        var op = new FakeRecordOperator();
+        var ipSource = new IpSourceService(fetcher);
+        var first = await Service(ipSource, op).ExecuteAsync(id, overwrite: false, DdnsActionTypes.Auto);
+        Assert.False(first.Success);
+        var second = await Service(ipSource, op).ExecuteAsync(id, overwrite: false, DdnsActionTypes.Auto);
+        Assert.False(second.Success);
+        Assert.Equal(2, fetcher.Fetches); // both runs hit the real fetcher
+    }
+
+    // C4: a manual run bypasses the cache and forces a real request even right after an
+    // automatic run has filled it.
+    [Fact]
+    public async Task Execute_Manual_BypassesCache()
+    {
+        var id = await SeedRecordAsync(currentIp: "1.2.3.4", lastResult: "SUCCESS");
+        var fetcher = new FakeIpFetcher { Body = "1.2.3.4" };
+        var op = new FakeRecordOperator();
+        op.Rows.Add(new DnsRecordRow("ddns.example.com", "A", new[] { "1.2.3.4" }, "row-1"));
+        var ipSource = new IpSourceService(fetcher);
+        await Service(ipSource, op).ExecuteAsync(id, overwrite: false, DdnsActionTypes.Auto); // fills the cache, skips
+        Assert.Equal(1, fetcher.Fetches);
+        await Service(ipSource, op).ExecuteAsync(id, overwrite: false, DdnsActionTypes.Manual); // bypasses the cache
+        Assert.Equal(2, fetcher.Fetches);
+    }
+
+    // C5: concurrent calls that arrive while the window is empty merge into one real request
+    // (single flight); every caller still receives the parsed result.
+    [Fact]
+    public async Task FetchCurrent_ConcurrentCalls_MergeIntoOneRequest()
+    {
+        using var db = new AppDbContext(_options);
+        var source = new PublicIpSource
+        {
+            Name = "src",
+            Provider = "url",
+            ParseRule = "plain_ip",
+            Url = "https://ip.example/x",
+            AddressFamily = "ipv4",
+        };
+        db.PublicIpSources.Add(source);
+        await db.SaveChangesAsync();
+        var fetcher = new FakeIpFetcher { Body = "1.2.3.4", Delay = TimeSpan.FromMilliseconds(150) };
+        var ipSource = new IpSourceService(fetcher);
+        var results = await Task.WhenAll(
+            ipSource.FetchCurrentAsync(source, false, CancellationToken.None),
+            ipSource.FetchCurrentAsync(source, false, CancellationToken.None),
+            ipSource.FetchCurrentAsync(source, false, CancellationToken.None));
+        Assert.Equal(1, fetcher.Fetches); // one real request, three callers
+        Assert.All(results, r => Assert.Equal("1.2.3.4", r.Ip));
     }
 }

@@ -29,7 +29,9 @@ public class DdnsHostedServiceTests : IDisposable
         services.AddSingleton<IIpFetcher>(_fetcher);
         services.AddSingleton<IDnsRecordOperator>(_operator);
         services.AddSingleton<ISecretCipher>(TestCredentialKey.Cipher);
-        services.AddScoped<IpSourceService>();
+        // Singleton with the simulated clock: mirrors production (the rule-34 cache is shared
+        // across scopes) and lets the cache expire together with the simulated time.
+        services.AddSingleton<IpSourceService>(_ => new IpSourceService(_fetcher, () => _now));
         services.AddScoped<DdnsService>();
         _provider = services.BuildServiceProvider();
         using var scope = _provider.CreateScope();

@@ -32,8 +32,9 @@ public record DdnsOperationResult(string Domain, int? RecordId, string ActionTyp
 /// IP source, then reconciles the cloud record adaptively — create when the name carries no
 /// record, update in place when only the target type exists, and on conflicting types either
 /// record the failure and leave the cloud untouched (scheduled runs) or delete everything and
-/// recreate the target record (manual overwrite). Every run writes an activity log entry
-/// (rule 27); the record's snapshot fields are refreshed on success (rule 30).
+/// recreate the target record (manual overwrite). Every eventful run writes an activity log
+/// entry (rules 27, 35); a scheduled run skipped on an unchanged IP only moves the last-run
+/// heartbeat (rules 35, 36); the record's snapshot fields are refreshed on success (rule 30).
 /// </summary>
 public class DdnsService
 {
@@ -111,6 +112,10 @@ public class DdnsService
 
         var run = await RunAsync(record, overwrite, actionType, ct);
 
+        // Rule 36: every scheduled check moves the heartbeat, a skipped run included.
+        if (actionType == DdnsActionTypes.Auto)
+            record.LastRunAt = DateTime.UtcNow;
+
         // Snapshot (rules 23, 26, 30): a run that wrote to the cloud moves CurrentIp and
         // LastUpdatedAt; a skipped or unchanged run leaves them alone; a failed run only records
         // the reason, so the last known good IP survives into the next cycle.
@@ -134,24 +139,30 @@ public class DdnsService
             record.UpdatedAt = DateTime.UtcNow;
         }
 
-        // Activity log (rules 26, 27): every run, auto or manual, lands with its outcome.
-        _db.ActivityLogs.Add(new ActivityLog
+        // Rule 35: a scheduled run skipped on an unchanged IP is not an event — the heartbeat
+        // above carries its visibility. Failures, manual runs and real cloud writes log as before.
+        var quietSkip = actionType == DdnsActionTypes.Auto && run.Kind == RunKind.Skipped;
+        if (!quietSkip)
         {
-            TargetType = "ddns_record",
-            TargetId = record.Id,
-            ActionType = "DdnsUpdate",
-            Detail = JsonSerializer.Serialize(new
+            // Activity log (rules 26, 27): every eventful run lands with its outcome.
+            _db.ActivityLogs.Add(new ActivityLog
             {
-                domain = record.Domain,
-                action_type = actionType,
-                outcome = run.Kind.ToString().ToLowerInvariant(),
-                ip = run.Ip,
-                overwrite,
-            }),
-            Result = run.Success ? "Success" : "Failure",
-            ErrorMessage = run.ErrorMessage,
-            CreatedAt = DateTime.UtcNow,
-        });
+                TargetType = "ddns_record",
+                TargetId = record.Id,
+                ActionType = "DdnsUpdate",
+                Detail = JsonSerializer.Serialize(new
+                {
+                    domain = record.Domain,
+                    action_type = actionType,
+                    outcome = run.Kind.ToString().ToLowerInvariant(),
+                    ip = run.Ip,
+                    overwrite,
+                }),
+                Result = run.Success ? "Success" : "Failure",
+                ErrorMessage = run.ErrorMessage,
+                CreatedAt = DateTime.UtcNow,
+            });
+        }
         await _db.SaveChangesAsync(ct);
 
         _logger.LogInformation("DDNS {Action} run for {Domain}: {Outcome}", actionType, record.Domain, run.Kind);
@@ -175,8 +186,9 @@ public class DdnsService
             return new RunOutcome(RunKind.Failed, null, $"ip source '{source.Name}' has an unknown address family '{source.AddressFamily}'.");
         var targetType = family == AddressFamily.Ipv4 ? "A" : "AAAA";
 
-        // The current public IP (rules 21, 24: fetch, then the built-in parse rule).
-        var outcome = await _ipSourceService.FetchCurrentAsync(source, ct);
+        // The current public IP (rules 21, 24, 34: fetch — a manual run bypasses the short-lived
+        // source cache — then the built-in parse rule).
+        var outcome = await _ipSourceService.FetchCurrentAsync(source, actionType == DdnsActionTypes.Manual, ct);
         if (outcome.ErrorMessage != null || outcome.Ip == null || outcome.AddressFamily == null)
             return new RunOutcome(RunKind.Failed, null, outcome.ErrorMessage ?? "failed to fetch the current public IP.");
         var ip = outcome.Ip;

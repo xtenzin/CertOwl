@@ -229,6 +229,7 @@ public class DdnsRecordsController : ControllerBase
             record_type = recordType,
             e.CurrentIp,
             e.LastUpdatedAt,
+            e.LastRunAt,
             last_result = resultOk ? result : (DdnsUpdateResult?)null,
             last_error_message = string.IsNullOrEmpty(e.LastErrorMessage) ? null : e.LastErrorMessage,
             e.CreatedAt,
