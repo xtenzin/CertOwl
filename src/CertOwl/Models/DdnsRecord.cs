@@ -23,6 +23,10 @@ public class DdnsRecord
     /// <summary>Enable/disable switch; disabled records take no part in automatic updates (rule 31).</summary>
     public bool Enabled { get; set; } = true;
 
+    /// <summary>Optional free-text description; synced to the cloud record where the provider
+    /// supports it (rule 33), truncated per provider cap; null or empty means unset.</summary>
+    public string? Description { get; set; }
+
     /// <summary>Current resolved IP, doubling as the local comparison cache; empty means never updated (rule 23).</summary>
     public string CurrentIp { get; set; } = string.Empty;
 
