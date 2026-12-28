@@ -17,10 +17,11 @@ public static class DdnsActionTypes
 
 /// <summary>Outcome of one DDNS execution run; the controller maps it onto DdnsOperationResultDto.</summary>
 /// <param name="Domain">The DDNS domain the run targeted; empty when the record was not found.</param>
+/// <param name="RecordId">The DDNS record id; null when the record was not found.</param>
 /// <param name="ActionType">One of <see cref="DdnsActionTypes.Auto"/> or <see cref="DdnsActionTypes.Manual"/>.</param>
 /// <param name="Result">SUCCESS or FAILED; a failed run still answers HTTP 200 (HI06-006).</param>
 /// <param name="ErrorMessage">Why the run failed; null on success.</param>
-public record DdnsOperationResult(string Domain, string ActionType, DdnsUpdateResult Result, string? ErrorMessage)
+public record DdnsOperationResult(string Domain, int? RecordId, string ActionType, DdnsUpdateResult Result, string? ErrorMessage)
 {
     /// <summary>True when the run succeeded.</summary>
     public bool Success => Result == DdnsUpdateResult.Success;
@@ -106,7 +107,7 @@ public class DdnsService
     {
         var record = await _db.DdnsRecords.FirstOrDefaultAsync(r => r.Id == recordId, ct);
         if (record == null)
-            return new DdnsOperationResult(string.Empty, actionType, DdnsUpdateResult.Failed, "DDNS record not found.");
+            return new DdnsOperationResult(string.Empty, null, actionType, DdnsUpdateResult.Failed, "DDNS record not found.");
 
         var run = await RunAsync(record, overwrite, actionType, ct);
 
@@ -154,7 +155,7 @@ public class DdnsService
         await _db.SaveChangesAsync(ct);
 
         _logger.LogInformation("DDNS {Action} run for {Domain}: {Outcome}", actionType, record.Domain, run.Kind);
-        return new DdnsOperationResult(record.Domain, actionType, run.Success ? DdnsUpdateResult.Success : DdnsUpdateResult.Failed, run.ErrorMessage);
+        return new DdnsOperationResult(record.Domain, record.Id, actionType, run.Success ? DdnsUpdateResult.Success : DdnsUpdateResult.Failed, run.ErrorMessage);
     }
 
     // The reconciliation itself: fetch, compare, then create/update/overwrite/conflict per rule 32.

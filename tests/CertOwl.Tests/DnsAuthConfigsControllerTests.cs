@@ -343,4 +343,58 @@ public class DnsAuthConfigsControllerTests : IDisposable
             Assert.Equal(newSecret, TestCredentialKey.Cipher.Decrypt(entity.AccessKeySecret));
         }
     }
+
+    // HI01-005 revision: a config still referenced by a domain must not be deleted.
+    [Fact]
+    public async Task DELETE_ReferencedByDomain_Returns400()
+    {
+        int id;
+        using (var scope = _app.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            var config = new DnsAuthConfig
+            {
+                Name = "域名引用配置",
+                ProviderType = "Aliyun",
+                AccessKeyId = "AK-REF",
+                AccessKeySecret = TestCredentialKey.Cipher.Encrypt("SK-REF"),
+            };
+            db.DnsAuthConfigs.Add(config);
+            await db.SaveChangesAsync();
+            db.Domains.Add(new Domain { Name = "ref.example.com", Type = "Single", DnsAuthConfigId = config.Id });
+            await db.SaveChangesAsync();
+            id = config.Id;
+        }
+        var response = await CreateClient("your-api-key-here").DeleteAsync($"/v1/api/DnsAuthConfigs/{id}");
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        var doc = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        Assert.StartsWith("[RCODE:DNS_CONFIG_IN_USE]", doc.RootElement.GetProperty("message").GetString());
+    }
+
+    // HI01-005 revision: a config still referenced by a DDNS record must not be deleted.
+    [Fact]
+    public async Task DELETE_ReferencedByDdnsRecord_Returns400()
+    {
+        int id;
+        using (var scope = _app.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            var config = new DnsAuthConfig
+            {
+                Name = "DDNS引用配置",
+                ProviderType = "Aliyun",
+                AccessKeyId = "AK-REF",
+                AccessKeySecret = TestCredentialKey.Cipher.Encrypt("SK-REF"),
+            };
+            db.DnsAuthConfigs.Add(config);
+            await db.SaveChangesAsync();
+            db.DdnsRecords.Add(new DdnsRecord { Domain = "ref-ddns.example.com", DnsAuthConfigId = config.Id, IpSourceId = 1 });
+            await db.SaveChangesAsync();
+            id = config.Id;
+        }
+        var response = await CreateClient("your-api-key-here").DeleteAsync($"/v1/api/DnsAuthConfigs/{id}");
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        var doc = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        Assert.StartsWith("[RCODE:DNS_CONFIG_IN_USE]", doc.RootElement.GetProperty("message").GetString());
+    }
 }

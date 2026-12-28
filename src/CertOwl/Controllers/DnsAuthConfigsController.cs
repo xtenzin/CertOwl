@@ -114,6 +114,12 @@ public class DnsAuthConfigsController : ControllerBase
         var entity = await _db.DnsAuthConfigs.FindAsync(id);
         if (entity == null)
             return NotFound(new { code = 404, message = Rcodes.Msg(Rcodes.ConfigNotFound, "dns auth config not found."), data = (object)null });
+
+        // HI01-005 revision: a config still referenced by domains or DDNS records must not be
+        // deleted; answer with the business code instead of letting the foreign key explode.
+        if (await _db.Domains.AnyAsync(d => d.DnsAuthConfigId == id) || await _db.DdnsRecords.AnyAsync(r => r.DnsAuthConfigId == id))
+            return BadRequest(new { code = 400, message = Rcodes.Msg(Rcodes.DnsConfigInUse, "the dns auth config is still referenced by domains or ddns records; handle those records first."), data = (object)null });
+
         _db.DnsAuthConfigs.Remove(entity);
         await _db.SaveChangesAsync();
         _logger.LogInformation("Deleted DnsAuthConfig id={Id}", id);
