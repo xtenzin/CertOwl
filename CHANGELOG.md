@@ -6,6 +6,29 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project
 adheres to [Semantic Versioning](https://semver.org/).
 
+## [0.4.0] - 2026-12-28
+
+### Added
+
+- DDNS: cloud DNS records that follow your current public IP. A record binds one
+  domain name to one DNS credential config and one public IP source, refreshes
+  on its own interval (lower bound 10 seconds, default 600) or on demand with an
+  explicit overwrite option, and compares against a local IP cache so unchanged
+  addresses skip the cloud call.
+- Public IP sources: managed show-IP fetch configurations (`url` provider) with
+  two parse rules — plain IP body or smart extraction of the first valid IP from
+  text — plus a one-click test action, at `/ui/IpSources` and
+  `POST /v1/api/ip-sources/test`.
+- DDNS records carry an optional description that is synced to the cloud record
+  where the provider supports it (Huawei Cloud record-set description, Tencent
+  Cloud DNSPod Remark); both are truncated to a unified 48-character cap, and
+  Alibaba Cloud DNS records carry no description and stay untouched.
+- New web pages `/ui/Ddns` and `/ui/IpSources` with full Simplified Chinese and
+  English locales, and REST APIs under `/v1/api/ddns-records` and
+  `/v1/api/ip-sources`.
+- Activity logs can now be associated with DDNS records and public IP sources in
+  addition to domains, certificates and DNS credential configs.
+
 ## [0.3.2] - 2026-12-26
 
 ### Security
@@ -171,3 +194,4 @@ adheres to [Semantic Versioning](https://semver.org/).
 [0.3.0]: https://github.com/xtenzin/CertOwl/compare/v0.2.0...v0.3.0
 [0.3.1]: https://github.com/xtenzin/CertOwl/compare/v0.3.0...v0.3.1
 [0.3.2]: https://github.com/xtenzin/CertOwl/compare/v0.3.1...v0.3.2
+[0.4.0]: https://github.com/xtenzin/CertOwl/compare/v0.3.2...v0.4.0

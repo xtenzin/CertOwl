@@ -8,6 +8,23 @@
 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循
 [语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [0.4.0] - 2026-12-28
+
+### 新增
+
+- DDNS：让云端解析记录跟随你当前的公网 IP。一条记录把一个域名绑定到一个 DNS
+  凭证配置与一个公网 IP 源，按自身间隔（下限 10 秒，默认 600 秒）或手动触发
+  更新，手动触发可显式选择覆盖方式；本地 IP 缓存比对，地址未变则跳过云端调用。
+- 公网 IP 源：可管理的显 IP 抓取配置（`url` 提供方），两种解析规则——纯 IP
+  响应或从文本智能提取首个有效 IP——并提供一键测试，页面 `/ui/IpSources`，
+  接口 `POST /v1/api/ip-sources/test`。
+- DDNS 记录可携带可选描述，在云平台支持时同步到云端记录（华为云记录集
+  Description、腾讯云 DNSPod Remark），两者统一截断至 48 字符；阿里云 DNS
+  记录无描述字段，保持不动。
+- 新增 `/ui/Ddns` 与 `/ui/IpSources` 页面，完整支持简中英双语；REST API 位于
+  `/v1/api/ddns-records` 与 `/v1/api/ip-sources`。
+- 行为日志除域名、证书、DNS 凭证配置外，现可关联 DDNS 记录与公网 IP 源。
+
 ## [0.3.2] - 2026-12-26
 
 ### 安全
@@ -140,3 +157,4 @@
 [0.3.0]: https://github.com/xtenzin/CertOwl/compare/v0.2.0...v0.3.0
 [0.3.1]: https://github.com/xtenzin/CertOwl/compare/v0.3.0...v0.3.1
 [0.3.2]: https://github.com/xtenzin/CertOwl/compare/v0.3.1...v0.3.2
+[0.4.0]: https://github.com/xtenzin/CertOwl/compare/v0.3.2...v0.4.0
