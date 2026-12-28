@@ -71,6 +71,7 @@ public static class Rcodes
 
     /// <summary>400: the DNS auth config is still referenced by domains or DDNS records; handle those references first.</summary>
     public const string DnsConfigInUse = "DNS_CONFIG_IN_USE";
+    public const string DdnsDescriptionTooLong = "DDNS_DESCRIPTION_TOO_LONG";
 
     /// <summary>Builds the message value in the P1-08 form: <c>[RCODE:&lt;code&gt;] &lt;text&gt;</c>.</summary>
     /// <param name="code">One of the constants above.</param>

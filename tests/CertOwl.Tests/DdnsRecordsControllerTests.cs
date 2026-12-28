@@ -176,6 +176,46 @@ public class DdnsRecordsControllerTests : IDisposable
         Assert.True(data.GetProperty("enabled").GetBoolean());
     }
 
+    // Rule 33: the description round-trips through create.
+    [Fact]
+    public async Task POST_CreateWithDescription_ReturnsItBack()
+    {
+        var (credentialId, sourceId) = await SeedRefsAsync();
+        var json = $$"""{"domain":"ddns.example.com","dns_auth_config_id":{{credentialId}},"ip_source_id":{{sourceId}},"description":"edge box"}""";
+        var response = await CreateClient("your-api-key-here").PostAsync("/v1/api/ddns-records", new StringContent(json, Encoding.UTF8, "application/json"));
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        var doc = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        Assert.Equal("edge box", doc.RootElement.GetProperty("data").GetProperty("description").GetString());
+    }
+
+    // Rule 33: a description over the local limit is rejected with its own code.
+    [Fact]
+    public async Task POST_CreateDescriptionTooLong_Returns400()
+    {
+        var (credentialId, sourceId) = await SeedRefsAsync();
+        var json = $$"""{"domain":"ddns.example.com","dns_auth_config_id":{{credentialId}},"ip_source_id":{{sourceId}},"description":"{{new string('D', 513)}}"}""";
+        var response = await CreateClient("your-api-key-here").PostAsync("/v1/api/ddns-records", new StringContent(json, Encoding.UTF8, "application/json"));
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        var doc = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        Assert.Contains("DDNS_DESCRIPTION_TOO_LONG", doc.RootElement.GetProperty("message").GetString());
+    }
+
+    // Rule 33: an omitted description keeps the stored one; an empty string clears it.
+    [Fact]
+    public async Task PUT_Description_OmittedKeepsEmptyClears()
+    {
+        var (credentialId, sourceId) = await SeedRefsAsync();
+        var create = $$"""{"domain":"ddns.example.com","dns_auth_config_id":{{credentialId}},"ip_source_id":{{sourceId}},"description":"edge box"}""";
+        var created = await CreateClient("your-api-key-here").PostAsync("/v1/api/ddns-records", new StringContent(create, Encoding.UTF8, "application/json"));
+        var id = JsonDocument.Parse(await created.Content.ReadAsStringAsync()).RootElement.GetProperty("data").GetProperty("id").GetInt32();
+        var keep = await CreateClient("your-api-key-here").PutAsync($"/v1/api/ddns-records/{id}", new StringContent($$"""{"domain":"ddns.example.com","dns_auth_config_id":{{credentialId}},"ip_source_id":{{sourceId}}}""", Encoding.UTF8, "application/json"));
+        var keepDoc = JsonDocument.Parse(await keep.Content.ReadAsStringAsync());
+        Assert.Equal("edge box", keepDoc.RootElement.GetProperty("data").GetProperty("description").GetString());
+        var clear = await CreateClient("your-api-key-here").PutAsync($"/v1/api/ddns-records/{id}", new StringContent($$"""{"domain":"ddns.example.com","dns_auth_config_id":{{credentialId}},"ip_source_id":{{sourceId}},"description":""}""", Encoding.UTF8, "application/json"));
+        var clearDoc = JsonDocument.Parse(await clear.Content.ReadAsStringAsync());
+        Assert.Equal(JsonValueKind.Null, clearDoc.RootElement.GetProperty("data").GetProperty("description").ValueKind);
+    }
+
     [Theory]
     [InlineData("example")]       // fewer than two levels
     [InlineData("*.example.com")] // wildcard

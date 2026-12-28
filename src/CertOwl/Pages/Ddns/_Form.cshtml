@@ -18,6 +18,11 @@
         <input id="UpdateIntervalSeconds" class="form-control" type="number" min="10" step="1" value="600" />
         <div class="form-text text-muted" data-i18n="ddns.form.intervalHint"></div>
     </div>
+    <div class="mb-3">
+        <label for="Description" class="form-label" data-i18n="ddns.form.description"></label>
+        <input id="Description" class="form-control" maxlength="512" data-i18n-placeholder="ddns.form.descriptionPlaceholder" />
+        <div class="form-text text-muted" data-i18n="ddns.form.descriptionHint"></div>
+    </div>
     <div class="form-check form-switch mb-3">
         <input class="form-check-input" type="checkbox" id="Enabled" checked />
         <label class="form-check-label" for="Enabled" data-i18n="ddns.form.enabled"></label>
@@ -43,6 +48,7 @@ window.DdnsForm = {
             dnsSel.value = String(r.dns_auth_config_id);
             srcSel.value = String(r.ip_source_id);
             document.getElementById('UpdateIntervalSeconds').value = String(r.update_interval_seconds);
+            document.getElementById('Description').value = r.description || '';
             document.getElementById('Enabled').checked = !!r.enabled;
         }
     },
@@ -52,6 +58,7 @@ window.DdnsForm = {
             dns_auth_config_id: parseInt(document.getElementById('DnsAuthConfigId').value, 10) || 0,
             ip_source_id: parseInt(document.getElementById('IpSourceId').value, 10) || 0,
             update_interval_seconds: parseInt(document.getElementById('UpdateIntervalSeconds').value, 10),
+            description: document.getElementById('Description').value.trim(),
             enabled: document.getElementById('Enabled').checked
         };
     },

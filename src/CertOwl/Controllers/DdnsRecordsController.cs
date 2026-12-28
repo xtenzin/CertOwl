@@ -45,6 +45,7 @@ public class DdnsRecordsController : ControllerBase
             IpSourceId = dto.IpSourceId,
             UpdateIntervalSeconds = dto.UpdateIntervalSeconds ?? 600,
             Enabled = dto.Enabled ?? true,
+            Description = DnsRecordDescription.Clip(dto.Description, null),
             CreatedAt = DateTime.UtcNow,
             UpdatedAt = DateTime.UtcNow,
         };
@@ -73,6 +74,9 @@ public class DdnsRecordsController : ControllerBase
         entity.IpSourceId = dto.IpSourceId;
         entity.UpdateIntervalSeconds = dto.UpdateIntervalSeconds ?? entity.UpdateIntervalSeconds;
         entity.Enabled = dto.Enabled ?? entity.Enabled;
+        // An explicit description replaces the stored one; an omitted field keeps it (rule 33).
+        if (dto.Description != null)
+            entity.Description = DnsRecordDescription.Clip(dto.Description, null);
         entity.UpdatedAt = DateTime.UtcNow;
         WriteLog("Update", entity); // the id is known: entity change and log land in one save
         await _db.SaveChangesAsync();
@@ -158,6 +162,8 @@ public class DdnsRecordsController : ControllerBase
         var interval = dto.UpdateIntervalSeconds ?? 600;
         if (interval < MinIntervalSeconds)
             return BadRequest(new { code = 400, message = Rcodes.Msg(Rcodes.DdnsIntervalInvalid, "the ddns update interval cannot be less than 10 seconds."), data = new { field = "update_interval_seconds" } });
+        if (dto.Description != null && dto.Description.Trim().Length > DnsRecordDescription.LocalLimit)
+            return BadRequest(new { code = 400, message = Rcodes.Msg(Rcodes.DdnsDescriptionTooLong, $"the description cannot exceed {DnsRecordDescription.LocalLimit} characters."), data = new { field = "description" } });
         var domain = dto.Domain.Trim();
         if (await _db.DdnsRecords.AnyAsync(r => r.Domain == domain && (!excludeId.HasValue || r.Id != excludeId.Value)))
             return BadRequest(new { code = 400, message = Rcodes.Msg(Rcodes.DdnsDomainExists, "the domain already has a ddns record."), data = new { field = "domain" } });
@@ -219,6 +225,7 @@ public class DdnsRecordsController : ControllerBase
             e.IpSourceId,
             e.UpdateIntervalSeconds,
             e.Enabled,
+            e.Description,
             record_type = recordType,
             e.CurrentIp,
             e.LastUpdatedAt,
@@ -235,7 +242,8 @@ public record CreateOrUpdateDdnsRecordRequest(
     int DnsAuthConfigId,
     int IpSourceId,
     int? UpdateIntervalSeconds = null,
-    bool? Enabled = null
+    bool? Enabled = null,
+    string? Description = null
 );
 
 public record DdnsTriggerRequest(
