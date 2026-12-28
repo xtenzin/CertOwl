@@ -59,6 +59,7 @@ public class IpSourcesControllerTests : IDisposable
         builder.Services.AddUnifiedApiErrors();
         builder.Services.AddSingleton<ISecretCipher, SecretCipher>();
         builder.Services.AddSingleton<IIpFetcher>(_fetcher);
+        builder.Services.AddSingleton<IIpSourceSnapshotStore, DbIpSourceSnapshotStore>();
         builder.Services.AddSingleton<IpSourceService>();
         builder.Services.AddRazorPages();
 
@@ -357,5 +358,51 @@ public class IpSourcesControllerTests : IDisposable
         var doc = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
         Assert.StartsWith("[RCODE:FIELD_REQUIRED]", doc.RootElement.GetProperty("message").GetString());
         Assert.Equal("parse_rule", doc.RootElement.GetProperty("data").GetProperty("field").GetString());
+    }
+
+    // Rule 38: a test that carries the source id refreshes that source's snapshot, and the
+    // list/detail responses expose the three snapshot fields.
+    [Fact]
+    public async Task POST_TestWithId_RecordsSnapshot_AndResponsesExposeIt()
+    {
+        var id = await SeedSourceAsync();
+        _fetcher.Body = "1.2.3.4";
+        var json = $$"""{"id":{{id}},"provider":"url","parse_rule":"PLAIN_IP","url":"https://example.invalid/ip"}""";
+        var response = await CreateClient("your-api-key-here").PostAsync("/v1/api/ip-sources/test", new StringContent(json, Encoding.UTF8, "application/json"));
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+
+        using (var scope = _app.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            var source = await db.PublicIpSources.AsNoTracking().SingleAsync(s => s.Id == id);
+            Assert.NotNull(source.LastFetchedAt);
+            Assert.Equal("1.2.3.4", source.LastIp);
+            Assert.Null(source.LastErrorMessage);
+        }
+
+        var detail = await CreateClient("your-api-key-here").GetAsync($"/v1/api/ip-sources/{id}");
+        var doc = JsonDocument.Parse(await detail.Content.ReadAsStringAsync());
+        var data = doc.RootElement.GetProperty("data");
+        Assert.True(data.TryGetProperty("last_fetched_at", out var lastFetch));
+        Assert.NotEqual(JsonValueKind.Null, lastFetch.ValueKind);
+        Assert.Equal("1.2.3.4", data.GetProperty("last_ip").GetString());
+        Assert.Equal(JsonValueKind.Null, data.GetProperty("last_error_message").ValueKind);
+    }
+
+    // Rule 38: a test of an unsaved configuration carries no id and refreshes no snapshot.
+    [Fact]
+    public async Task POST_TestWithoutId_DoesNotTouchSnapshot()
+    {
+        var id = await SeedSourceAsync();
+        _fetcher.Body = "1.2.3.4";
+        var json = """{"provider":"url","parse_rule":"PLAIN_IP","url":"https://example.invalid/ip"}""";
+        var response = await CreateClient("your-api-key-here").PostAsync("/v1/api/ip-sources/test", new StringContent(json, Encoding.UTF8, "application/json"));
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        using var scope = _app.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var source = await db.PublicIpSources.AsNoTracking().SingleAsync(s => s.Id == id);
+        Assert.Null(source.LastFetchedAt);
+        Assert.Null(source.LastIp);
+        Assert.Null(source.LastErrorMessage);
     }
 }

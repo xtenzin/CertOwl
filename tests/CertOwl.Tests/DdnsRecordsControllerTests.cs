@@ -61,6 +61,7 @@ public class DdnsRecordsControllerTests : IDisposable
         builder.Services.AddSingleton<ISecretCipher, SecretCipher>();
         builder.Services.AddSingleton<IIpFetcher>(_fetcher);
         builder.Services.AddSingleton<IDnsRecordOperator>(_recordOp);
+        builder.Services.AddSingleton<IIpSourceSnapshotStore, DbIpSourceSnapshotStore>();
         builder.Services.AddSingleton<IpSourceService>();
         builder.Services.AddScoped<DdnsService>();
         builder.Services.AddRazorPages();

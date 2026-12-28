@@ -75,6 +75,21 @@ public class DdnsServiceTests : IDisposable
         }
     }
 
+    // In-memory snapshot recorder: counts and lists the snapshots the store received (rule 38).
+    // Shared with the IP source tests in this assembly.
+    internal sealed class FakeIpSourceSnapshotStore : IIpSourceSnapshotStore
+    {
+        public int Records { get; private set; }
+        public List<(int SourceId, IpSourceTestOutcome Outcome)> Recorded { get; } = new();
+
+        public Task RecordAsync(int sourceId, IpSourceTestOutcome outcome, CancellationToken ct = default)
+        {
+            Records++;
+            Recorded.Add((sourceId, outcome));
+            return Task.CompletedTask;
+        }
+    }
+
     public DdnsServiceTests()
     {
         _options = new DbContextOptionsBuilder<AppDbContext>().UseSqlite(_sqlite.ConnString).Options;
@@ -85,7 +100,7 @@ public class DdnsServiceTests : IDisposable
     public void Dispose() => _sqlite.Dispose();
 
     private DdnsService Service(FakeIpFetcher fetcher, FakeRecordOperator op) =>
-        Service(new IpSourceService(fetcher), op);
+        Service(new IpSourceService(fetcher, new FakeIpSourceSnapshotStore()), op);
 
     // Overload for the cache tests: several runs must share one IpSourceService instance.
     private DdnsService Service(IpSourceService ipSource, FakeRecordOperator op) =>
@@ -375,13 +390,15 @@ public class DdnsServiceTests : IDisposable
         var id = await SeedRecordAsync();
         var fetcher = new FakeIpFetcher { Body = "1.2.3.4" };
         var op = new FakeRecordOperator();
-        var ipSource = new IpSourceService(fetcher);
+        var snapshot = new FakeIpSourceSnapshotStore();
+        var ipSource = new IpSourceService(fetcher, snapshot);
         var first = await Service(ipSource, op).ExecuteAsync(id, overwrite: false, DdnsActionTypes.Auto);
         Assert.True(first.Success);
         Assert.Equal(1, fetcher.Fetches);
         var second = await Service(ipSource, op).ExecuteAsync(id, overwrite: false, DdnsActionTypes.Auto);
         Assert.True(second.Success);
         Assert.Equal(1, fetcher.Fetches); // the cache answered the second run
+        Assert.Equal(1, snapshot.Records); // rule 38: only the real fetch refreshed the snapshot
         Assert.Equal(new[] { "list", "create A [1.2.3.4]" }, op.Calls); // no second cloud round
         using var db = new AppDbContext(_options);
         var log = await db.ActivityLogs.SingleAsync(); // only the first (created) run logged
@@ -396,7 +413,7 @@ public class DdnsServiceTests : IDisposable
         var fetcher = new FakeIpFetcher { Body = "1.2.3.4" };
         var op = new FakeRecordOperator();
         var now = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc);
-        var ipSource = new IpSourceService(fetcher, () => now);
+        var ipSource = new IpSourceService(fetcher, new FakeIpSourceSnapshotStore(), () => now);
         await Service(ipSource, op).ExecuteAsync(id, overwrite: false, DdnsActionTypes.Auto);
         Assert.Equal(1, fetcher.Fetches);
         now = now.AddSeconds(6); // past the 5-second window
@@ -411,7 +428,7 @@ public class DdnsServiceTests : IDisposable
         var id = await SeedRecordAsync();
         var fetcher = new FakeIpFetcher { FetchOk = false, FetchError = "boom" };
         var op = new FakeRecordOperator();
-        var ipSource = new IpSourceService(fetcher);
+        var ipSource = new IpSourceService(fetcher, new FakeIpSourceSnapshotStore());
         var first = await Service(ipSource, op).ExecuteAsync(id, overwrite: false, DdnsActionTypes.Auto);
         Assert.False(first.Success);
         var second = await Service(ipSource, op).ExecuteAsync(id, overwrite: false, DdnsActionTypes.Auto);
@@ -428,7 +445,7 @@ public class DdnsServiceTests : IDisposable
         var fetcher = new FakeIpFetcher { Body = "1.2.3.4" };
         var op = new FakeRecordOperator();
         op.Rows.Add(new DnsRecordRow("ddns.example.com", "A", new[] { "1.2.3.4" }, "row-1"));
-        var ipSource = new IpSourceService(fetcher);
+        var ipSource = new IpSourceService(fetcher, new FakeIpSourceSnapshotStore());
         await Service(ipSource, op).ExecuteAsync(id, overwrite: false, DdnsActionTypes.Auto); // fills the cache, skips
         Assert.Equal(1, fetcher.Fetches);
         await Service(ipSource, op).ExecuteAsync(id, overwrite: false, DdnsActionTypes.Manual); // bypasses the cache
@@ -452,7 +469,7 @@ public class DdnsServiceTests : IDisposable
         db.PublicIpSources.Add(source);
         await db.SaveChangesAsync();
         var fetcher = new FakeIpFetcher { Body = "1.2.3.4", Delay = TimeSpan.FromMilliseconds(150) };
-        var ipSource = new IpSourceService(fetcher);
+        var ipSource = new IpSourceService(fetcher, new FakeIpSourceSnapshotStore());
         var results = await Task.WhenAll(
             ipSource.FetchCurrentAsync(source, false, CancellationToken.None),
             ipSource.FetchCurrentAsync(source, false, CancellationToken.None),

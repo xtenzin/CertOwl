@@ -23,6 +23,15 @@ public class PublicIpSource
     /// <summary>Supported address family: ipv4 or ipv6; one family per source.</summary>
     public string AddressFamily { get; set; } = string.Empty;
 
+    /// <summary>Time of the last real fetch (UTC); null means the source has never been fetched (rule 38).</summary>
+    public DateTime? LastFetchedAt { get; set; }
+
+    /// <summary>Latest successfully parsed IP; null means no successful fetch yet (rule 38).</summary>
+    public string? LastIp { get; set; }
+
+    /// <summary>Reason of the last failed fetch; null means the last fetch succeeded or the source was never fetched (rule 38).</summary>
+    public string? LastErrorMessage { get; set; }
+
     /// <summary>Creation time (UTC).</summary>
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 

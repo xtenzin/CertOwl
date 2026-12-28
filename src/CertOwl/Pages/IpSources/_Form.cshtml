@@ -37,8 +37,12 @@
 </form>
 <script>
 window.IpSourceForm = {
+    // The saved source's id on the Edit page (rule 38: its test refreshes the snapshot);
+    // null on the Create page, whose test never touches any record.
+    _id: null,
     fill: function (s) {
         if (!s) return;
+        IpSourceForm._id = s.id || null;
         document.getElementById('Name').value = s.name || '';
         document.getElementById('Provider').value = s.provider || 'url';
         document.getElementById('ParseRule').value = s.parse_rule || 'PLAIN_IP';
@@ -65,7 +69,9 @@ window.IpSourceForm = {
             var btn = document.getElementById('testBtn');
             await CertOwl.withBusy(btn, CertOwl.t('ipsources.test.testing'), async function () {
                 try {
-                    var report = (await CertOwl.post('/ip-sources/test', { provider: d.provider, parse_rule: d.parse_rule, url: d.url })).data;
+                    var payload = { provider: d.provider, parse_rule: d.parse_rule, url: d.url };
+                    if (IpSourceForm._id) { payload.id = IpSourceForm._id; }
+                    var report = (await CertOwl.post('/ip-sources/test', payload)).data;
                     var family = report.address_family === 'IPV4' ? 'IPv4' : report.address_family === 'IPV6' ? 'IPv6' : (report.address_family || '-');
                     var html = report.ip
                         ? '<div class="alert alert-success mb-2" role="alert">' + CertOwl.h(CertOwl.t('ipsources.test.ok').replace('{ip}', report.ip).replace('{family}', family)) + '</div>'

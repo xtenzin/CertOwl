@@ -16,11 +16,13 @@
             <th data-i18n="ipsources.index.colParseRule"></th>
             <th data-i18n="ipsources.index.colAddressFamily"></th>
             <th data-i18n="ipsources.index.colUrl"></th>
+            <th data-i18n="ipsources.index.colLastFetch"></th>
+            <th data-i18n="ipsources.index.colLastIp"></th>
             <th data-i18n="ipsources.index.colUpdated"></th>
             <th data-i18n="ipsources.index.colActions"></th>
         </tr>
     </thead>
-    <tbody id="sourceRows"><tr><td colspan="7" class="text-muted" data-i18n="ipsources.index.loading"></td></tr></tbody>
+    <tbody id="sourceRows"><tr><td colspan="9" class="text-muted" data-i18n="ipsources.index.loading"></td></tr></tbody>
 </table>
 <div id="pager"></div>
 
@@ -44,14 +46,19 @@ CertOwl.ready(async function () {
             pg.total = resp.data.total;
             rows = resp.data.items;
             tbody.innerHTML = rows.length ? rows.map(function (s) {
+                // Rule 38: last fetch time and latest IP; a failed fetch shows its reason in
+                // small red text under the IP, mirroring the DDNS result cell.
+                var lastIp = s.last_ip || '-';
+                if (s.last_error_message) { lastIp += ' <span class="small text-danger d-block">' + C.h(s.last_error_message) + '</span>'; }
                 return '<tr><td>' + C.h(s.name) + '</td><td>' + C.h(s.provider) + '</td><td>' + C.h(ruleLabel(s.parse_rule)) + '</td><td>'
-                    + C.h(familyLabel(s.address_family)) + '</td><td>' + C.h(s.url) + '</td><td>' + C.h(C.fmt(s.updated_at)) + '</td><td>'
+                    + C.h(familyLabel(s.address_family)) + '</td><td>' + C.h(s.url) + '</td><td>'
+                    + C.h(s.last_fetched_at ? C.fmt(s.last_fetched_at) : '-') + '</td><td>' + lastIp + '</td><td>' + C.h(C.fmt(s.updated_at)) + '</td><td>'
                     + '<button type="button" class="btn btn-sm btn-outline-success" data-action="test" data-id="' + s.id + '">' + C.t('ipsources.index.test') + '</button> '
                     + '<a href="/ui/IpSources/Edit?id=' + s.id + '" class="btn btn-sm btn-outline-primary">' + C.t('ipsources.index.edit') + '</a> '
                     + '<a href="/ui/IpSources/Delete?id=' + s.id + '" class="btn btn-sm btn-outline-danger">' + C.t('ipsources.index.delete') + '</a>'
                     + '</td></tr>';
-            }).join('') : '<tr><td colspan="7" class="text-muted">' + C.t('ipsources.index.empty') + '</td></tr>';
-        } catch (err) { C.tableError(tbody, 7, err); }
+            }).join('') : '<tr><td colspan="9" class="text-muted">' + C.t('ipsources.index.empty') + '</td></tr>';
+        } catch (err) { C.tableError(tbody, 9, err); }
         C.pager(pagerBox, 'IpSources', pg, function (p, s) { pg.page = p; pg.size = s; load(); });
     }
     load();
@@ -65,7 +72,8 @@ CertOwl.ready(async function () {
         if (!s) return;
         await C.withBusy(btn, C.t('ipsources.test.testing'), async function () {
             try {
-                var report = (await C.post('/ip-sources/test', { provider: s.provider, parse_rule: s.parse_rule, url: s.url })).data;
+                // Rule 38: the id lets the backend refresh this saved source's snapshot.
+                var report = (await C.post('/ip-sources/test', { id: s.id, provider: s.provider, parse_rule: s.parse_rule, url: s.url })).data;
                 renderReport(report);
             } catch (err) { C.showAlert(reportBox, 'danger', C.t('ipsources.test.failed') + err.message); }
         });

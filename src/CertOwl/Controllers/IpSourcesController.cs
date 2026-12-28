@@ -17,12 +17,14 @@ public class IpSourcesController : ControllerBase
 {
     private readonly AppDbContext _db;
     private readonly IpSourceService _ipSourceService;
+    private readonly IIpSourceSnapshotStore _snapshotStore;
     private readonly ILogger<IpSourcesController> _logger;
 
-    public IpSourcesController(AppDbContext db, IpSourceService ipSourceService, ILogger<IpSourcesController> logger)
+    public IpSourcesController(AppDbContext db, IpSourceService ipSourceService, IIpSourceSnapshotStore snapshotStore, ILogger<IpSourcesController> logger)
     {
         _db = db;
         _ipSourceService = ipSourceService;
+        _snapshotStore = snapshotStore;
         _logger = logger;
     }
 
@@ -128,6 +130,10 @@ public class IpSourcesController : ControllerBase
             return BadRequest(new { code = 400, message = Rcodes.Msg(Rcodes.FieldRequired, "url is required."), data = new { field = "url" } });
 
         var outcome = await _ipSourceService.TestAsync(dto.Provider.Trim(), dto.ParseRule.Value, dto.Url.Trim(), HttpContext.RequestAborted);
+        // Rule 38: a test of a saved source refreshes its snapshot; a test of an unsaved
+        // configuration carries no id and refreshes nothing.
+        if (dto.Id is int sourceId)
+            await _snapshotStore.RecordAsync(sourceId, outcome, HttpContext.RequestAborted);
         return Ok(new
         {
             code = "SUCCESS",
@@ -171,6 +177,9 @@ public class IpSourcesController : ControllerBase
             address_family = DdnsEnumMap.TryFamilyFromDb(e.AddressFamily, out var family) ? family : (AddressFamily?)null,
             e.CreatedAt,
             e.UpdatedAt,
+            e.LastFetchedAt,
+            e.LastIp,
+            e.LastErrorMessage,
         };
     }
 }
@@ -186,5 +195,6 @@ public record CreateOrUpdateIpSourceRequest(
 public record IpSourceTestRequest(
     string Provider,
     IpParseRule? ParseRule,
-    string Url
+    string Url,
+    int? Id = null
 );

@@ -185,6 +185,7 @@ public class IpSourceService
     private static readonly TimeSpan CacheTtl = TimeSpan.FromSeconds(5);
 
     private readonly IIpFetcher _fetcher;
+    private readonly IIpSourceSnapshotStore _snapshotStore;
     private readonly Func<DateTime> _utcNow;
 
     // One entry and one gate per source content key (id + provider + url + parse rule); the gate
@@ -193,14 +194,15 @@ public class IpSourceService
     private readonly ConcurrentDictionary<string, SemaphoreSlim> _gates = new();
 
     /// <summary>Constructor for production use.</summary>
-    public IpSourceService(IIpFetcher fetcher) : this(fetcher, () => DateTime.UtcNow)
+    public IpSourceService(IIpFetcher fetcher, IIpSourceSnapshotStore snapshotStore) : this(fetcher, snapshotStore, () => DateTime.UtcNow)
     {
     }
 
     /// <summary>Constructor with an injectable clock, letting tests expire the cache instantly.</summary>
-    internal IpSourceService(IIpFetcher fetcher, Func<DateTime> utcNow)
+    internal IpSourceService(IIpFetcher fetcher, IIpSourceSnapshotStore snapshotStore, Func<DateTime> utcNow)
     {
         _fetcher = fetcher;
+        _snapshotStore = snapshotStore;
         _utcNow = utcNow;
     }
 
@@ -240,6 +242,8 @@ public class IpSourceService
             // Rule 34: only a successful, non-empty result is cached.
             if (outcome.ErrorMessage == null && !string.IsNullOrEmpty(outcome.Ip))
                 _cache[key] = new CacheEntry(outcome, _utcNow().Add(CacheTtl));
+            // Rule 38: a real fetch refreshes the source snapshot; cache hits never get here.
+            await _snapshotStore.RecordAsync(source.Id, outcome, ct);
             return outcome;
         }
         finally

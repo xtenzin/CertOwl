@@ -59,6 +59,7 @@ public class Program
         builder.Services.AddSingleton<ISecretCipher, SecretCipher>();
         builder.Services.AddSingleton<CertOwl.Services.IIpFetcher, CertOwl.Services.UrlIpFetcher>();
         // Singleton on purpose: the rule-34 result cache must live across request scopes.
+        builder.Services.AddSingleton<CertOwl.Services.IIpSourceSnapshotStore, CertOwl.Services.DbIpSourceSnapshotStore>();
         builder.Services.AddSingleton<CertOwl.Services.IpSourceService>();
         builder.Services.AddScoped<CertOwl.Services.DdnsService>();
 

@@ -489,6 +489,8 @@
   "ipsources.index.colName": "Name",
   "ipsources.index.colParseRule": "Parse rule",
   "ipsources.index.colProvider": "Provider",
+  "ipsources.index.colLastFetch": "Last fetch",
+  "ipsources.index.colLastIp": "Latest IP",
   "ipsources.index.colUpdated": "Updated at",
   "ipsources.index.colUrl": "URL",
   "ipsources.index.create": "New IP source",

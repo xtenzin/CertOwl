@@ -115,7 +115,7 @@ public class IpSourceServiceTests
     public async Task TestAsync_Ok_ReturnsRawIpAndFamily()
     {
         var fetcher = new FakeIpFetcher { Result = IpFetchResult.Success("8.8.8.8\n") };
-        var service = new IpSourceService(fetcher);
+        var service = new IpSourceService(fetcher, new DdnsServiceTests.FakeIpSourceSnapshotStore());
         var outcome = await service.TestAsync("url", IpParseRule.PlainIp, "https://example.invalid/ip");
         Assert.True(outcome.ErrorMessage is null);
         Assert.Equal("8.8.8.8\n", outcome.RawResponse);
@@ -128,7 +128,7 @@ public class IpSourceServiceTests
     public async Task TestAsync_FetchFails_CarriesErrorAndKeepsRaw()
     {
         var fetcher = new FakeIpFetcher { Result = IpFetchResult.Failure("partial", "HTTP 500") };
-        var service = new IpSourceService(fetcher);
+        var service = new IpSourceService(fetcher, new DdnsServiceTests.FakeIpSourceSnapshotStore());
         var outcome = await service.TestAsync("url", IpParseRule.PlainIp, "https://example.invalid/ip");
         Assert.NotNull(outcome.ErrorMessage);
         Assert.Contains("HTTP 500", outcome.ErrorMessage);
@@ -140,7 +140,7 @@ public class IpSourceServiceTests
     public async Task TestAsync_ParseFails_KeepsRawBody()
     {
         var fetcher = new FakeIpFetcher { Result = IpFetchResult.Success("not an ip") };
-        var service = new IpSourceService(fetcher);
+        var service = new IpSourceService(fetcher, new DdnsServiceTests.FakeIpSourceSnapshotStore());
         var outcome = await service.TestAsync("url", IpParseRule.PlainIp, "https://example.invalid/ip");
         Assert.NotNull(outcome.ErrorMessage);
         Assert.Equal("not an ip", outcome.RawResponse);
@@ -151,7 +151,7 @@ public class IpSourceServiceTests
     public async Task FetchCurrentAsync_Ok_UsesStoredRule()
     {
         var fetcher = new FakeIpFetcher { Result = IpFetchResult.Success("1.2.3.4") };
-        var service = new IpSourceService(fetcher);
+        var service = new IpSourceService(fetcher, new DdnsServiceTests.FakeIpSourceSnapshotStore());
         var outcome = await service.FetchCurrentAsync(Source("smart_extract"), bypassCache: false);
         Assert.True(outcome.ErrorMessage is null);
         Assert.Equal("1.2.3.4", outcome.Ip);
@@ -160,7 +160,7 @@ public class IpSourceServiceTests
     [Fact]
     public async Task FetchCurrentAsync_UnknownRule_Fails()
     {
-        var service = new IpSourceService(new FakeIpFetcher());
+        var service = new IpSourceService(new FakeIpFetcher(), new DdnsServiceTests.FakeIpSourceSnapshotStore());
         var outcome = await service.FetchCurrentAsync(Source("weird_rule"), bypassCache: false);
         Assert.NotNull(outcome.ErrorMessage);
         Assert.Contains("unknown parse rule", outcome.ErrorMessage);

@@ -489,6 +489,8 @@
   "ipsources.index.colName": "名称",
   "ipsources.index.colParseRule": "解析规则",
   "ipsources.index.colProvider": "获取方式",
+  "ipsources.index.colLastFetch": "最近抓取",
+  "ipsources.index.colLastIp": "最新 IP",
   "ipsources.index.colUpdated": "更新时间",
   "ipsources.index.colUrl": "URL",
   "ipsources.index.create": "新建 IP 源",
