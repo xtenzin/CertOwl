@@ -7,8 +7,9 @@ namespace CertOwl.Services;
 
 /// <summary>
 /// Packages a certificate into a ZIP with a directly deployable directory structure:
-/// ssl/{domain}/fullchain.pem, key.pem, ssl.conf, README.md.
-/// Paths in ssl.conf are written for extraction under /etc/nginx/, and the bundled README explains usage.
+/// ssl/{domain}/fullchain.pem, key.pem, ssl.conf, README.md, README_zh-CN.md.
+/// Paths in ssl.conf are written for extraction under /etc/nginx/. The READMEs are bilingual
+/// (English plus zh-CN): the ZIP is consumed outside the UI, where no language switch exists.
 /// </summary>
 public static class CertificatePackage
 {
@@ -28,6 +29,7 @@ public static class CertificatePackage
             WriteEntry(zip, dir + "key.pem", cert.KeyPem);
             WriteEntry(zip, dir + "ssl.conf", BuildSslConf(cert));
             WriteEntry(zip, dir + "README.md", BuildReadme(cert));
+            WriteEntry(zip, dir + "README_zh-CN.md", BuildReadmeZh(cert));
         }
         return ms.ToArray();
     }
@@ -55,8 +57,6 @@ public static class CertificatePackage
         return "# ssl.conf — " + cert.DomainName + "\n"
              + "# include this file inside an nginx server block (listen 443 ssl):\n"
              + "#   include " + path + "/ssl.conf;\n"
-             + "# 在 nginx server 块（listen 443 ssl）中 include 本文件：\n"
-             + "#   include " + path + "/ssl.conf;\n"
              + "ssl_certificate     " + path + "/fullchain.pem;\n"
              + "ssl_certificate_key " + path + "/key.pem;\n"
              + "ssl_protocols       TLSv1.2 TLSv1.3;\n"
@@ -65,9 +65,7 @@ public static class CertificatePackage
     }
 
     /// <summary>
-    /// Readme bundled in the package: what each of the 3 files is for and where it goes.
-    /// Bilingual (English section first, zh-CN second) — the ZIP is consumed outside the UI,
-    /// where no language switch exists.
+    /// English README bundled in the package: what each of the files is for and where it goes.
     /// </summary>
     /// <param name="cert">Certificate.</param>
     /// <returns>The README.md content.</returns>
@@ -96,9 +94,19 @@ public static class CertificatePackage
              + "| --- | --- |\n"
              + "| `fullchain.pem` | Server certificate plus intermediate chain (public part), presented to clients. |\n"
              + "| `key.pem` | Private key. Confidential: keep it on the server only, mode 600, never share it or commit it to a repository. |\n"
-             + "| `ssl.conf` | SSL directive snippet; certificate paths are already written for `" + path + "`, just include it in the server block. |\n"
-             + "\n---\n\n"
-             + "# 证书包 — " + cert.DomainName + "\n\n"
+             + "| `ssl.conf` | SSL directive snippet; certificate paths are already written for `" + path + "`, just include it in the server block. |\n";
+    }
+
+    /// <summary>
+    /// zh-CN README bundled in the package (mirrors the English README.md); the ZIP is consumed
+    /// outside the UI, where no language switch exists, so both languages ship side by side.
+    /// </summary>
+    /// <param name="cert">Certificate.</param>
+    /// <returns>The README_zh-CN.md content.</returns>
+    public static string BuildReadmeZh(Certificate cert)
+    {
+        var path = $"{NginxSslRoot}/{DomainDir(cert)}";
+        return "# 证书包 — " + cert.DomainName + "\n\n"
              + "- 签发机构：" + cert.Issuer + "\n"
              + "- 签发时间（UTC）：" + cert.IssuedAt.ToString("yyyy-MM-dd HH:mm:ss") + "\n"
              + "- 到期时间（UTC）：" + cert.ExpiresAt.ToString("yyyy-MM-dd HH:mm:ss") + "\n\n"

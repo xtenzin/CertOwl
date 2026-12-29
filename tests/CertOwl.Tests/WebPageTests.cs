@@ -311,7 +311,7 @@ public class WebPageTests : System.IDisposable
         Assert.Contains("\"display_name\":\"Huawei Cloud\"", json);
     }
 
-    // Certificate download API: the ZIP holds a deployable ssl/{domain}/ directory (4 files); the wildcard * stays out of paths and names
+    // Certificate download API: the ZIP holds a deployable ssl/{domain}/ directory (5 files); the wildcard * stays out of paths and names
     [Fact]
     public async Task GET_CertificateDownloadApi_ReturnsZip()
     {
@@ -323,7 +323,7 @@ public class WebPageTests : System.IDisposable
 
         using var zip = new System.IO.Compression.ZipArchive(await resp.Content.ReadAsStreamAsync());
         var dir = "ssl/web-test.example.org/";
-        Assert.Equal(new[] { dir + "README.md", dir + "fullchain.pem", dir + "key.pem", dir + "ssl.conf" },
+        Assert.Equal(new[] { dir + "README.md", dir + "README_zh-CN.md", dir + "fullchain.pem", dir + "key.pem", dir + "ssl.conf" },
             zip.Entries.Select(e => e.FullName).OrderBy(n => n, StringComparer.Ordinal).ToArray());
 
         using (var reader = new System.IO.StreamReader(zip.GetEntry(dir + "ssl.conf")!.Open()))
@@ -341,6 +341,16 @@ public class WebPageTests : System.IDisposable
             Assert.Contains("fullchain.pem", readme);
             Assert.Contains("key.pem", readme);
             Assert.Contains("ssl.conf", readme);
+            // The English README stays English; the Chinese copy ships as README_zh-CN.md.
+            Assert.DoesNotContain("部署步骤", readme);
+        }
+        using (var reader = new System.IO.StreamReader(zip.GetEntry(dir + "README_zh-CN.md")!.Open()))
+        {
+            var readmeZh = await reader.ReadToEndAsync();
+            Assert.Contains("证书包", readmeZh);
+            Assert.Contains("部署步骤", readmeZh);
+            Assert.Contains("/etc/nginx/", readmeZh);
+            Assert.Contains("fullchain.pem", readmeZh);
         }
         using (var reader = new System.IO.StreamReader(zip.GetEntry(dir + "fullchain.pem")!.Open()))
             Assert.StartsWith("-----BEGIN CERTIFICATE-----", await reader.ReadToEndAsync());
