@@ -1,3 +1,5 @@
+using CertOwl.Core.Models;
+
 namespace CertOwl.Services;
 
 /// <summary>

@@ -1,6 +1,8 @@
 using System.Security.Cryptography.X509Certificates;
 using Certes;
 using Certes.Acme;
+using CertOwl.Core.Abstractions;
+using CertOwl.Core.Models;
 
 namespace CertOwl.Services;
 

@@ -1,6 +1,6 @@
 using System;
 
-namespace CertOwl.Models;
+namespace CertOwl.Core.Models;
 
 /// <summary>Certificate. Stores certificate information and metadata.</summary>
 public class Certificate

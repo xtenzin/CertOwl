@@ -1,5 +1,5 @@
+using CertOwl.Core.Models;
 using CertOwl.Data;
-using CertOwl.Models;
 using CertOwl.Services;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;

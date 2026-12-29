@@ -1,6 +1,6 @@
 using System;
 
-namespace CertOwl.Models;
+namespace CertOwl.Core.Models;
 
 /// <summary>Domain. Stores domain project information.</summary>
 public class Domain

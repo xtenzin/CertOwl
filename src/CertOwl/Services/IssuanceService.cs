@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using System.Text;
-using CertOwl.Models;
+using CertOwl.Core.Abstractions;
+using CertOwl.Core.Models;
 
 namespace CertOwl.Services;
 
@@ -82,12 +83,7 @@ public class IssuanceService
     /// <summary>Extracts the base domain: strips the * prefix, otherwise returns the original value.</summary>
     /// <param name="domain">Domain name (may be in wildcard form).</param>
     /// <returns>The base domain.</returns>
-    public static string GetBaseDomain(string domain)
-    {
-        if (domain.StartsWith("*."))
-            return domain.Substring(2);
-        return domain;
-    }
+    public static string GetBaseDomain(string domain) => CertOwl.Core.DomainNames.GetBaseDomain(domain);
 
     /// <summary>Expands the issuance/order domain list by domain type: single domain gives 1 entry; wildcard gives 2 (main domain + * prefix; both authorizations share one TXT record).</summary>
     /// <param name="domain">Domain name.</param>

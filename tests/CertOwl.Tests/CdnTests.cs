@@ -1,7 +1,8 @@
 using System.Net.Http;
 using System.Threading;
 using System.Threading.Tasks;
-using CertOwl.Models;
+using CertOwl.Core.Abstractions;
+using CertOwl.Core.Models;
 using CertOwl.Services;
 using Microsoft.Extensions.Logging.Abstractions;
 using Xunit;

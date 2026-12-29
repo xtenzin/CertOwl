@@ -1,6 +1,6 @@
 using System.Threading.Tasks;
+using CertOwl.Core.Models;
 using CertOwl.Data;
-using CertOwl.Models;
 using CertOwl.Services;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Logging;

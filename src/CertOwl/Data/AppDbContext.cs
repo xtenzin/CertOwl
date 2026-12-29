@@ -1,4 +1,4 @@
-using CertOwl.Models;
+using CertOwl.Core.Models;
 using Microsoft.EntityFrameworkCore;
 
 namespace CertOwl.Data;

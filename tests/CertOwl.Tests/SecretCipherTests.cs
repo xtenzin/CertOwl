@@ -1,7 +1,7 @@
 using System;
 using System.IO;
 using System.Security.Cryptography;
-using CertOwl.Models;
+using CertOwl.Core.Models;
 using CertOwl.Services;
 using Microsoft.Extensions.Configuration;
 using Xunit;

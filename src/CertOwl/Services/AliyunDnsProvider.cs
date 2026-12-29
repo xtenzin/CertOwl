@@ -2,7 +2,8 @@ using Aliyun.Acs.Alidns.Model.V20150109;
 using Aliyun.Acs.Core;
 using Aliyun.Acs.Core.Exceptions;
 using Aliyun.Acs.Core.Profile;
-using CertOwl.Models;
+using CertOwl.Core.Abstractions;
+using CertOwl.Core.Models;
 using CoreHttpRequest = Aliyun.Acs.Core.Http.HttpRequest;
 
 namespace CertOwl.Services;

@@ -1,7 +1,7 @@
 using System.IO;
 using System.IO.Compression;
 using System.Text;
-using CertOwl.Models;
+using CertOwl.Core.Models;
 
 namespace CertOwl.Services;
 

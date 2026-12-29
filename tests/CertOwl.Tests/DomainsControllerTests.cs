@@ -5,9 +5,10 @@ using System.Text;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
+using CertOwl.Core.Abstractions;
+using CertOwl.Core.Models;
 using CertOwl.Data;
 using CertOwl.Middleware;
-using CertOwl.Models;
 using CertOwl.Services;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
@@ -60,10 +61,10 @@ public class DomainsControllerTests : IDisposable
 
         // API KEY authentication middleware
         builder.Services.AddSingleton<ILogger<ApiKeyAuthenticationMiddleware>, NullLogger<ApiKeyAuthenticationMiddleware>>();
-        builder.Services.AddScoped<CertOwl.Services.IIssuer, CertOwl.Services.CertesIssuer>();
+        builder.Services.AddScoped<CertOwl.Core.Abstractions.IIssuer, CertOwl.Services.CertesIssuer>();
         builder.Services.AddScoped<CertOwl.Services.IssuanceService>();
         builder.Services.AddScoped<CertOwl.Services.CertificateService>();
-        builder.Services.AddScoped<CertOwl.Services.IScmClient, CertOwl.Services.HuaweiCloudScmClient>();
+        builder.Services.AddScoped<CertOwl.Core.Abstractions.IScmClient, CertOwl.Services.HuaweiCloudScmClient>();
         builder.Services.AddScoped<CertOwl.Services.CertificateSyncService>();
 
         var app = builder.Build();

@@ -4,9 +4,10 @@ using System.Text;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
+using CertOwl.Core.Abstractions;
+using CertOwl.Core.Models;
 using CertOwl.Data;
 using CertOwl.Middleware;
-using CertOwl.Models;
 using CertOwl.Services;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.EntityFrameworkCore;
@@ -49,12 +50,12 @@ public class CertificatesControllerTests : System.IDisposable
         builder.Services.AddSingleton<ISecretCipher, SecretCipher>();
         builder.Services.AddRazorPages();
         builder.Services.AddSingleton<ILogger<ApiKeyAuthenticationMiddleware>, NullLogger<ApiKeyAuthenticationMiddleware>>();
-        builder.Services.AddScoped<CertOwl.Services.IIssuer, CertOwl.Services.CertesIssuer>();
+        builder.Services.AddScoped<CertOwl.Core.Abstractions.IIssuer, CertOwl.Services.CertesIssuer>();
         builder.Services.AddScoped<CertOwl.Services.IssuanceService>();
         builder.Services.AddScoped<CertOwl.Services.CertificateService>();
-        builder.Services.AddScoped<CertOwl.Services.IScmClient, CertOwl.Services.HuaweiCloudScmClient>();
+        builder.Services.AddScoped<CertOwl.Core.Abstractions.IScmClient, CertOwl.Services.HuaweiCloudScmClient>();
         builder.Services.AddScoped<CertOwl.Services.CertificateSyncService>();
-        builder.Services.AddScoped<CertOwl.Services.ICdnClient, CertOwl.Services.HuaweiCloudCdnClient>();
+        builder.Services.AddScoped<CertOwl.Core.Abstractions.ICdnClient, CertOwl.Services.HuaweiCloudCdnClient>();
         builder.Services.AddScoped<CertOwl.Services.CertificateCdnService>();
 
         var app = builder.Build();

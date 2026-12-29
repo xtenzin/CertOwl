@@ -1,4 +1,5 @@
-using CertOwl.Models;
+using CertOwl.Core.Abstractions;
+using CertOwl.Core.Models;
 using CertOwl.Services;
 using HuaweiCloud.SDK.Core;
 using Xunit;

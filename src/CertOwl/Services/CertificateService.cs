@@ -1,6 +1,6 @@
 using System.Security.Cryptography;
+using CertOwl.Core.Models;
 using CertOwl.Data;
-using CertOwl.Models;
 using Microsoft.EntityFrameworkCore;
 
 namespace CertOwl.Services;

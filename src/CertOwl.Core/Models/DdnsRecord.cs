@@ -1,6 +1,6 @@
 using System;
 
-namespace CertOwl.Models;
+namespace CertOwl.Core.Models;
 
 /// <summary>DDNS record. Binds one full domain name to one public IP source (P2-03 TB01-006).</summary>
 public class DdnsRecord

@@ -17,7 +17,7 @@ namespace CertOwl.Migrations
 #pragma warning disable 612, 618
             modelBuilder.HasAnnotation("ProductVersion", "10.0.0");
 
-            modelBuilder.Entity("CertOwl.Models.ActivityLog", b =>
+            modelBuilder.Entity("CertOwl.Core.Models.ActivityLog", b =>
                 {
                     b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
@@ -59,7 +59,7 @@ namespace CertOwl.Migrations
                     b.ToTable("ActivityLogs");
                 });
 
-            modelBuilder.Entity("CertOwl.Models.Certificate", b =>
+            modelBuilder.Entity("CertOwl.Core.Models.Certificate", b =>
                 {
                     b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
@@ -118,7 +118,7 @@ namespace CertOwl.Migrations
                     b.ToTable("Certificates");
                 });
 
-            modelBuilder.Entity("CertOwl.Models.DdnsRecord", b =>
+            modelBuilder.Entity("CertOwl.Core.Models.DdnsRecord", b =>
                 {
                     b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
@@ -179,7 +179,7 @@ namespace CertOwl.Migrations
                     b.ToTable("DdnsRecords");
                 });
 
-            modelBuilder.Entity("CertOwl.Models.DnsAuthConfig", b =>
+            modelBuilder.Entity("CertOwl.Core.Models.DnsAuthConfig", b =>
                 {
                     b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
@@ -216,7 +216,7 @@ namespace CertOwl.Migrations
                     b.ToTable("DnsAuthConfigs");
                 });
 
-            modelBuilder.Entity("CertOwl.Models.Domain", b =>
+            modelBuilder.Entity("CertOwl.Core.Models.Domain", b =>
                 {
                     b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
@@ -253,7 +253,7 @@ namespace CertOwl.Migrations
                     b.ToTable("Domains");
                 });
 
-            modelBuilder.Entity("CertOwl.Models.PublicIpSource", b =>
+            modelBuilder.Entity("CertOwl.Core.Models.PublicIpSource", b =>
                 {
                     b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
@@ -299,24 +299,24 @@ namespace CertOwl.Migrations
                     b.ToTable("PublicIpSources");
                 });
 
-            modelBuilder.Entity("CertOwl.Models.Certificate", b =>
+            modelBuilder.Entity("CertOwl.Core.Models.Certificate", b =>
                 {
-                    b.HasOne("CertOwl.Models.Domain", null)
+                    b.HasOne("CertOwl.Core.Models.Domain", null)
                         .WithMany()
                         .HasForeignKey("DomainId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });
 
-            modelBuilder.Entity("CertOwl.Models.DdnsRecord", b =>
+            modelBuilder.Entity("CertOwl.Core.Models.DdnsRecord", b =>
                 {
-                    b.HasOne("CertOwl.Models.DnsAuthConfig", "DnsAuthConfig")
+                    b.HasOne("CertOwl.Core.Models.DnsAuthConfig", "DnsAuthConfig")
                         .WithMany()
                         .HasForeignKey("DnsAuthConfigId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
-                    b.HasOne("CertOwl.Models.PublicIpSource", "IpSource")
+                    b.HasOne("CertOwl.Core.Models.PublicIpSource", "IpSource")
                         .WithMany()
                         .HasForeignKey("IpSourceId")
                         .OnDelete(DeleteBehavior.Restrict)
@@ -327,9 +327,9 @@ namespace CertOwl.Migrations
                     b.Navigation("IpSource");
                 });
 
-            modelBuilder.Entity("CertOwl.Models.Domain", b =>
+            modelBuilder.Entity("CertOwl.Core.Models.Domain", b =>
                 {
-                    b.HasOne("CertOwl.Models.DnsAuthConfig", "DnsAuthConfig")
+                    b.HasOne("CertOwl.Core.Models.DnsAuthConfig", "DnsAuthConfig")
                         .WithMany()
                         .HasForeignKey("DnsAuthConfigId")
                         .OnDelete(DeleteBehavior.Restrict)

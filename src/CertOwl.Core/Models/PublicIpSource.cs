@@ -1,6 +1,6 @@
 using System;
 
-namespace CertOwl.Models;
+namespace CertOwl.Core.Models;
 
 /// <summary>Public IP source. One row is one "show my IP" service fetch configuration (P2-03 TB01-005).</summary>
 public class PublicIpSource

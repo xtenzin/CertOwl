@@ -1,5 +1,6 @@
 using AlibabaCloud.SDK.Cdn20180510.Models;
-using CertOwl.Models;
+using CertOwl.Core.Abstractions;
+using CertOwl.Core.Models;
 
 namespace CertOwl.Services;
 

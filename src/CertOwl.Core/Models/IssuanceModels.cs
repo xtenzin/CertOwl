@@ -1,6 +1,6 @@
-using CertOwl.Models;
+using CertOwl.Core.Abstractions;
 
-namespace CertOwl.Services;
+namespace CertOwl.Core.Models;
 
 /// <summary>All inputs for one certificate issuance request.</summary>
 /// <param name="DnsNames">Domains the certificate covers: 1 entry for a single domain, 2 for a wildcard (main domain plus the * prefix).</param>

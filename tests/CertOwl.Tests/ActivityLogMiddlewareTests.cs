@@ -3,6 +3,8 @@ using System.Net;
 using System.Net.Sockets;
 using System.Threading;
 using System.Threading.Tasks;
+using CertOwl.Core.Abstractions;
+using CertOwl.Core.Models;
 using CertOwl.Data;
 using CertOwl.Middleware;
 using CertOwl.Services;
@@ -49,7 +51,7 @@ public class ActivityLogMiddlewareTests : System.IDisposable
         builder.Services.AddSingleton<ILogger<ApiKeyAuthenticationMiddleware>, NullLogger<ApiKeyAuthenticationMiddleware>>();
         builder.Services.AddScoped<CertOwl.Services.IssuanceService>();
         builder.Services.AddScoped<CertOwl.Services.CertificateService>();
-        builder.Services.AddScoped<CertOwl.Services.IScmClient, CertOwl.Services.HuaweiCloudScmClient>();
+        builder.Services.AddScoped<CertOwl.Core.Abstractions.IScmClient, CertOwl.Services.HuaweiCloudScmClient>();
         builder.Services.AddScoped<CertOwl.Services.CertificateSyncService>();
 
         var app = builder.Build();

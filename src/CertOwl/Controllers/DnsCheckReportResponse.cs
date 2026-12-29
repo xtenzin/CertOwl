@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Linq;
+using CertOwl.Core.Models;
 using CertOwl.Services;
 
 namespace CertOwl.Controllers;

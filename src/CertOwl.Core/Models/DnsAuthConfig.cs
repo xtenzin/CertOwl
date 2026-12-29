@@ -1,6 +1,6 @@
 using System;
 
-namespace CertOwl.Models;
+namespace CertOwl.Core.Models;
 
 /// <summary>DNS credential config. Stores the credentials of a DNS provider.</summary>
 public class DnsAuthConfig

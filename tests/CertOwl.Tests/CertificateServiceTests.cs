@@ -2,6 +2,8 @@ using System.Net;
 using System.Net.Sockets;
 using System.Threading;
 using System.Threading.Tasks;
+using CertOwl.Core.Abstractions;
+using CertOwl.Core.Models;
 using CertOwl.Data;
 using CertOwl.Middleware;
 using CertOwl.Services;
@@ -46,7 +48,7 @@ public class CertificateServiceTests : System.IDisposable
         builder.Services.AddSingleton<ISecretCipher, SecretCipher>();
         builder.Services.AddRazorPages();
         builder.Services.AddSingleton<ILogger<ApiKeyAuthenticationMiddleware>, NullLogger<ApiKeyAuthenticationMiddleware>>();
-        builder.Services.AddScoped<CertOwl.Services.IIssuer, CertOwl.Services.CertesIssuer>();
+        builder.Services.AddScoped<CertOwl.Core.Abstractions.IIssuer, CertOwl.Services.CertesIssuer>();
         builder.Services.AddScoped<IssuanceService>();
         builder.Services.AddScoped<CertificateService>();
         builder.Services.AddScoped<IScmClient, HuaweiCloudScmClient>();

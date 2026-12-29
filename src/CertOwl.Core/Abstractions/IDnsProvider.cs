@@ -1,6 +1,6 @@
-using CertOwl.Models;
+using CertOwl.Core.Models;
 
-namespace CertOwl.Services;
+namespace CertOwl.Core.Abstractions;
 
 /// <summary>Abstraction for DNS TXT challenge record operations, one implementation per cloud vendor (N1 defines only the interface and a fake implementation; real implementations come in N1b).</summary>
 public interface IDnsProvider

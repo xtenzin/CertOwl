@@ -1,4 +1,4 @@
-namespace CertOwl.Services;
+namespace CertOwl.Core.Models;
 
 /// <summary>Outcome of one DNS check step.</summary>
 public enum DnsCheckStatus

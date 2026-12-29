@@ -1,4 +1,4 @@
-namespace CertOwl.Services;
+namespace CertOwl.Core.Models;
 
 /// <summary>
 /// Business codes carried by certificate sync reports (to cloud hosting / CDN). Steps reuse
@@ -25,7 +25,7 @@ public static class SyncCodes
     /// <returns>Hosting certificate name, stable across syncs of the same domain.</returns>
     public static string ScmCertName(string domainName)
     {
-        var baseName = IssuanceService.GetBaseDomain(domainName.Trim());
+        var baseName = CertOwl.Core.DomainNames.GetBaseDomain(domainName.Trim());
         return domainName.Trim().StartsWith("*.", System.StringComparison.OrdinalIgnoreCase)
             ? $"certowl-wildcard-{baseName}"
             : $"certowl-{baseName}";

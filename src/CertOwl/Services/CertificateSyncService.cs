@@ -1,4 +1,5 @@
-using CertOwl.Models;
+using CertOwl.Core.Abstractions;
+using CertOwl.Core.Models;
 using Microsoft.Extensions.Logging;
 
 namespace CertOwl.Services;

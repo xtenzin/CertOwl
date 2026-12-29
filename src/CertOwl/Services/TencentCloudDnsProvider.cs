@@ -1,5 +1,6 @@
 using System.Globalization;
-using CertOwl.Models;
+using CertOwl.Core.Abstractions;
+using CertOwl.Core.Models;
 using TencentCloud.Common;
 using TencentCloud.Common.Profile;
 using TencentCloud.Dnspod.V20210323;

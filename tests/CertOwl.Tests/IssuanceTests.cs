@@ -1,8 +1,9 @@
 using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
 using Certes;
+using CertOwl.Core.Abstractions;
+using CertOwl.Core.Models;
 using CertOwl.Data;
-using CertOwl.Models;
 using CertOwl.Services;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.EntityFrameworkCore;

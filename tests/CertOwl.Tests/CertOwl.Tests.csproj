@@ -24,6 +24,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\CertOwl\CertOwl.csproj" />
+    <ProjectReference Include="..\..\src\CertOwl.Core\CertOwl.Core.csproj" />
   </ItemGroup>
 
   <ItemGroup>

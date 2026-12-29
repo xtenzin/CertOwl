@@ -1,6 +1,6 @@
 using System;
 
-namespace CertOwl.Models;
+namespace CertOwl.Core.Models;
 
 /// <summary>Activity log. Records business operations and API activity.</summary>
 public class ActivityLog

@@ -1,5 +1,6 @@
 using System.Text.Json;
-using CertOwl.Models;
+using CertOwl.Core.Abstractions;
+using CertOwl.Core.Models;
 using CertOwl.Services;
 using Xunit;
 

@@ -1,6 +1,7 @@
 using System.Text.Json;
+using CertOwl.Core.Abstractions;
+using CertOwl.Core.Models;
 using CertOwl.Data;
-using CertOwl.Models;
 using Microsoft.EntityFrameworkCore;
 
 namespace CertOwl.Services;

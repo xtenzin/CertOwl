@@ -12,6 +12,10 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\CertOwl.Core\CertOwl.Core.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
     <PackageReference Include="HuaweiCloud.SDK.Cdn" Version="3.1.216" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" Version="10.0.0" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.Tools" Version="10.0.0">

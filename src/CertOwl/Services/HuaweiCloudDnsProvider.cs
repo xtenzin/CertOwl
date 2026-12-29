@@ -1,5 +1,6 @@
 using System.Text.RegularExpressions;
-using CertOwl.Models;
+using CertOwl.Core.Abstractions;
+using CertOwl.Core.Models;
 using HuaweiCloud.SDK.Core;
 using HuaweiCloud.SDK.Core.Auth;
 using HuaweiCloud.SDK.Dns.V2;

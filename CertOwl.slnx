@@ -2,5 +2,6 @@
   <Folder Name="/tests/">
     <Project Path="tests/CertOwl.Tests/CertOwl.Tests.csproj" />
   </Folder>
+  <Project Path="src/CertOwl.Core/CertOwl.Core.csproj" />
   <Project Path="src/CertOwl/CertOwl.csproj" />
 </Solution>

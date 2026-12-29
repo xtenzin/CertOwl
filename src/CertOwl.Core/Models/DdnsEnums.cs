@@ -1,6 +1,6 @@
 using System.Text.Json.Serialization;
 
-namespace CertOwl.Services;
+namespace CertOwl.Core.Models;
 
 /// <summary>Address family of a public IP source (ML03-004). Wire names follow the P2-04 enum table; each source supports exactly one family.</summary>
 [JsonConverter(typeof(JsonStringEnumConverter))]

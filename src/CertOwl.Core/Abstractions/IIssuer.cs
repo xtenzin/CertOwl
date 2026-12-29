@@ -1,4 +1,6 @@
-namespace CertOwl.Services;
+using CertOwl.Core.Models;
+
+namespace CertOwl.Core.Abstractions;
 
 /// <summary>Certificate issuance abstraction. The real implementation is Certes-based (CertesIssuer); tests inject a fake implementation.</summary>
 public interface IIssuer
