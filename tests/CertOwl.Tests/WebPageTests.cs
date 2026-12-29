@@ -270,15 +270,15 @@ public class WebPageTests : System.IDisposable
     // Every API the UI uses returns 401 without a KEY
     [Theory]
     [InlineData("GET", "/v1/api/dashboard")]
-    [InlineData("GET", "/v1/api/dnsproviders")]
+    [InlineData("GET", "/v1/api/dns-providers")]
     [InlineData("GET", "/v1/api/domains")]
     [InlineData("GET", "/v1/api/certificates")]
     [InlineData("GET", "/v1/api/certificates/1")]
     [InlineData("GET", "/v1/api/certificates/1/download")]
-    [InlineData("GET", "/v1/api/dnsauthconfigs")]
-    [InlineData("GET", "/v1/api/activitylogs")]
+    [InlineData("GET", "/v1/api/dns-auth-configs")]
+    [InlineData("GET", "/v1/api/activity-logs")]
     [InlineData("POST", "/v1/api/domains/1/test")]
-    [InlineData("POST", "/v1/api/dnsauthconfigs/1/test")]
+    [InlineData("POST", "/v1/api/dns-auth-configs/1/test")]
     [InlineData("POST", "/v1/api/domains/1/issue")]
     [InlineData("POST", "/v1/api/certificates/1/renew")]
     [InlineData("GET", "/ui/v1/api/certificates/1")]
@@ -306,7 +306,7 @@ public class WebPageTests : System.IDisposable
     [Fact]
     public async Task GET_DnsProvidersApi_ListsRegistry()
     {
-        var json = Regex.Unescape(await CreateClient().GetStringAsync("/v1/api/dnsproviders"));
+        var json = Regex.Unescape(await CreateClient().GetStringAsync("/v1/api/dns-providers"));
         Assert.Contains("\"name\":\"huaweicloud\"", json);
         Assert.Contains("\"display_name\":\"Huawei Cloud\"", json);
     }
@@ -355,7 +355,7 @@ public class WebPageTests : System.IDisposable
 
     // DNS test API: returns the provider's per-step report; status is a lowercase string, steps carry business codes
     [Theory]
-    [InlineData("dnsauthconfigs", "CHECK.CREDENTIAL", "STEP.AK_AUTH")]
+    [InlineData("dns-auth-configs", "CHECK.CREDENTIAL", "STEP.AK_AUTH")]
     [InlineData("domains", "STEP.ZONE_FIND", "STEP.TXT_ADD")]
     public async Task POST_TestApi_ReturnsStepReport(string resource, string expectedStep, string expectedText)
     {

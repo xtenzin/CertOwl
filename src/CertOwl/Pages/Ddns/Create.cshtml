@@ -12,7 +12,7 @@
 CertOwl.ready(async function () {
     var C = CertOwl;
     try {
-        var results = await Promise.all([C.get('/dnsauthconfigs'), C.get('/ip-sources')]);
+        var results = await Promise.all([C.get('/dns-auth-configs'), C.get('/ip-sources')]);
         DdnsForm.fill(results[0].data.items, results[1].data.items, null);
     } catch (err) { C.showAlert(document.getElementById('formError'), 'danger', C.t('ddns.create.loadFailed') + err.message); return; }
     DdnsForm.bind(function (d) { return C.post('/ddns-records', d); });

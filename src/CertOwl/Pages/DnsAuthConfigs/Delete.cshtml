@@ -24,7 +24,7 @@ CertOwl.ready(async function () {
     var errorBox = document.getElementById('deleteError');
     var button = document.getElementById('confirmDelete');
     try {
-        var results = await Promise.all([C.get('/dnsproviders'), C.get('/dnsauthconfigs/' + encodeURIComponent(id))]);
+        var results = await Promise.all([C.get('/dns-providers'), C.get('/dns-auth-configs/' + encodeURIComponent(id))]);
         var c = results[1].data;
         var p = results[0].data.items.find(function (x) { return x.name === c.provider_type; });
         document.getElementById('cfgName').textContent = c.name || '-';
@@ -39,7 +39,7 @@ CertOwl.ready(async function () {
     button.addEventListener('click', async function () {
         await C.withBusy(button, C.t('dnsconfigs.delete.deleting'), async function () {
             try {
-                await C.del('/dnsauthconfigs/' + encodeURIComponent(id));
+                await C.del('/dns-auth-configs/' + encodeURIComponent(id));
                 location.href = '/ui/DnsAuthConfigs';
             } catch (err) { C.showAlert(errorBox, 'danger', C.t('dnsconfigs.delete.deleteFailed') + err.message); }
         });

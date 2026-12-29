@@ -70,7 +70,7 @@ CertOwl.ready(async function () {
     async function load() {
         try {
             var results = await Promise.all([
-                C.get('/dnsauthconfigs'),
+                C.get('/dns-auth-configs'),
                 C.get('/ip-sources'),
                 C.get('/ddns-records?page=' + pg.page + '&page_size=' + pg.size)
             ]);

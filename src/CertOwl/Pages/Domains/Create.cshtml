@@ -11,7 +11,7 @@
 CertOwl.ready(async function () {
     var C = CertOwl;
     try {
-        var results = await Promise.all([C.get('/dnsproviders'), C.get('/dnsauthconfigs?page_size=100'), C.get('/issuers')]);
+        var results = await Promise.all([C.get('/dns-providers'), C.get('/dns-auth-configs?page_size=100'), C.get('/issuers')]);
         DomainForm.fill(results[0].data.items, results[1].data.items, results[2].data.items, null);
     } catch (err) { C.showAlert(document.getElementById('formError'), 'danger', C.t('domains.create.loadFailed') + err.message); }
     DomainForm.bind(function (d) { return C.post('/domains', d); });

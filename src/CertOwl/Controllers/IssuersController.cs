@@ -6,7 +6,7 @@ namespace CertOwl.Controllers;
 
 /// <summary>Certificate issuers available for the per-domain issuer selection (rule 39); the list comes from the platform registry.</summary>
 [ApiController]
-[Route("v1/api/[controller]")]
+[Route("v1/api/issuers")]
 public class IssuersController : ControllerBase
 {
     private readonly IPlatformRegistry _registry;
@@ -16,7 +16,7 @@ public class IssuersController : ControllerBase
         _registry = registry;
     }
 
-    // GET /v1/api/Issuers
+    // GET /v1/api/issuers
     [HttpGet]
     public IActionResult List()
     {

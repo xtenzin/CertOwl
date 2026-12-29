@@ -13,8 +13,8 @@ CertOwl.ready(async function () {
     var id = new URLSearchParams(location.search).get('id');
     try {
         var results = await Promise.all([
-            C.get('/dnsproviders'),
-            C.get('/dnsauthconfigs?page_size=100'),
+            C.get('/dns-providers'),
+            C.get('/dns-auth-configs?page_size=100'),
             C.get('/issuers'),
             C.get('/domains/' + encodeURIComponent(id))
         ]);

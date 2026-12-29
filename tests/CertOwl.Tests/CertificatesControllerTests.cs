@@ -109,28 +109,28 @@ public class CertificatesControllerTests : System.IDisposable
     [Fact]
     public async Task GET_List_Returns200()
     {
-        var response = await CreateClient().GetAsync("/v1/api/Certificates");
+        var response = await CreateClient().GetAsync("/v1/api/certificates");
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
     }
 
     [Fact]
     public async Task GET_List_WithDomainFilter_Returns200()
     {
-        var response = await CreateClient().GetAsync("/v1/api/Certificates?domain_id=1");
+        var response = await CreateClient().GetAsync("/v1/api/certificates?domain_id=1");
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
     }
 
     [Fact]
     public async Task GET_GetById_NotFound_Returns404()
     {
-        var response = await CreateClient().GetAsync("/v1/api/Certificates/99999");
+        var response = await CreateClient().GetAsync("/v1/api/certificates/99999");
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
     }
 
     [Fact]
     public async Task DELETE_NotFound_Returns404()
     {
-        var response = await CreateClient().DeleteAsync("/v1/api/Certificates/99999");
+        var response = await CreateClient().DeleteAsync("/v1/api/certificates/99999");
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
     }
 }

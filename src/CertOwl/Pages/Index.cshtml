@@ -58,7 +58,7 @@ CertOwl.ready(async function () {
 
     var tbody = document.getElementById('logRows');
     try {
-        var logs = (await C.get('/activitylogs?page_size=10')).data.items;
+        var logs = (await C.get('/activity-logs?page_size=10')).data.items;
         tbody.innerHTML = logs.length ? logs.map(function (l) {
             return '<tr><td>' + C.h(C.fmt(l.created_at)) + '</td><td>' + C.h(l.action_type) + '</td><td>'
                 + C.resultBadge(l.result) + '</td><td>' + C.h(l.error_message || '-') + '</td></tr>';

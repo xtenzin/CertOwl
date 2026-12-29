@@ -61,8 +61,8 @@ CertOwl.ready(function () {
     async function load() {
         try {
             var results = await Promise.all([
-                C.get('/dnsproviders'),
-                C.get('/dnsauthconfigs'),
+                C.get('/dns-providers'),
+                C.get('/dns-auth-configs'),
                 C.get('/domains?page=' + pg.page + '&page_size=' + pg.size),
                 C.get('/certificates')
             ]);

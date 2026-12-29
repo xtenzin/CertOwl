@@ -193,7 +193,7 @@ CertOwl.ready(function () {
         targetModal.show();
         try {
             var d = (await C.get('/domains/' + cert.domain_id)).data;
-            var all = (await C.get('/dnsauthconfigs')).data.items;
+            var all = (await C.get('/dns-auth-configs')).data.items;
             var bound = all.filter(function (c) { return c.id === d.dns_auth_config_id; })[0];
             var others = all.filter(function (c) { return c.id !== d.dns_auth_config_id; });
             var html = '';

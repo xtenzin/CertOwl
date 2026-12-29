@@ -12,9 +12,9 @@
 CertOwl.ready(async function () {
     var C = CertOwl;
     try {
-        DnsConfigForm.fill((await C.get('/dnsproviders')).data.items, null);
+        DnsConfigForm.fill((await C.get('/dns-providers')).data.items, null);
     } catch (err) { C.showAlert(document.getElementById('formError'), 'danger', C.t('dnsconfigs.create.loadProvidersFailed') + err.message); }
-    DnsConfigForm.bind(true, function (d) { return C.post('/dnsauthconfigs', d); });
+    DnsConfigForm.bind(true, function (d) { return C.post('/dns-auth-configs', d); });
 });
 </script>
 }

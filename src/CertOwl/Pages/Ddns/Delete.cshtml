@@ -25,7 +25,7 @@ CertOwl.ready(async function () {
     var button = document.getElementById('confirmDelete');
     try {
         var results = await Promise.all([
-            C.get('/dnsauthconfigs'),
+            C.get('/dns-auth-configs'),
             C.get('/ip-sources'),
             C.get('/ddns-records/' + encodeURIComponent(id))
         ]);

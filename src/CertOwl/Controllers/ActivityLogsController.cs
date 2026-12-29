@@ -9,7 +9,7 @@ using Microsoft.EntityFrameworkCore;
 namespace CertOwl.Controllers;
 
 [ApiController]
-[Route("v1/api/[controller]")]
+[Route("v1/api/activity-logs")]
 public class ActivityLogsController : ControllerBase
 {
     private readonly AppDbContext _db;
@@ -23,7 +23,7 @@ public class ActivityLogsController : ControllerBase
         _logger = logger;
     }
 
-    // GET /v1/api/ActivityLogs
+    // GET /v1/api/activity-logs
     [HttpGet]
     public async Task<IActionResult> List(
         [FromQuery] int? page = null,
@@ -55,7 +55,7 @@ public class ActivityLogsController : ControllerBase
         return Ok(new { code = "SUCCESS", message = "ok", data = new { items = items.Select(MapToResponse), total, page = paginate ? (int?)pageNo : null, page_size = paginate ? (int?)pageSize : null } });
     }
 
-    // GET /v1/api/ActivityLogs/{id}
+    // GET /v1/api/activity-logs/{id}
     [HttpGet("{id}")]
     public async Task<IActionResult> GetById(int id)
     {
@@ -65,7 +65,7 @@ public class ActivityLogsController : ControllerBase
         return Ok(new { code = "SUCCESS", message = "ok", data = MapToResponse(entity) });
     }
 
-    // POST /v1/api/ActivityLogs/cleanup (HI04-003): one pass of the retention policy on demand.
+    // POST /v1/api/activity-logs/cleanup (HI04-003): one pass of the retention policy on demand.
     // A retention of 0 deletes nothing and reports 0 (rule 42, CI15-003).
     [HttpPost("cleanup")]
     public async Task<IActionResult> Cleanup(CancellationToken ct)

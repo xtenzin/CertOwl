@@ -7,14 +7,14 @@ namespace CertOwl.Controllers;
 
 /// <summary>Dashboard statistics.</summary>
 [ApiController]
-[Route("v1/api/[controller]")]
+[Route("v1/api/dashboard")]
 public class DashboardController : ControllerBase
 {
     private readonly AppDbContext _db;
 
     public DashboardController(AppDbContext db) => _db = db;
 
-    // GET /v1/api/Dashboard
+    // GET /v1/api/dashboard
     [HttpGet]
     public async Task<IActionResult> Get()
     {

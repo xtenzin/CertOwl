@@ -217,7 +217,7 @@ public class SqliteBootstrapTests : System.IDisposable
         var client = new HttpClient { BaseAddress = new Uri($"http://localhost:{port}/") };
         client.DefaultRequestHeaders.Add("X-API-Key", "your-api-key-here");
 
-        var response = await client.GetAsync("/v1/api/DnsAuthConfigs");
+        var response = await client.GetAsync("/v1/api/dns-auth-configs");
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var body = await response.Content.ReadAsStringAsync();

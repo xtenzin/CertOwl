@@ -149,7 +149,7 @@ public class DomainsControllerTests : IDisposable
     {
         // First create a DNS auth config so domain creation has a valid reference
         var dnsJson = """{"provider_type":"HuaweiCloud","access_key_id":"AK123","access_key_secret":"SK456","region":"cn-north-4","name":"测试配置"}""";
-        var dnsResp = await CreateClient("your-api-key-here").PostAsync("/v1/api/DnsAuthConfigs", new StringContent(dnsJson, Encoding.UTF8, "application/json"));
+        var dnsResp = await CreateClient("your-api-key-here").PostAsync("/v1/api/dns-auth-configs", new StringContent(dnsJson, Encoding.UTF8, "application/json"));
         var dnsBody = await dnsResp.Content.ReadAsStringAsync();
         var dnsDoc = JsonDocument.Parse(dnsBody);
         var dnsData = dnsDoc.RootElement.GetProperty("data");
@@ -260,7 +260,7 @@ public class DomainsControllerTests : IDisposable
     private async Task<int> CreateIssuerTestDnsConfigAsync()
     {
         var dnsJson = """{"provider_type":"HuaweiCloud","access_key_id":"AK123","access_key_secret":"SK456","region":"cn-north-4","name":"签发方测试"}""";
-        var dnsResp = await CreateClient("your-api-key-here").PostAsync("/v1/api/DnsAuthConfigs", new StringContent(dnsJson, Encoding.UTF8, "application/json"));
+        var dnsResp = await CreateClient("your-api-key-here").PostAsync("/v1/api/dns-auth-configs", new StringContent(dnsJson, Encoding.UTF8, "application/json"));
         var dnsBody = await dnsResp.Content.ReadAsStringAsync();
         Assert.True(dnsResp.StatusCode == HttpStatusCode.OK || dnsResp.StatusCode == HttpStatusCode.Created, dnsBody);
         var dnsDoc = JsonDocument.Parse(dnsBody);
@@ -288,7 +288,7 @@ public class DomainsControllerTests : IDisposable
     {
         // First create a DNS auth config
         var dnsJson = """{"provider_type":"Aliyun","access_key_id":"AK999","access_key_secret":"SK999","name":"测试配置"}""";
-        var dnsResp = await CreateClient("your-api-key-here").PostAsync("/v1/api/DnsAuthConfigs", new StringContent(dnsJson, Encoding.UTF8, "application/json"));
+        var dnsResp = await CreateClient("your-api-key-here").PostAsync("/v1/api/dns-auth-configs", new StringContent(dnsJson, Encoding.UTF8, "application/json"));
         var dnsBody = await dnsResp.Content.ReadAsStringAsync();
         var dnsDoc = JsonDocument.Parse(dnsBody);
         var dnsData = dnsDoc.RootElement.GetProperty("data");
@@ -314,7 +314,7 @@ public class DomainsControllerTests : IDisposable
     {
         // First create a DNS auth config
         var dnsJson = """{"provider_type":"TencentCloud","access_key_id":"AK888","access_key_secret":"SK888","name":"测试配置"}""";
-        var dnsResp = await CreateClient("your-api-key-here").PostAsync("/v1/api/DnsAuthConfigs", new StringContent(dnsJson, Encoding.UTF8, "application/json"));
+        var dnsResp = await CreateClient("your-api-key-here").PostAsync("/v1/api/dns-auth-configs", new StringContent(dnsJson, Encoding.UTF8, "application/json"));
         var dnsBody = await dnsResp.Content.ReadAsStringAsync();
         var dnsDoc = JsonDocument.Parse(dnsBody);
         var dnsData = dnsDoc.RootElement.GetProperty("data");

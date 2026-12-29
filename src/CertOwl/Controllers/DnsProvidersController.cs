@@ -6,10 +6,10 @@ namespace CertOwl.Controllers;
 
 /// <summary>Supported DNS providers, offered for selection when creating/editing a DNS credential config.</summary>
 [ApiController]
-[Route("v1/api/[controller]")]
+[Route("v1/api/dns-providers")]
 public class DnsProvidersController : ControllerBase
 {
-    // GET /v1/api/DnsProviders
+    // GET /v1/api/dns-providers
     [HttpGet]
     public IActionResult List()
     {

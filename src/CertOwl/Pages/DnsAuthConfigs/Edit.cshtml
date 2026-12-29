@@ -14,7 +14,7 @@ CertOwl.ready(async function () {
     var C = CertOwl;
     var id = new URLSearchParams(location.search).get('id');
     try {
-        var results = await Promise.all([C.get('/dnsproviders'), C.get('/dnsauthconfigs/' + encodeURIComponent(id))]);
+        var results = await Promise.all([C.get('/dns-providers'), C.get('/dns-auth-configs/' + encodeURIComponent(id))]);
         DnsConfigForm.fill(results[0].data.items, results[1].data);
     } catch (err) {
         if (err.status === 404) { location.replace('/ui/DnsAuthConfigs'); return; }
@@ -22,7 +22,7 @@ CertOwl.ready(async function () {
         return;
     }
     // with an empty secret the API keeps the existing value
-    DnsConfigForm.bind(false, function (d) { return C.put('/dnsauthconfigs/' + encodeURIComponent(id), d); });
+    DnsConfigForm.bind(false, function (d) { return C.put('/dns-auth-configs/' + encodeURIComponent(id), d); });
 });
 </script>
 }

@@ -56,7 +56,7 @@ CertOwl.ready(async function () {
     var pg = { page: 1, size: C.pagerState('ActivityLogs'), total: 0 };
     async function load() {
         try {
-            var resp = await C.get('/activitylogs?page=' + pg.page + '&page_size=' + pg.size);
+            var resp = await C.get('/activity-logs?page=' + pg.page + '&page_size=' + pg.size);
             pg.total = resp.data.total;
             var logs = resp.data.items;
             tbody.innerHTML = logs.length ? logs.map(function (l) {
@@ -103,7 +103,7 @@ CertOwl.ready(async function () {
         errBox.innerHTML = ''; resultBox.innerHTML = '';
         await C.withBusy(this, C.t('logs.modal.cleaning'), async function () {
             try {
-                var d = (await C.post('/activitylogs/cleanup')).data;
+                var d = (await C.post('/activity-logs/cleanup')).data;
                 C.showAlert(resultBox, 'success', C.t('logs.modal.cleanupDone').replace('{count}', d.deleted_count));
                 load();
             } catch (err) { C.showAlert(errBox, 'danger', C.t('logs.modal.cleanupFailed') + err.message); }

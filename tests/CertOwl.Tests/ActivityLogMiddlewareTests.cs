@@ -116,7 +116,7 @@ public class ActivityLogMiddlewareTests : System.IDisposable
     [Fact]
     public async Task GET_ActivityLogsApi_Returns200()
     {
-        var response = await CreateClient().GetAsync("/v1/api/ActivityLogs");
+        var response = await CreateClient().GetAsync("/v1/api/activity-logs");
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
     }
 
@@ -187,7 +187,7 @@ public class ActivityLogMiddlewareTests : System.IDisposable
     [Fact]
     public async Task GET_ActivityLogsApi_Detailed_Returns200()
     {
-        var response = await CreateClient().GetAsync("/v1/api/ActivityLogs/1");
+        var response = await CreateClient().GetAsync("/v1/api/activity-logs/1");
         // The log entry may not exist (the test database starts empty); either 200 or 404 is reasonable
         Assert.True(response.StatusCode == HttpStatusCode.OK || response.StatusCode == HttpStatusCode.NotFound);
     }

@@ -9,7 +9,7 @@ using Microsoft.EntityFrameworkCore;
 namespace CertOwl.Controllers;
 
 [ApiController]
-[Route("v1/api/[controller]")]
+[Route("v1/api/dns-auth-configs")]
 public class DnsAuthConfigsController : ControllerBase
 {
     private readonly AppDbContext _db;
@@ -23,7 +23,7 @@ public class DnsAuthConfigsController : ControllerBase
         _secretCipher = secretCipher;
     }
 
-    // POST /v1/api/DnsAuthConfigs
+    // POST /v1/api/dns-auth-configs
     [HttpPost]
     public async Task<IActionResult> Create([FromBody] CreateOrUpdateDnsAuthConfigRequest dto)
     {
@@ -56,7 +56,7 @@ public class DnsAuthConfigsController : ControllerBase
         return CreatedAtAction(nameof(GetById), new { id = entity.Id }, new { code = "SUCCESS", message = "ok", data = MapToResponse(entity) });
     }
 
-    // PUT /v1/api/DnsAuthConfigs/{id}
+    // PUT /v1/api/dns-auth-configs/{id}
     [HttpPut("{id}")]
     public async Task<IActionResult> Update(int id, [FromBody] CreateOrUpdateDnsAuthConfigRequest dto)
     {
@@ -83,7 +83,7 @@ public class DnsAuthConfigsController : ControllerBase
         return Ok(new { code = "SUCCESS", message = "ok", data = MapToResponse(entity) });
     }
 
-    // GET /v1/api/DnsAuthConfigs
+    // GET /v1/api/dns-auth-configs
     [HttpGet]
     public async Task<IActionResult> List([FromQuery] int? page = null, [FromQuery] int? page_size = null)
     {
@@ -97,7 +97,7 @@ public class DnsAuthConfigsController : ControllerBase
         return Ok(new { code = "SUCCESS", message = "ok", data = new { items = items.Select(MapToResponse), total, page = paginate ? (int?)pageNo : null, page_size = paginate ? (int?)pageSize : null } });
     }
 
-    // GET /v1/api/DnsAuthConfigs/{id}
+    // GET /v1/api/dns-auth-configs/{id}
     [HttpGet("{id}")]
     public async Task<IActionResult> GetById(int id)
     {
@@ -107,7 +107,7 @@ public class DnsAuthConfigsController : ControllerBase
         return Ok(new { code = "SUCCESS", message = "ok", data = MapToResponse(entity) });
     }
 
-    // DELETE /v1/api/DnsAuthConfigs/{id}
+    // DELETE /v1/api/dns-auth-configs/{id}
     [HttpDelete("{id}")]
     public async Task<IActionResult> Delete(int id)
     {
@@ -126,7 +126,7 @@ public class DnsAuthConfigsController : ControllerBase
         return Ok(new { code = "SUCCESS", message = "ok", data = (object)null });
     }
 
-    // POST /v1/api/DnsAuthConfigs/{id}/test
+    // POST /v1/api/dns-auth-configs/{id}/test
     /// <summary>Tests the AK identity of the DNS credential config, returning the provider's call results step by step.</summary>
     [HttpPost("{id}/test")]
     public async Task<IActionResult> Test(int id, [FromServices] DnsCheckService checker)

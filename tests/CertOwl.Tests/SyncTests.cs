@@ -289,7 +289,7 @@ public class SyncTests
     }
 }
 
-/// <summary>Endpoint coverage for POST /v1/api/Certificates/{id}/sync with a fake SCM client.</summary>
+/// <summary>Endpoint coverage for POST /v1/api/certificates/{id}/sync with a fake SCM client.</summary>
 public class CertificateSyncEndpointTests : IDisposable
 {
     private readonly TestSqliteDatabase _sqlite = new();
@@ -387,7 +387,7 @@ public class CertificateSyncEndpointTests : IDisposable
     {
         using var client = new HttpClient { BaseAddress = new Uri(_baseUrl) };
         client.DefaultRequestHeaders.Add("X-API-Key", "sync-test-key");
-        var resp = await client.PostAsync("/v1/api/Certificates/1/sync", new StringContent(""));
+        var resp = await client.PostAsync("/v1/api/certificates/1/sync", new StringContent(""));
         Assert.Equal(System.Net.HttpStatusCode.OK, resp.StatusCode);
         using var doc = JsonDocument.Parse(await resp.Content.ReadAsStringAsync());
         Assert.Equal("SUCCESS", doc.RootElement.GetProperty("code").GetString());
@@ -422,7 +422,7 @@ public class CertificateSyncEndpointTests : IDisposable
         using var client = NewClient();
         // a duplicated id collapses: two configs in, two reports out
         var body = new StringContent("{\"dns_config_ids\":[" + ids[0] + "," + ids[1] + "," + ids[0] + "]}", System.Text.Encoding.UTF8, "application/json");
-        var resp = await client.PostAsync("/v1/api/Certificates/1/sync", body);
+        var resp = await client.PostAsync("/v1/api/certificates/1/sync", body);
         Assert.Equal(System.Net.HttpStatusCode.OK, resp.StatusCode);
         using var doc = JsonDocument.Parse(await resp.Content.ReadAsStringAsync());
         var data = doc.RootElement.GetProperty("data");
@@ -438,7 +438,7 @@ public class CertificateSyncEndpointTests : IDisposable
     {
         using var client = NewClient();
         var body = new StringContent("{\"dns_config_ids\":[999]}", System.Text.Encoding.UTF8, "application/json");
-        var resp = await client.PostAsync("/v1/api/Certificates/1/sync", body);
+        var resp = await client.PostAsync("/v1/api/certificates/1/sync", body);
         Assert.Equal(System.Net.HttpStatusCode.BadRequest, resp.StatusCode);
         using var doc = JsonDocument.Parse(await resp.Content.ReadAsStringAsync());
         Assert.Contains("DNS_CONFIG_NOT_FOUND", doc.RootElement.GetProperty("message").GetString());
@@ -449,7 +449,7 @@ public class CertificateSyncEndpointTests : IDisposable
     {
         using var client = NewClient();
         var body = new StringContent("{\"dns_config_ids\":[]}", System.Text.Encoding.UTF8, "application/json");
-        var resp = await client.PostAsync("/v1/api/Certificates/1/sync", body);
+        var resp = await client.PostAsync("/v1/api/certificates/1/sync", body);
         Assert.Equal(System.Net.HttpStatusCode.OK, resp.StatusCode);
         using var doc = JsonDocument.Parse(await resp.Content.ReadAsStringAsync());
         var data = doc.RootElement.GetProperty("data");

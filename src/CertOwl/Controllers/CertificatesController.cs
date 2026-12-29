@@ -9,7 +9,7 @@ using Microsoft.EntityFrameworkCore;
 namespace CertOwl.Controllers;
 
 [ApiController]
-[Route("v1/api/[controller]")]
+[Route("v1/api/certificates")]
 public class CertificatesController : ControllerBase
 {
     private readonly AppDbContext _db;
@@ -29,7 +29,7 @@ public class CertificatesController : ControllerBase
         _secretCipher = secretCipher;
     }
 
-    // GET /v1/api/Certificates
+    // GET /v1/api/certificates
     [HttpGet]
     public async Task<IActionResult> List(
         [FromQuery] int? page = null,
@@ -52,7 +52,7 @@ public class CertificatesController : ControllerBase
         return Ok(new { code = "SUCCESS", message = "ok", data = new { items = items.Select(MapToResponse), total, page = paginate ? (int?)pageNo : null, page_size = paginate ? (int?)pageSize : null } });
     }
 
-    // GET /v1/api/Certificates/{id}
+    // GET /v1/api/certificates/{id}
     [HttpGet("{id}")]
     public async Task<IActionResult> GetById(int id)
     {
@@ -62,7 +62,7 @@ public class CertificatesController : ControllerBase
         return Ok(new { code = "SUCCESS", message = "ok", data = MapToResponse(entity) });
     }
 
-    // DELETE /v1/api/Certificates/{id}
+    // DELETE /v1/api/certificates/{id}
     [HttpDelete("{id}")]
     public async Task<IActionResult> Delete(int id)
     {
@@ -75,7 +75,7 @@ public class CertificatesController : ControllerBase
         return Ok(new { code = "SUCCESS", message = "ok", data = (object)null });
     }
 
-    // POST /v1/api/Certificates/{id}/renew
+    // POST /v1/api/certificates/{id}/renew
     [HttpPost("{id}/renew")]
     public async Task<IActionResult> Renew(int id)
     {
@@ -90,7 +90,7 @@ public class CertificatesController : ControllerBase
             return Ok(new { code = "FAILURE", message = result.Message, data = new { certificateId = id, result = "failure", message = result.Message } });
     }
 
-    // POST /v1/api/Certificates/{id}/sync
+    // POST /v1/api/certificates/{id}/sync
     /// <summary>Syncs the certificate to the cloud hosting of the selected DNS credential configs
     /// (default: the domain's bound one); with several configs each is synced in turn and the
     /// per-config step reports are returned as a list.</summary>
@@ -109,7 +109,7 @@ public class CertificatesController : ControllerBase
         return Ok(new { code = "SUCCESS", message = "ok", data = DnsCheckReportResponse.FromMany(reports) });
     }
 
-    // POST /v1/api/Certificates/{id}/cdn-update
+    // POST /v1/api/certificates/{id}/cdn-update
     /// <summary>Ensures hosting, then binds the certificate to matched CDN accelerated domains of
     /// the selected DNS credential configs (default: the domain's bound one); with several configs
     /// each is processed in turn and the per-config step reports are returned as a list.</summary>
@@ -155,7 +155,7 @@ public class CertificatesController : ControllerBase
         return (cert, domain, configs, null);
     }
 
-    // GET /v1/api/Certificates/{id}/download
+    // GET /v1/api/certificates/{id}/download
     /// <summary>Downloads the ZIP: fullchain.pem, key.pem, ssl.conf.</summary>
     [HttpGet("{id}/download")]
     public async Task<IActionResult> Download(int id)

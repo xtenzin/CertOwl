@@ -10,7 +10,7 @@ using Microsoft.EntityFrameworkCore;
 namespace CertOwl.Controllers;
 
 [ApiController]
-[Route("v1/api/[controller]")]
+[Route("v1/api/domains")]
 public class DomainsController : ControllerBase
 {
     private readonly AppDbContext _db;

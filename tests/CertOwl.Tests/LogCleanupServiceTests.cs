@@ -73,7 +73,7 @@ public class LogCleanupServiceTests : IDisposable
     {
         using var client = new HttpClient { BaseAddress = new Uri(_baseUrl) };
         client.DefaultRequestHeaders.Add("X-API-Key", "your-api-key-here");
-        var response = await client.PostAsync("/v1/api/ActivityLogs/cleanup", null);
+        var response = await client.PostAsync("/v1/api/activity-logs/cleanup", null);
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var root = JsonDocument.Parse(await response.Content.ReadAsStringAsync()).RootElement;
         return root.GetProperty("data").GetProperty("deleted_count").GetInt32();

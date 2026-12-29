@@ -82,7 +82,7 @@ public class ApiKeyAuthenticationMiddlewareTests : IDisposable
     [Fact]
     public async Task ValidApiKey_PassesRequest()
     {
-        var request = new HttpRequestMessage(HttpMethod.Get, "/v1/api/Certificates");
+        var request = new HttpRequestMessage(HttpMethod.Get, "/v1/api/certificates");
         request.Headers.Add("X-API-Key", "valid-key");
         var response = await _client.SendAsync(request);
         Assert.NotEqual(401, (int)response.StatusCode);
@@ -91,7 +91,7 @@ public class ApiKeyAuthenticationMiddlewareTests : IDisposable
     [Fact]
     public async Task InvalidApiKey_Returns401()
     {
-        var request = new HttpRequestMessage(HttpMethod.Get, "/v1/api/Certificates");
+        var request = new HttpRequestMessage(HttpMethod.Get, "/v1/api/certificates");
         request.Headers.Add("X-API-Key", "invalid-key");
         var response = await _client.SendAsync(request);
         Assert.Equal(401, (int)response.StatusCode);
@@ -104,15 +104,15 @@ public class ApiKeyAuthenticationMiddlewareTests : IDisposable
     [Fact]
     public async Task MissingApiKey_Returns401()
     {
-        var request = new HttpRequestMessage(HttpMethod.Get, "/v1/api/Certificates");
+        var request = new HttpRequestMessage(HttpMethod.Get, "/v1/api/certificates");
         var response = await _client.SendAsync(request);
         Assert.Equal(401, (int)response.StatusCode);
     }
 
     // Regression: UsePathBase("/ui") strips the /ui prefix before routing, so adding a /ui prefix must not bypass authentication
     [Theory]
-    [InlineData("/ui/v1/api/Certificates")]
-    [InlineData("/UI/v1/api/Certificates")]
+    [InlineData("/ui/v1/api/certificates")]
+    [InlineData("/UI/v1/api/certificates")]
     [InlineData("/V1/API/Certificates")]
     public async Task PrefixedOrCasedApiPath_WithoutKey_Returns401(string path)
     {
@@ -133,7 +133,7 @@ public class ApiKeyAuthenticationMiddlewareTests : IDisposable
     [Fact]
     public async Task ValidBearerToken_PassesRequest()
     {
-        var request = new HttpRequestMessage(HttpMethod.Get, "/v1/api/Certificates");
+        var request = new HttpRequestMessage(HttpMethod.Get, "/v1/api/certificates");
         request.Headers.Add("Authorization", "Bearer valid-key");
         var response = await _client.SendAsync(request);
         Assert.NotEqual(401, (int)response.StatusCode);

@@ -107,7 +107,7 @@ public class CertificateServiceTests : System.IDisposable
     [Fact]
     public async Task POST_Renew_CertificateNotFound_Returns404()
     {
-        var response = await CreateClient().PostAsync("/v1/api/Certificates/99999/renew", null);
+        var response = await CreateClient().PostAsync("/v1/api/certificates/99999/renew", null);
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
     }
 
@@ -115,7 +115,7 @@ public class CertificateServiceTests : System.IDisposable
     public async Task POST_Renew_NoCertInDb_Returns404()
     {
         // The test database is empty; renewing a nonexistent certificate returns 404
-        var response = await CreateClient().PostAsync("/v1/api/Certificates/1/renew", null);
+        var response = await CreateClient().PostAsync("/v1/api/certificates/1/renew", null);
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
     }
 }
