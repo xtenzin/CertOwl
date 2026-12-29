@@ -1,0 +1,46 @@
+@page
+@{ ViewData["PageId"] = "webhooks.delete"; }
+
+<h2 data-i18n="webhooks.delete.title"></h2>
+
+<div id="deleteError"></div>
+
+<table class="table table-sm">
+    <tr><td data-i18n="webhooks.delete.colName"></td><td id="hookName">-</td></tr>
+    <tr><td data-i18n="webhooks.delete.colUrl"></td><td id="hookUrl">-</td></tr>
+    <tr><td data-i18n="webhooks.delete.colEnabled"></td><td id="hookEnabled">-</td></tr>
+</table>
+
+<p data-i18n="webhooks.delete.confirm"></p>
+<button type="button" class="btn btn-danger" id="confirmDelete" disabled data-i18n="webhooks.delete.confirmBtn"></button>
+<a href="/ui/Webhooks" class="btn btn-secondary" data-i18n="webhooks.delete.cancel"></a>
+
+@section Scripts {
+<script>
+CertOwl.ready(async function () {
+    var C = CertOwl;
+    var id = new URLSearchParams(location.search).get('id');
+    var errorBox = document.getElementById('deleteError');
+    var button = document.getElementById('confirmDelete');
+    try {
+        var k = (await C.get('/webhook-configs/' + encodeURIComponent(id))).data;
+        document.getElementById('hookName').textContent = k.name || '-';
+        document.getElementById('hookUrl').textContent = k.url || '-';
+        document.getElementById('hookEnabled').textContent = k.enabled ? C.t('webhooks.index.enabled') : C.t('webhooks.index.disabled');
+        button.disabled = false;
+    } catch (err) {
+        if (err.status === 404) { location.replace('/ui/Webhooks'); return; }
+        C.showAlert(errorBox, 'danger', C.t('webhooks.delete.loadFailed') + err.message);
+        return;
+    }
+    button.addEventListener('click', async function () {
+        await C.withBusy(button, C.t('webhooks.delete.deleting'), async function () {
+            try {
+                await C.del('/webhook-configs/' + encodeURIComponent(id));
+                location.href = '/ui/Webhooks';
+            } catch (err) { C.showAlert(errorBox, 'danger', C.t('webhooks.delete.deleteFailed') + err.message); }
+        });
+    });
+});
+</script>
+}

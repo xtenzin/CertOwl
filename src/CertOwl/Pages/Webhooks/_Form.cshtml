@@ -1,0 +1,81 @@
+@* Webhook configuration form shared by the Create and Edit pages. The event list is a set of
+   checkboxes: none checked means "subscribe to every event" (rule 43). *@
+<div id="formError"></div>
+<form id="webhookForm" novalidate>
+    <div class="mb-3">
+        <label for="Name" class="form-label" data-i18n="webhooks.form.name"></label>
+        <input id="Name" class="form-control" placeholder="" data-i18n-placeholder="webhooks.form.namePlaceholder" />
+    </div>
+    <div class="mb-3">
+        <label for="Url" class="form-label" data-i18n="webhooks.form.url"></label>
+        <input id="Url" class="form-control" placeholder="" data-i18n-placeholder="webhooks.form.urlPlaceholder" />
+    </div>
+    <div class="mb-3">
+        <label class="form-label" data-i18n="webhooks.form.events"></label>
+        <div class="d-flex flex-wrap gap-3">
+            <div class="form-check"><input class="form-check-input" type="checkbox" id="EvCertExpiring" value="CERT_EXPIRING" /><label class="form-check-label" for="EvCertExpiring" data-i18n="webhooks.event.CERT_EXPIRING"></label></div>
+            <div class="form-check"><input class="form-check-input" type="checkbox" id="EvCertIssued" value="CERT_ISSUED" /><label class="form-check-label" for="EvCertIssued" data-i18n="webhooks.event.CERT_ISSUED"></label></div>
+            <div class="form-check"><input class="form-check-input" type="checkbox" id="EvCertIssueFailed" value="CERT_ISSUE_FAILED" /><label class="form-check-label" for="EvCertIssueFailed" data-i18n="webhooks.event.CERT_ISSUE_FAILED"></label></div>
+            <div class="form-check"><input class="form-check-input" type="checkbox" id="EvCertRenewed" value="CERT_RENEWED" /><label class="form-check-label" for="EvCertRenewed" data-i18n="webhooks.event.CERT_RENEWED"></label></div>
+            <div class="form-check"><input class="form-check-input" type="checkbox" id="EvCertRenewFailed" value="CERT_RENEW_FAILED" /><label class="form-check-label" for="EvCertRenewFailed" data-i18n="webhooks.event.CERT_RENEW_FAILED"></label></div>
+            <div class="form-check"><input class="form-check-input" type="checkbox" id="EvDdnsUpdated" value="DDNS_UPDATED" /><label class="form-check-label" for="EvDdnsUpdated" data-i18n="webhooks.event.DDNS_UPDATED"></label></div>
+            <div class="form-check"><input class="form-check-input" type="checkbox" id="EvDdnsUpdateFailed" value="DDNS_UPDATE_FAILED" /><label class="form-check-label" for="EvDdnsUpdateFailed" data-i18n="webhooks.event.DDNS_UPDATE_FAILED"></label></div>
+            <div class="form-check"><input class="form-check-input" type="checkbox" id="EvIpSourceFetchFailed" value="IP_SOURCE_FETCH_FAILED" /><label class="form-check-label" for="EvIpSourceFetchFailed" data-i18n="webhooks.event.IP_SOURCE_FETCH_FAILED"></label></div>
+        </div>
+        <div class="form-text" data-i18n="webhooks.form.eventsHint"></div>
+    </div>
+    <div class="mb-3">
+        <label for="Secret" class="form-label" data-i18n="webhooks.form.secret"></label>
+        <input id="Secret" type="password" class="form-control" autocomplete="new-password" placeholder="" data-i18n-placeholder="webhooks.form.secretPlaceholderCreate" />
+    </div>
+    <div class="form-check mb-3">
+        <input id="Enabled" class="form-check-input" type="checkbox" checked />
+        <label class="form-check-label" for="Enabled" data-i18n="webhooks.form.enabled"></label>
+    </div>
+    <button type="submit" class="btn btn-primary" data-i18n="webhooks.form.save"></button>
+    <a href="/ui/Webhooks" class="btn btn-secondary" data-i18n="webhooks.form.cancel"></a>
+</form>
+<script>
+window.WebhookForm = {
+    fill: function (k) {
+        if (!k) return;
+        document.getElementById('Name').value = k.name || '';
+        document.getElementById('Url').value = k.url || '';
+        var events = k.events || [];
+        document.querySelectorAll('#webhookForm input[type="checkbox"][value]').forEach(function (box) {
+            box.checked = events.indexOf(box.value) >= 0;
+        });
+        // The API returns the decrypted secret so the current value can be inspected (CI15-008).
+        document.getElementById('Secret').value = k.secret || '';
+        document.getElementById('Enabled').checked = !!k.enabled;
+    },
+    read: function () {
+        var events = [];
+        document.querySelectorAll('#webhookForm input[type="checkbox"][value]').forEach(function (box) {
+            if (box.checked) events.push(box.value);
+        });
+        return {
+            name: document.getElementById('Name').value.trim(),
+            url: document.getElementById('Url').value.trim(),
+            events: events,
+            secret: document.getElementById('Secret').value,
+            enabled: document.getElementById('Enabled').checked
+        };
+    },
+    bind: function (save) {
+        var form = document.getElementById('webhookForm');
+        var errorBox = document.getElementById('formError');
+        form.addEventListener('submit', async function (e) {
+            e.preventDefault();
+            var d = WebhookForm.read();
+            if (!d.name || !d.url) { CertOwl.showAlert(errorBox, 'danger', CertOwl.t('webhooks.form.validateRequired')); return; }
+            await CertOwl.withBusy(form.querySelector('button[type="submit"]'), CertOwl.t('webhooks.form.saving'), async function () {
+                try {
+                    await save(d);
+                    location.href = '/ui/Webhooks';
+                } catch (err) { CertOwl.showAlert(errorBox, 'danger', CertOwl.t('webhooks.form.saveFailed') + err.message); }
+            });
+        });
+    }
+};
+</script>

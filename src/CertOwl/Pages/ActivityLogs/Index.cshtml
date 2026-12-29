@@ -2,7 +2,10 @@
 @{ ViewData["PageId"] = "logs"; }
 
 
-<h2 data-i18n="logs.title"></h2>
+<div class="d-flex align-items-center gap-2 mb-3">
+    <h2 data-i18n="logs.title" class="mb-0"></h2>
+    <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-toggle="modal" data-bs-target="#retentionModal" data-i18n="logs.settings"></button>
+</div>
 
 <table class="table table-sm table-striped">
     <thead>
@@ -18,6 +21,31 @@
     <tbody id="logRows"><tr><td colspan="6" class="text-muted" data-i18n="logs.loading"></td></tr></tbody>
 </table>
 <div id="pager"></div>
+
+<div class="modal fade" id="retentionModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" data-i18n="logs.settings"></h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="" data-i18n-aria-label="logs.modal.close"></button>
+            </div>
+            <div class="modal-body">
+                <div id="retentionError"></div>
+                <div class="mb-3">
+                    <label for="RetentionDays" class="form-label" data-i18n="logs.modal.retention"></label>
+                    <input id="RetentionDays" type="number" min="0" class="form-control" />
+                    <div class="form-text" data-i18n="logs.modal.retentionHint"></div>
+                </div>
+                <div id="retentionResult"></div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal" data-i18n="logs.modal.close"></button>
+                <button type="button" class="btn btn-outline-danger" id="cleanupBtn" data-i18n="logs.modal.cleanup"></button>
+                <button type="button" class="btn btn-primary" id="saveRetentionBtn" data-i18n="logs.modal.save"></button>
+            </div>
+        </div>
+    </div>
+</div>
 
 @section Scripts {
 <script>
@@ -41,6 +69,46 @@ CertOwl.ready(async function () {
         C.pager(pagerBox, 'ActivityLogs', pg, function (p, s) { pg.page = p; pg.size = s; load(); });
     }
     load();
+
+    // Retention & cleanup modal (rules 40-42): PUT replaces the whole settings object, so the
+    // thresholds fetched together with the retention value are sent back unchanged; validation
+    // lives on the server, whose localized message is shown as-is.
+    var settingsCache = null;
+    var retentionModal = new bootstrap.Modal(document.getElementById('retentionModal'));
+    document.getElementById('retentionModal').addEventListener('shown.bs.modal', async function () {
+        var errBox = document.getElementById('retentionError');
+        errBox.innerHTML = '';
+        document.getElementById('retentionResult').innerHTML = '';
+        try {
+            settingsCache = (await C.get('/settings')).data;
+            document.getElementById('RetentionDays').value = settingsCache.log_retention_days;
+        } catch (err) { C.showAlert(errBox, 'danger', C.t('logs.modal.loadFailed') + err.message); }
+    });
+    document.getElementById('saveRetentionBtn').addEventListener('click', async function () {
+        if (!settingsCache) return;
+        var errBox = document.getElementById('retentionError');
+        var resultBox = document.getElementById('retentionResult');
+        errBox.innerHTML = ''; resultBox.innerHTML = '';
+        var days = parseInt(document.getElementById('RetentionDays').value, 10);
+        await C.withBusy(this, C.t('logs.modal.saving'), async function () {
+            try {
+                await C.put('/settings', { log_retention_days: days, cert_expiring_thresholds: settingsCache.cert_expiring_thresholds });
+                C.showAlert(resultBox, 'success', C.t('logs.modal.saved'));
+            } catch (err) { C.showAlert(errBox, 'danger', C.t('logs.modal.saveFailed') + err.message); }
+        });
+    });
+    document.getElementById('cleanupBtn').addEventListener('click', async function () {
+        var errBox = document.getElementById('retentionError');
+        var resultBox = document.getElementById('retentionResult');
+        errBox.innerHTML = ''; resultBox.innerHTML = '';
+        await C.withBusy(this, C.t('logs.modal.cleaning'), async function () {
+            try {
+                var d = (await C.post('/activitylogs/cleanup')).data;
+                C.showAlert(resultBox, 'success', C.t('logs.modal.cleanupDone').replace('{count}', d.deleted_count));
+                load();
+            } catch (err) { C.showAlert(errBox, 'danger', C.t('logs.modal.cleanupFailed') + err.message); }
+        });
+    });
 });
 </script>
 }

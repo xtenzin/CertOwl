@@ -1,0 +1,96 @@
+@page
+@{ ViewData["PageId"] = "webhooks"; }
+
+<h2 data-i18n="webhooks.index.title"></h2>
+
+<div class="card mb-3">
+    <div class="card-body">
+        <h6 class="card-title" data-i18n="webhooks.settings.title"></h6>
+        <div id="settingsError"></div>
+        <div class="row g-2 align-items-end">
+            <div class="col-auto">
+                <label for="Th1" class="form-label mb-1" data-i18n="webhooks.settings.thresholds"></label>
+                <input id="Th1" type="number" min="1" class="form-control form-control-sm" style="width: 6rem;" />
+            </div>
+            <div class="col-auto"><input id="Th2" type="number" min="1" class="form-control form-control-sm" style="width: 6rem;" aria-label="tier 2" /></div>
+            <div class="col-auto"><input id="Th3" type="number" min="1" class="form-control form-control-sm" style="width: 6rem;" aria-label="tier 3" /></div>
+            <div class="col-auto">
+                <button type="button" class="btn btn-sm btn-primary" id="saveSettingsBtn" data-i18n="webhooks.settings.save"></button>
+            </div>
+        </div>
+        <div class="form-text" data-i18n="webhooks.settings.thresholdHint"></div>
+        <div id="settingsResult"></div>
+    </div>
+</div>
+
+<p><a href="/ui/Webhooks/Create" class="btn btn-primary" data-i18n="webhooks.index.create"></a></p>
+
+<table class="table table-striped">
+    <thead>
+        <tr>
+            <th data-i18n="webhooks.index.colName"></th>
+            <th data-i18n="webhooks.index.colUrl"></th>
+            <th data-i18n="webhooks.index.colEvents"></th>
+            <th data-i18n="webhooks.index.colEnabled"></th>
+            <th data-i18n="webhooks.index.colUpdated"></th>
+            <th data-i18n="webhooks.index.colActions"></th>
+        </tr>
+    </thead>
+    <tbody id="hookRows"><tr><td colspan="6" class="text-muted" data-i18n="webhooks.index.loading"></td></tr></tbody>
+</table>
+
+@section Scripts {
+<script>
+CertOwl.ready(async function () {
+    var C = CertOwl;
+    var tbody = document.getElementById('hookRows');
+
+    // Expiring-notification tiers (CI15-005): three strictly descending day counts. PUT
+    // replaces the whole settings object, so the retention value is sent back unchanged.
+    var settings = null;
+    function th(id) { return document.getElementById(id); }
+    async function loadSettings() {
+        try {
+            settings = (await C.get('/settings')).data;
+            var tiers = settings.cert_expiring_thresholds || [30, 14, 7];
+            th('Th1').value = tiers[0]; th('Th2').value = tiers[1]; th('Th3').value = tiers[2];
+        } catch (err) { C.showAlert(document.getElementById('settingsError'), 'danger', C.t('webhooks.settings.loadFailed') + err.message); }
+    }
+    document.getElementById('saveSettingsBtn').addEventListener('click', async function () {
+        if (!settings) return;
+        var errBox = document.getElementById('settingsError');
+        var resultBox = document.getElementById('settingsResult');
+        errBox.innerHTML = ''; resultBox.innerHTML = '';
+        var tiers = [parseInt(th('Th1').value, 10), parseInt(th('Th2').value, 10), parseInt(th('Th3').value, 10)];
+        await C.withBusy(this, C.t('webhooks.settings.saving'), async function () {
+            try {
+                await C.put('/settings', { log_retention_days: settings.log_retention_days, cert_expiring_thresholds: tiers });
+                C.showAlert(resultBox, 'success', C.t('webhooks.settings.saved'));
+            } catch (err) { C.showAlert(errBox, 'danger', C.t('webhooks.settings.saveFailed') + err.message); }
+        });
+    });
+    loadSettings();
+
+    // The configuration list stays small, so it is fetched whole (the API paginates on demand).
+    function eventLabels(events) {
+        if (!events || !events.length) return '<span class="badge bg-info text-dark">' + C.h(C.t('webhooks.index.allEvents')) + '</span>';
+        return events.map(function (e) { return '<span class="badge bg-secondary">' + C.h(C.t('webhooks.event.' + e)) + '</span>'; }).join(' ');
+    }
+    async function load() {
+        try {
+            var rows = (await C.get('/webhook-configs')).data.items;
+            tbody.innerHTML = rows.length ? rows.map(function (k) {
+                return '<tr><td>' + C.h(k.name) + '</td><td>' + C.h(k.url) + '</td><td>' + eventLabels(k.events) + '</td><td>'
+                    + (k.enabled ? '<span class="badge bg-success">' + C.h(C.t('webhooks.index.enabled')) + '</span>'
+                                 : '<span class="badge bg-secondary">' + C.h(C.t('webhooks.index.disabled')) + '</span>') + '</td><td>'
+                    + C.h(C.fmt(k.updated_at)) + '</td><td>'
+                    + '<a href="/ui/Webhooks/Edit?id=' + k.id + '" class="btn btn-sm btn-outline-primary">' + C.t('webhooks.index.edit') + '</a> '
+                    + '<a href="/ui/Webhooks/Delete?id=' + k.id + '" class="btn btn-sm btn-outline-danger">' + C.t('webhooks.index.delete') + '</a>'
+                    + '</td></tr>';
+            }).join('') : '<tr><td colspan="6" class="text-muted">' + C.t('webhooks.index.empty') + '</td></tr>';
+        } catch (err) { C.tableError(tbody, 6, err); }
+    }
+    load();
+});
+</script>
+}

@@ -1,0 +1,28 @@
+@page
+@{
+    ViewData["PageId"] = "webhooks.edit";
+}
+
+<h2 data-i18n="webhooks.edit.title"></h2>
+
+<partial name="_Form" />
+
+@section Scripts {
+<script>
+CertOwl.ready(async function () {
+    var C = CertOwl;
+    var id = new URLSearchParams(location.search).get('id');
+    try {
+        var k = (await C.get('/webhook-configs/' + encodeURIComponent(id))).data;
+        WebhookForm.fill(k);
+        // On edit an empty secret keeps the current one, so the placeholder says so (CI15-008).
+        document.getElementById('Secret').setAttribute('placeholder', C.t('webhooks.form.secretPlaceholderEdit'));
+    } catch (err) {
+        if (err.status === 404) { location.replace('/ui/Webhooks'); return; }
+        C.showAlert(document.getElementById('formError'), 'danger', C.t('webhooks.edit.loadFailed') + err.message);
+        return;
+    }
+    WebhookForm.bind(function (d) { return C.put('/webhook-configs/' + encodeURIComponent(id), d); });
+});
+</script>
+}
