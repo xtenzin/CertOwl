@@ -12,14 +12,16 @@ public class CertificateService
     private readonly IssuanceService _issuanceService;
     private readonly CertificateSyncService _sync;
     private readonly ISecretCipher _secretCipher;
+    private readonly IWebhookNotifier _webhook;
     private readonly ILogger<CertificateService> _logger;
 
-    public CertificateService(AppDbContext db, IssuanceService issuanceService, CertificateSyncService sync, ISecretCipher secretCipher, ILogger<CertificateService> logger)
+    public CertificateService(AppDbContext db, IssuanceService issuanceService, CertificateSyncService sync, ISecretCipher secretCipher, IWebhookNotifier webhook, ILogger<CertificateService> logger)
     {
         _db = db;
         _issuanceService = issuanceService;
         _sync = sync;
         _secretCipher = secretCipher;
+        _webhook = webhook;
         _logger = logger;
     }
 
@@ -75,12 +77,17 @@ public class CertificateService
             domain.Status = "Issued";
             domain.UpdatedAt = DateTime.UtcNow;
             await _db.SaveChangesAsync();
+
+            // Rule 43: the issuance outcome is a webhook event; emission never blocks this flow.
+            _webhook.NotifyCertIssued(domain.Id, domain.Name);
         }
         else
         {
             domain.Status = "Pending";
             domain.UpdatedAt = DateTime.UtcNow;
             await _db.SaveChangesAsync();
+
+            _webhook.NotifyCertIssueFailed(domain.Id, domain.Name, result.Message);
         }
 
         return result;
@@ -125,7 +132,15 @@ public class CertificateService
 
             domain.Status = "Issued";
             domain.UpdatedAt = DateTime.UtcNow;
+
+            // CI15-004: a successful renewal re-arms the expiring-tier notices — the new expiry
+            // date is evaluated fresh by the next daily scan.
+            await _db.AppSettings
+                .Where(s => s.Key == SettingKeys.CertExpiringNotifiedPrefix + cert.Id)
+                .ExecuteDeleteAsync(ct);
             await _db.SaveChangesAsync();
+
+            _webhook.NotifyCertRenewed(domain.Id, domain.Name);
 
             await AutoSyncHostingAsync(cert, domain, dnsConfig, ct);
         }
@@ -134,6 +149,8 @@ public class CertificateService
             cert.Status = "RenewFailed";
             cert.UpdatedAt = DateTime.UtcNow;
             await _db.SaveChangesAsync();
+
+            _webhook.NotifyCertRenewFailed(domain.Id, domain.Name, result.Message);
         }
 
         return result;

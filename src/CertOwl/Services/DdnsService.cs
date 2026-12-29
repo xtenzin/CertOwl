@@ -78,6 +78,7 @@ public class DdnsService
     private readonly IpSourceService _ipSourceService;
     private readonly IPlatformRegistry _registry;
     private readonly ISecretCipher _secretCipher;
+    private readonly IWebhookNotifier _webhook;
     private readonly ILogger<DdnsService> _logger;
 
     /// <summary>Constructor.</summary>
@@ -85,13 +86,15 @@ public class DdnsService
     /// <param name="ipSourceService">Fetches and parses the current public IP.</param>
     /// <param name="registry">Platform registry; resolves the record operator by provider type.</param>
     /// <param name="secretCipher">Decrypts the DNS credential secret at call time.</param>
+    /// <param name="webhook">Emits the DDNS outcome events (rule 43).</param>
     /// <param name="logger">Logger.</param>
-    public DdnsService(AppDbContext db, IpSourceService ipSourceService, IPlatformRegistry registry, ISecretCipher secretCipher, ILogger<DdnsService> logger)
+    public DdnsService(AppDbContext db, IpSourceService ipSourceService, IPlatformRegistry registry, ISecretCipher secretCipher, IWebhookNotifier webhook, ILogger<DdnsService> logger)
     {
         _db = db;
         _ipSourceService = ipSourceService;
         _registry = registry;
         _secretCipher = secretCipher;
+        _webhook = webhook;
         _logger = logger;
     }
 
@@ -165,6 +168,13 @@ public class DdnsService
             });
         }
         await _db.SaveChangesAsync(ct);
+
+        // Rule 43: only real cloud events are pushed — a record written to the cloud or a failed
+        // run; a skipped or unchanged run is not an event, keeping the same boundary as rule 35.
+        if (run.Kind is RunKind.Created or RunKind.Updated or RunKind.Overwritten)
+            _webhook.NotifyDdnsUpdated(record.Id, record.Domain, run.Ip);
+        else if (run.Kind == RunKind.Failed)
+            _webhook.NotifyDdnsUpdateFailed(record.Id, record.Domain, run.Ip);
 
         _logger.LogInformation("DDNS {Action} run for {Domain}: {Outcome}", actionType, record.Domain, run.Kind);
         return new DdnsOperationResult(record.Domain, record.Id, actionType, run.Success ? DdnsUpdateResult.Success : DdnsUpdateResult.Failed, run.ErrorMessage);

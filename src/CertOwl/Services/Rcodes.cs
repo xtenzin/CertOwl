@@ -71,6 +71,15 @@ public static class Rcodes
 
     /// <summary>400: the DNS auth config is still referenced by domains or DDNS records; handle those references first.</summary>
     public const string DnsConfigInUse = "DNS_CONFIG_IN_USE";
+
+    /// <summary>404: the webhook config entity does not exist.</summary>
+    public const string WebhookConfigNotFound = "WEBHOOK_CONFIG_NOT_FOUND";
+
+    /// <summary>400: the log retention days are negative; <c>data.field</c> is log_retention_days.</summary>
+    public const string LogRetentionInvalid = "LOG_RETENTION_INVALID";
+
+    /// <summary>400: the cert-expiring thresholds are not descending positive integers; <c>data.field</c> is cert_expiring_thresholds.</summary>
+    public const string CertExpiringThresholdsInvalid = "CERT_EXPIRING_THRESHOLDS_INVALID";
     public const string DdnsDescriptionTooLong = "DDNS_DESCRIPTION_TOO_LONG";
 
     /// <summary>Builds the message value in the P1-08 form: <c>[RCODE:&lt;code&gt;] &lt;text&gt;</c>.</summary>

@@ -62,6 +62,15 @@ public class Program
         builder.Services.AddSingleton<CertOwl.Services.IIpSourceSnapshotStore, CertOwl.Services.DbIpSourceSnapshotStore>();
         builder.Services.AddSingleton<CertOwl.Services.IpSourceService>();
         builder.Services.AddScoped<CertOwl.Services.DdnsService>();
+        // R3 log retention and webhook notifications: settings and cleanup are scoped with the
+        // database; the notifier is a singleton queue producer and the dispatcher its background
+        // consumer, so delivery retries never block the flow that emitted an event (rule 45).
+        builder.Services.AddScoped<CertOwl.Services.AppSettingService>();
+        builder.Services.AddScoped<CertOwl.Services.ActivityLogCleanupService>();
+        builder.Services.AddSingleton<CertOwl.Services.WebhookNotifier>();
+        builder.Services.AddSingleton<CertOwl.Services.IWebhookNotifier>(sp => sp.GetRequiredService<CertOwl.Services.WebhookNotifier>());
+        builder.Services.AddHostedService<CertOwl.Services.WebhookDispatcher>();
+        builder.Services.AddHostedService<CertOwl.Services.LogCleanupHostedService>();
 
         var app = builder.Build();
 

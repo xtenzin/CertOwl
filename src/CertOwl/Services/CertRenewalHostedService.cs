@@ -160,6 +160,16 @@ public class CertRenewalHostedService : BackgroundService
             var renewedIds = await certService.CheckAndRenewExpiringAsync(daysBeforeExpire, ct);
             _logger.LogInformation("Daily check complete, renewed {Count} certificate(s): [{Ids}]",
                 renewedIds.Count, string.Join(", ", renewedIds));
+
+            // Rule 43 / CI15-004: after the renewal pass, evaluate the expiring-soon tiers —
+            // renewed certificates already carry their new expiry, so the scan sees fresh dates.
+            // GetService keeps test hosts that register no notifier working; the scan never
+            // throws (its own contract), so the certificate check is never put at risk.
+            var notifier = scope.ServiceProvider.GetService<IWebhookNotifier>();
+            if (notifier != null)
+            {
+                await notifier.ScanCertExpiringAsync(ct);
+            }
         }
         catch (Exception ex) when (!ct.IsCancellationRequested)
         {

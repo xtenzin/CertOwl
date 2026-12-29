@@ -21,12 +21,17 @@ public class DbIpSourceSnapshotStore : IIpSourceSnapshotStore
     // Same clip convention as DdnsService error messages (rule 38: error is clipped to 300 chars).
     private const int MaxErrorChars = 300;
 
+    // CI15-006: three consecutive real failures trigger one notice per failure round.
+    private const int ConsecutiveFailureNoticeThreshold = 3;
+
     private readonly IServiceScopeFactory _scopeFactory;
+    private readonly IWebhookNotifier _webhook;
     private readonly ILogger<DbIpSourceSnapshotStore> _logger;
 
-    public DbIpSourceSnapshotStore(IServiceScopeFactory scopeFactory, ILogger<DbIpSourceSnapshotStore> logger)
+    public DbIpSourceSnapshotStore(IServiceScopeFactory scopeFactory, IWebhookNotifier webhook, ILogger<DbIpSourceSnapshotStore> logger)
     {
         _scopeFactory = scopeFactory;
+        _webhook = webhook;
         _logger = logger;
     }
 
@@ -40,18 +45,45 @@ public class DbIpSourceSnapshotStore : IIpSourceSnapshotStore
             using var scope = _scopeFactory.CreateScope();
             var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
             var source = await db.PublicIpSources.FindAsync(new object?[] { sourceId }, ct);
+            var streakKey = SettingKeys.IpSourceFailStreakPrefix + sourceId;
+            var notifiedKey = SettingKeys.IpSourceFailNotifiedPrefix + sourceId;
             if (source == null)
-                return; // the source was deleted meanwhile; nothing to refresh
+            {
+                // The source was deleted meanwhile; drop its streak bookkeeping and refresh nothing.
+                await db.AppSettings.Where(s => s.Key == streakKey || s.Key == notifiedKey).ExecuteDeleteAsync(ct);
+                return;
+            }
             source.LastFetchedAt = DateTime.UtcNow;
             if (outcome.ErrorMessage == null)
             {
                 source.LastIp = outcome.Ip;
                 source.LastErrorMessage = null;
+
+                // CI15-006: a success clears the failure round.
+                await db.AppSettings.Where(s => s.Key == streakKey || s.Key == notifiedKey).ExecuteDeleteAsync(ct);
             }
             else
             {
                 // Rule 38: a failure keeps the last successful IP and only refreshes the reason.
                 source.LastErrorMessage = Clip(outcome.ErrorMessage);
+
+                // CI15-006: count the consecutive real failures; the third one notifies once and
+                // the round stays quiet until a success clears it.
+                var streakRow = await db.AppSettings.FindAsync(new object?[] { streakKey }, ct);
+                var streak = (streakRow != null && int.TryParse(streakRow.Value, out var n) ? n : 0) + 1;
+                if (streakRow == null)
+                    db.AppSettings.Add(new AppSetting { Key = streakKey, Value = streak.ToString(), UpdatedAt = DateTime.UtcNow });
+                else
+                {
+                    streakRow.Value = streak.ToString();
+                    streakRow.UpdatedAt = DateTime.UtcNow;
+                }
+                var notified = await db.AppSettings.FindAsync(new object?[] { notifiedKey }, ct);
+                if (streak >= ConsecutiveFailureNoticeThreshold && notified == null)
+                {
+                    db.AppSettings.Add(new AppSetting { Key = notifiedKey, Value = "1", UpdatedAt = DateTime.UtcNow });
+                    _webhook.NotifyIpSourceFetchFailed(sourceId, source.Name, streak, outcome.ErrorMessage);
+                }
             }
             await db.SaveChangesAsync(ct);
         }
