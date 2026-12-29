@@ -13,11 +13,13 @@ namespace CertOwl.Controllers;
 public class ActivityLogsController : ControllerBase
 {
     private readonly AppDbContext _db;
+    private readonly ActivityLogCleanupService _cleanup;
     private readonly ILogger<ActivityLogsController> _logger;
 
-    public ActivityLogsController(AppDbContext db, ILogger<ActivityLogsController> logger)
+    public ActivityLogsController(AppDbContext db, ActivityLogCleanupService cleanup, ILogger<ActivityLogsController> logger)
     {
         _db = db;
+        _cleanup = cleanup;
         _logger = logger;
     }
 
@@ -61,6 +63,16 @@ public class ActivityLogsController : ControllerBase
         if (entity == null)
             return NotFound(new { code = 404, message = Rcodes.Msg(Rcodes.LogNotFound, "activity log not found."), data = (object)null });
         return Ok(new { code = "SUCCESS", message = "ok", data = MapToResponse(entity) });
+    }
+
+    // POST /v1/api/ActivityLogs/cleanup (HI04-003): one pass of the retention policy on demand.
+    // A retention of 0 deletes nothing and reports 0 (rule 42, CI15-003).
+    [HttpPost("cleanup")]
+    public async Task<IActionResult> Cleanup(CancellationToken ct)
+    {
+        var deleted = await _cleanup.CleanupAsync(ct);
+        _logger.LogInformation("Manual activity log cleanup deleted {Count} item(s).", deleted);
+        return Ok(new { code = "SUCCESS", message = "ok", data = new { deleted_count = deleted } });
     }
 
     private static dynamic MapToResponse(ActivityLog e)
