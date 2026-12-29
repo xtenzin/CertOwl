@@ -311,6 +311,7 @@ public class IssuanceTests : System.IDisposable
             builder.Services.AddScoped<IDnsProvider, FakeDnsProvider>();
             builder.Services.AddScoped<IssuanceService>();
             builder.Services.AddScoped<CertificateService>();
+            builder.Services.AddRecordingWebhookNotifier();
             builder.Services.AddScoped<IScmClient, HuaweiCloudScmClient>();
             builder.Services.AddScoped<IPlatformRegistry>(sp => new PlatformRegistry(new IProviderComponent[] {
                 sp.GetRequiredService<IScmClient>(),

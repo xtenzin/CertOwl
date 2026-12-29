@@ -35,6 +35,7 @@ public class DdnsHostedServiceTests : IDisposable
         // across scopes) and lets the cache expire together with the simulated time.
         services.AddSingleton<IpSourceService>(_ => new IpSourceService(_fetcher, new DdnsServiceTests.FakeIpSourceSnapshotStore(), () => _now));
         services.AddScoped<DdnsService>();
+        services.AddRecordingWebhookNotifier();
         _provider = services.BuildServiceProvider();
         using var scope = _provider.CreateScope();
         scope.ServiceProvider.GetRequiredService<AppDbContext>().Database.EnsureCreated();

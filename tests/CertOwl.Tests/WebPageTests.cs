@@ -55,6 +55,7 @@ public class WebPageTests : System.IDisposable
         builder.Services.AddSingleton<ILogger<ApiKeyAuthenticationMiddleware>, NullLogger<ApiKeyAuthenticationMiddleware>>();
         builder.Services.AddScoped<CertOwl.Services.IssuanceService>();
         builder.Services.AddScoped<CertOwl.Services.CertificateService>();
+        builder.Services.AddRecordingWebhookNotifier();
         builder.Services.AddScoped<CertOwl.Core.Abstractions.IScmClient, CertOwl.CloudPlatforms.HuaweiCloud.HuaweiCloudScmClient>();
         builder.Services.AddScoped<CertOwl.Services.CertificateSyncService>();
         builder.Services.AddScoped<CertOwl.Core.Abstractions.ICdnClient, CertOwl.CloudPlatforms.HuaweiCloud.HuaweiCloudCdnClient>();

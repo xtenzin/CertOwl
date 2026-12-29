@@ -52,6 +52,8 @@ public class ActivityLogMiddlewareTests : System.IDisposable
         builder.Services.AddSingleton<ILogger<ApiKeyAuthenticationMiddleware>, NullLogger<ApiKeyAuthenticationMiddleware>>();
         builder.Services.AddScoped<CertOwl.Services.IssuanceService>();
         builder.Services.AddScoped<CertOwl.Services.CertificateService>();
+        builder.Services.AddRecordingWebhookNotifier();
+        builder.Services.AddLogRetentionServices();
         builder.Services.AddScoped<CertOwl.Core.Abstractions.IScmClient, CertOwl.CloudPlatforms.HuaweiCloud.HuaweiCloudScmClient>();
         builder.Services.AddScoped<IPlatformRegistry>(sp => new PlatformRegistry(new IProviderComponent[] {
             sp.GetRequiredService<IScmClient>(),

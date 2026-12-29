@@ -39,8 +39,8 @@ public class IpSourceSnapshotTests : IDisposable
         _sqlite.Dispose();
     }
 
-    private DbIpSourceSnapshotStore Store() =>
-        new(_provider.GetRequiredService<IServiceScopeFactory>(), NullLogger<DbIpSourceSnapshotStore>.Instance);
+    private DbIpSourceSnapshotStore Store(RecordingWebhookNotifier? notifier = null) =>
+        new(_provider.GetRequiredService<IServiceScopeFactory>(), notifier ?? new RecordingWebhookNotifier(), NullLogger<DbIpSourceSnapshotStore>.Instance);
 
     private async Task<int> SeedSourceAsync()
     {
@@ -141,5 +141,36 @@ public class IpSourceSnapshotTests : IDisposable
         Assert.NotNull(after.LastFetchedAt); // the real fetch refreshed the snapshot
         Assert.Equal("1.2.3.4", after.LastIp);
         Assert.Null(after.LastErrorMessage);
+    }
+
+
+    // R3 (CI15-006): the third consecutive real failure emits one aggregated notice; the notice
+    // is not repeated while the streak grows, and a success silently re-arms the count.
+    [Fact]
+    public async Task Record_ConsecutiveFailures_EmitsSingleStreakNotice()
+    {
+        var sourceId = await SeedSourceAsync();
+        var notifier = new RecordingWebhookNotifier();
+        var store = Store(notifier);
+        var fail = new IpSourceTestOutcome("", null, null, "timeout");
+        await store.RecordAsync(sourceId, fail);
+        await store.RecordAsync(sourceId, fail);
+        Assert.Empty(notifier.Jobs); // the threshold is three
+        await store.RecordAsync(sourceId, fail);
+        var job = Assert.Single(notifier.Jobs);
+        Assert.Equal(WebhookEventType.IpSourceFetchFailed, job.Event);
+        Assert.Equal("ip_source", job.TargetType);
+        Assert.Equal(sourceId, job.TargetId);
+        Assert.Equal(3, job.Data["consecutive_failures"]);
+        await store.RecordAsync(sourceId, fail); // the streak grows; the notice stays single
+        Assert.Single(notifier.Jobs);
+        var ok = new IpSourceTestOutcome("1.2.3.4", "1.2.3.4", AddressFamily.Ipv4, null);
+        await store.RecordAsync(sourceId, ok);
+        Assert.Single(notifier.Jobs); // a success re-arms silently
+        await store.RecordAsync(sourceId, fail);
+        await store.RecordAsync(sourceId, fail);
+        Assert.Single(notifier.Jobs); // two strikes, still below the threshold
+        await store.RecordAsync(sourceId, fail);
+        Assert.Equal(2, notifier.Jobs.Count); // re-armed after the success, so a second notice goes out
     }
 }

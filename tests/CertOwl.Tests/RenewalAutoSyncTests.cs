@@ -62,7 +62,7 @@ public class RenewalAutoSyncTests : System.IDisposable
         public Task DeleteAsync(DnsAuthConfig credential, string id, CancellationToken ct = default) => Task.CompletedTask;
     }
 
-    private (CertificateService Svc, AppDbContext Db, RecordingScm Scm) Build(string providerType)
+    private (CertificateService Svc, AppDbContext Db, RecordingScm Scm, RecordingWebhookNotifier Notifier) Build(string providerType)
     {
         var options = new DbContextOptionsBuilder<AppDbContext>().UseSqlite(_sqlite.ConnString).Options;
         var db = new AppDbContext(options);
@@ -76,12 +76,14 @@ public class RenewalAutoSyncTests : System.IDisposable
         var issuance = new IssuanceService(
             NullLogger<IssuanceService>.Instance, config,
             new PlatformRegistry(new IProviderComponent[] { new FakeIssuer(), new FakeProvider(providerType) }));
+        var notifier = new RecordingWebhookNotifier();
         var svc = new CertificateService(
             db, issuance,
             new CertificateSyncService(new PlatformRegistry(new[] { scm }), NullLogger<CertificateSyncService>.Instance),
             TestCredentialKey.Cipher,
+            notifier,
             NullLogger<CertificateService>.Instance);
-        return (svc, db, scm);
+        return (svc, db, scm, notifier);
     }
 
     private static void Seed(AppDbContext db, string providerType)
@@ -132,7 +134,7 @@ public class RenewalAutoSyncTests : System.IDisposable
     [Fact]
     public async Task Renewal_on_huaweicloud_auto_syncs_to_hosting()
     {
-        var (svc, db, scm) = Build("huaweicloud");
+        var (svc, db, scm, _) = Build("huaweicloud");
         Seed(db, "huaweicloud");
         var renewed = await svc.CheckAndRenewExpiringAsync(10);
         Assert.Single(renewed);
@@ -142,7 +144,7 @@ public class RenewalAutoSyncTests : System.IDisposable
     [Fact]
     public async Task Renewal_on_other_provider_skips_hosting()
     {
-        var (svc, db, scm) = Build("aliyun");
+        var (svc, db, scm, _) = Build("aliyun");
         Seed(db, "aliyun");
         var renewed = await svc.CheckAndRenewExpiringAsync(10);
         Assert.Single(renewed);
@@ -152,7 +154,7 @@ public class RenewalAutoSyncTests : System.IDisposable
     [Fact]
     public async Task Hosting_failure_never_changes_the_renewal_result()
     {
-        var (svc, db, scm) = Build("huaweicloud");
+        var (svc, db, scm, _) = Build("huaweicloud");
         scm.ImportThrows = new HttpRequestException("scm endpoint unreachable");
         Seed(db, "huaweicloud");
         var renewed = await svc.CheckAndRenewExpiringAsync(10);
@@ -165,7 +167,7 @@ public class RenewalAutoSyncTests : System.IDisposable
     public async Task First_issuance_does_not_auto_sync()
     {
         // CI07-004 scopes the auto behaviour to renewals; issuance stays manual
-        var (svc, db, scm) = Build("huaweicloud");
+        var (svc, db, scm, _) = Build("huaweicloud");
         Seed(db, "huaweicloud");
         var domain = await db.Domains.FirstAsync();
         var result = await svc.IssueCertificateAsync(domain.Id);
@@ -173,6 +175,37 @@ public class RenewalAutoSyncTests : System.IDisposable
         Assert.Equal(0, scm.ImportCalls); // issuance never auto-syncs; the certificate page button does
     }
 
+
+    // R3 (rule 43): the issuance outcome is pushed as a webhook event.
+    [Fact]
+    public async Task Issuance_emits_cert_issued_webhook()
+    {
+        var (svc, db, _, notifier) = Build("huaweicloud");
+        Seed(db, "huaweicloud");
+        var domain = await db.Domains.FirstAsync();
+        var result = await svc.IssueCertificateAsync(domain.Id);
+        Assert.True(result.Success);
+        var job = Assert.Single(notifier.Jobs);
+        Assert.Equal(WebhookEventType.CertIssued, job.Event);
+        Assert.Equal("domain", job.TargetType);
+        Assert.Equal(domain.Id, job.TargetId);
+    }
+
+    // R3 (CI15-004): a successful renewal re-arms the expiring-notice tiers of that certificate.
+    [Fact]
+    public async Task Renewal_emits_cert_renewed_and_clears_notice_state()
+    {
+        var (svc, db, _, notifier) = Build("huaweicloud");
+        Seed(db, "huaweicloud");
+        var cert = await db.Certificates.SingleAsync();
+        var stateKey = SettingKeys.CertExpiringNotifiedPrefix + cert.Id;
+        db.AppSettings.Add(new AppSetting { Key = stateKey, Value = "30", UpdatedAt = DateTime.UtcNow });
+        db.SaveChanges();
+        var renewed = await svc.CheckAndRenewExpiringAsync(10);
+        Assert.Single(renewed);
+        Assert.Contains(notifier.Jobs, j => j.Event == WebhookEventType.CertRenewed);
+        Assert.False(await db.AppSettings.AnyAsync(s => s.Key == stateKey));
+    }
 
     public void Dispose()
     {

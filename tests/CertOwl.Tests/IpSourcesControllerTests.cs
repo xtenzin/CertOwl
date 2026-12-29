@@ -62,6 +62,7 @@ public class IpSourcesControllerTests : IDisposable
         builder.Services.AddSingleton<IIpFetcher>(_fetcher);
         builder.Services.AddSingleton<IIpSourceSnapshotStore, DbIpSourceSnapshotStore>();
         builder.Services.AddSingleton<IpSourceService>();
+        builder.Services.AddRecordingWebhookNotifier();
         builder.Services.AddRazorPages();
 
         builder.Services.AddSingleton<ILogger<ApiKeyAuthenticationMiddleware>, NullLogger<ApiKeyAuthenticationMiddleware>>();

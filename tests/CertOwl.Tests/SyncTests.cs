@@ -314,6 +314,7 @@ public class CertificateSyncEndpointTests : IDisposable
         builder.Services.AddSingleton<ILogger<ApiKeyAuthenticationMiddleware>, NullLogger<ApiKeyAuthenticationMiddleware>>();
         builder.Services.AddScoped<IssuanceService>();
         builder.Services.AddScoped<CertificateService>();
+        builder.Services.AddRecordingWebhookNotifier();
         builder.Services.AddSingleton<IScmClient>(new FakeOkScm());
         builder.Services.AddScoped<CertificateSyncService>();
         builder.Services.AddScoped<ICdnClient, HuaweiCloudCdnClient>();

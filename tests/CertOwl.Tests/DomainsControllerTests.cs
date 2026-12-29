@@ -66,6 +66,7 @@ public class DomainsControllerTests : IDisposable
         builder.Services.AddLetsEncryptIssuers();
         builder.Services.AddScoped<CertOwl.Services.IssuanceService>();
         builder.Services.AddScoped<CertOwl.Services.CertificateService>();
+        builder.Services.AddRecordingWebhookNotifier();
         builder.Services.AddScoped<CertOwl.Core.Abstractions.IScmClient, CertOwl.CloudPlatforms.HuaweiCloud.HuaweiCloudScmClient>();
         builder.Services.AddScoped<IPlatformRegistry>(sp =>
         {

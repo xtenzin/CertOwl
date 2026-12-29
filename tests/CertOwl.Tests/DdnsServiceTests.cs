@@ -104,8 +104,8 @@ public class DdnsServiceTests : IDisposable
         Service(new IpSourceService(fetcher, new FakeIpSourceSnapshotStore()), op);
 
     // Overload for the cache tests: several runs must share one IpSourceService instance.
-    private DdnsService Service(IpSourceService ipSource, FakeRecordOperator op) =>
-        new(new AppDbContext(_options), ipSource, new PlatformRegistry(new[] { op }), TestCredentialKey.Cipher, NullLogger<DdnsService>.Instance);
+    private DdnsService Service(IpSourceService ipSource, FakeRecordOperator op, RecordingWebhookNotifier? notifier = null) =>
+        new(new AppDbContext(_options), ipSource, new PlatformRegistry(new[] { op }), TestCredentialKey.Cipher, notifier ?? new RecordingWebhookNotifier(), NullLogger<DdnsService>.Instance);
 
     // Seeds a credential (encrypted secret), an ipv4/ipv6 source and one DDNS record; returns the record id.
     private async Task<int> SeedRecordAsync(string domain = "ddns.example.com", string family = "ipv4",
@@ -477,5 +477,42 @@ public class DdnsServiceTests : IDisposable
             ipSource.FetchCurrentAsync(source, false, CancellationToken.None));
         Assert.Equal(1, fetcher.Fetches); // one real request, three callers
         Assert.All(results, r => Assert.Equal("1.2.3.4", r.Ip));
+    }
+
+
+    // R3 (rule 43): a run that wrote the cloud emits DDNS_UPDATED carrying the new IP.
+    [Fact]
+    public async Task Execute_CreatesRecord_EmitsDdnsUpdated()
+    {
+        var id = await SeedRecordAsync();
+        var fetcher = new FakeIpFetcher { Body = "1.2.3.4" };
+        var op = new FakeRecordOperator();
+        var notifier = new RecordingWebhookNotifier();
+        var result = await Service(new IpSourceService(fetcher, new FakeIpSourceSnapshotStore()), op, notifier).ExecuteAsync(id, overwrite: false, DdnsActionTypes.Auto);
+        Assert.True(result.Success);
+        var job = Assert.Single(notifier.Jobs);
+        Assert.Equal(WebhookEventType.DdnsUpdated, job.Event);
+        Assert.Equal("ddns_record", job.TargetType);
+        Assert.Equal(id, job.TargetId);
+        Assert.Equal("1.2.3.4", (string?)job.Data["ip"]);
+    }
+
+    // R3 (rule 43): a quiet skip is not an event; a failed run emits DDNS_UPDATE_FAILED.
+    [Fact]
+    public async Task Execute_QuietSkip_EmitsNothing_FailedRunEmitsFailed()
+    {
+        var id = await SeedRecordAsync(currentIp: "1.2.3.4", lastResult: "SUCCESS");
+        var fetcher = new FakeIpFetcher { Body = "1.2.3.4" };
+        var skipNotifier = new RecordingWebhookNotifier();
+        await Service(new IpSourceService(fetcher, new FakeIpSourceSnapshotStore()), new FakeRecordOperator(), skipNotifier).ExecuteAsync(id, overwrite: false, DdnsActionTypes.Auto);
+        Assert.Empty(skipNotifier.Jobs); // the rule-35 boundary: a skipped run is not pushed
+
+        var failOp = new FakeRecordOperator { ThrowOnList = new HttpRequestException("cloud unreachable") };
+        var failNotifier = new RecordingWebhookNotifier();
+        var result = await Service(new IpSourceService(fetcher, new FakeIpSourceSnapshotStore()), failOp, failNotifier).ExecuteAsync(id, overwrite: false, DdnsActionTypes.Manual);
+        Assert.False(result.Success);
+        var job = Assert.Single(failNotifier.Jobs);
+        Assert.Equal(WebhookEventType.DdnsUpdateFailed, job.Event);
+        Assert.Equal(id, job.TargetId);
     }
 }

@@ -66,6 +66,7 @@ public class DdnsRecordsControllerTests : IDisposable
         builder.Services.AddSingleton<IIpSourceSnapshotStore, DbIpSourceSnapshotStore>();
         builder.Services.AddSingleton<IpSourceService>();
         builder.Services.AddScoped<DdnsService>();
+        builder.Services.AddRecordingWebhookNotifier();
         builder.Services.AddRazorPages();
 
         builder.Services.AddSingleton<ILogger<ApiKeyAuthenticationMiddleware>, NullLogger<ApiKeyAuthenticationMiddleware>>();
