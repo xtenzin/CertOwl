@@ -7,11 +7,11 @@ namespace CertOwl.Core.Models;
 public class AppSetting
 {
     /// <summary>Setting key; string primary key, not auto-increment.</summary>
-    public string Key { get; set; } = string.Empty;
+    public virtual string Key { get; set; } = string.Empty;
 
     /// <summary>Setting value.</summary>
-    public string Value { get; set; } = string.Empty;
+    public virtual string Value { get; set; } = string.Empty;
 
     /// <summary>Update time (UTC).</summary>
-    public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
+    public virtual DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
 }
