@@ -14,6 +14,8 @@ public class AppDbContext : DbContext
     public DbSet<ActivityLog> ActivityLogs { get; set; } = null!;
     public DbSet<PublicIpSource> PublicIpSources { get; set; } = null!;
     public DbSet<DdnsRecord> DdnsRecords { get; set; } = null!;
+    public DbSet<WebhookConfig> WebhookConfigs { get; set; } = null!;
+    public DbSet<AppSetting> AppSettings { get; set; } = null!;
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -55,5 +57,9 @@ public class AppDbContext : DbContext
         // ActivityLog: lookup an entity's operation history by target type + id (P2-03 TB01-004)
         modelBuilder.Entity<ActivityLog>()
             .HasIndex(al => new { al.TargetType, al.TargetId });
+
+        // AppSetting: Key is the primary key (P2-03 TB01-008); a string key named Key is not
+        // inferred as the entity key the way a property named Id is.
+        modelBuilder.Entity<AppSetting>().HasKey(s => s.Key);
     }
 }

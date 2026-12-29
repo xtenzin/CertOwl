@@ -59,6 +59,23 @@ namespace CertOwl.Migrations
                     b.ToTable("ActivityLogs");
                 });
 
+            modelBuilder.Entity("CertOwl.Core.Models.AppSetting", b =>
+                {
+                    b.Property<string>("Key")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Value")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Key");
+
+                    b.ToTable("AppSettings");
+                });
+
             modelBuilder.Entity("CertOwl.Core.Models.Certificate", b =>
                 {
                     b.Property<int>("Id")
@@ -301,6 +318,42 @@ namespace CertOwl.Migrations
                     b.HasKey("Id");
 
                     b.ToTable("PublicIpSources");
+                });
+
+            modelBuilder.Entity("CertOwl.Core.Models.WebhookConfig", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("Enabled")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Events")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Secret")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Url")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("WebhookConfigs");
                 });
 
             modelBuilder.Entity("CertOwl.Core.Models.Certificate", b =>
