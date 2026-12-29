@@ -22,6 +22,7 @@
 
   <ItemGroup>
     <InternalsVisibleTo Include="CertOwl.Tests" />
+    <InternalsVisibleTo Include="CertOwl.CloudPlatforms.HuaweiCloud.Tests" />
   </ItemGroup>
 
 </Project>

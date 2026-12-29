@@ -1,6 +1,9 @@
 <Solution>
   <Folder Name="/tests/">
     <Project Path="tests/CertOwl.Core.Tests/CertOwl.Core.Tests.csproj" />
+    <Project Path="tests/CertOwl.CloudPlatforms.Aliyun.Tests/CertOwl.CloudPlatforms.Aliyun.Tests.csproj" />
+    <Project Path="tests/CertOwl.CloudPlatforms.TencentCloud.Tests/CertOwl.CloudPlatforms.TencentCloud.Tests.csproj" />
+    <Project Path="tests/CertOwl.CloudPlatforms.HuaweiCloud.Tests/CertOwl.CloudPlatforms.HuaweiCloud.Tests.csproj" />
     <Project Path="tests/CertOwl.Tests/CertOwl.Tests.csproj" />
   </Folder>
   <Project Path="src/CertOwl.Core/CertOwl.Core.csproj" />

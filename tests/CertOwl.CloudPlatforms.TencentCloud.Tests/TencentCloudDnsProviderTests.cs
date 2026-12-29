@@ -1,16 +1,13 @@
-using CertOwl.CloudPlatforms.Aliyun;
-using CertOwl.CloudPlatforms.HuaweiCloud;
 using CertOwl.CloudPlatforms.TencentCloud;
 using CertOwl.Core;
 using CertOwl.Core.Abstractions;
 using CertOwl.Core.Models;
-using CertOwl.Services;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using TencentCloud.Common;
 using TencentCloud.Dnspod.V20210323.Models;
 
-namespace CertOwl.Tests;
+namespace CertOwl.CloudPlatforms.TencentCloud.Tests;
 
 public class TencentCloudDnsProviderTests
 {
@@ -300,21 +297,17 @@ public class TencentCloudDnsProviderTests
         Assert.Equal("shop.example.com", Step(report, DnsCheckCodes.StepZoneFind)!.Args!["zone_name"]);
     }
 
-    // T20: DI registers all three providers; the caller resolves by ProviderType
+    // T20: the Add extension registers the implementations; the registry resolves the DNS provider by provider string
     [Fact]
-    public void T20_DI_RegistersProvidersResolvableByType()
+    public void T20_AddExtension_RegistersDnsProviderResolvableByRegistry()
     {
         var services = new ServiceCollection();
         services.AddLogging();
-        services.AddScoped<IDnsProvider, HuaweiCloudDnsProvider>();
-        services.AddScoped<IDnsProvider, AliyunDnsProvider>();
-        services.AddScoped<IDnsProvider, TencentCloudDnsProvider>();
+        services.AddTencentCloudPlatform();
         var sp = services.BuildServiceProvider();
-        var list = sp.GetServices<IDnsProvider>().ToList();
-        Assert.Equal(3, list.Count);
-        Assert.Contains(list, p => p.ProviderType == "huaweicloud");
-        Assert.Contains(list, p => p.ProviderType == "aliyun");
-        Assert.Contains(list, p => p.ProviderType == "tencentcloud");
+        var registry = sp.GetRequiredService<IPlatformRegistry>();
+        Assert.True(registry.TryGet<IDnsProvider>("tencentcloud", out var provider));
+        Assert.IsType<TencentCloudDnsProvider>(provider);
     }
 
     // T21: the find step re-queries when a just-written row is not visible yet (eventual consistency)

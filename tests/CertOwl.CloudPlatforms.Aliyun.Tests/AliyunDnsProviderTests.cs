@@ -3,15 +3,13 @@ using Aliyun.Acs.Core;
 using Aliyun.Acs.Core.Exceptions;
 using Aliyun.Acs.Core.Http;
 using CertOwl.CloudPlatforms.Aliyun;
-using CertOwl.CloudPlatforms.HuaweiCloud;
 using CertOwl.Core;
 using CertOwl.Core.Abstractions;
 using CertOwl.Core.Models;
-using CertOwl.Services;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 
-namespace CertOwl.Tests;
+namespace CertOwl.CloudPlatforms.Aliyun.Tests;
 
 public class AliyunDnsProviderTests
 {
@@ -337,19 +335,17 @@ public class AliyunDnsProviderTests
         Assert.Equal("shop.example.com", Step(report, DnsCheckCodes.StepZoneFind)!.Args!["zone_name"]);
     }
 
-    // A23: DI registers both providers; the caller resolves by ProviderType
+    // A23: the Add extension registers the implementations; the registry resolves the DNS provider by provider string
     [Fact]
-    public void A23_DI_RegistersProvidersResolvableByType()
+    public void A23_AddExtension_RegistersDnsProviderResolvableByRegistry()
     {
         var services = new ServiceCollection();
         services.AddLogging();
-        services.AddScoped<IDnsProvider, HuaweiCloudDnsProvider>();
-        services.AddScoped<IDnsProvider, AliyunDnsProvider>();
+        services.AddAliyunCloudPlatform();
         var sp = services.BuildServiceProvider();
-        var list = sp.GetServices<IDnsProvider>().ToList();
-        Assert.Equal(2, list.Count);
-        Assert.Contains(list, p => p.ProviderType == "huaweicloud");
-        Assert.Contains(list, p => p.ProviderType == "aliyun");
+        var registry = sp.GetRequiredService<IPlatformRegistry>();
+        Assert.True(registry.TryGet<IDnsProvider>("aliyun", out var provider));
+        Assert.IsType<AliyunDnsProvider>(provider);
     }
     // A24: the find step re-queries when a just-written row is not visible yet (read lag)
     [Fact]

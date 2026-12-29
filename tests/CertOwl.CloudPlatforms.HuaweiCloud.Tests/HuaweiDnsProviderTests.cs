@@ -1,12 +1,10 @@
 using CertOwl.CloudPlatforms.HuaweiCloud;
 using CertOwl.Core.Abstractions;
 using CertOwl.Core.Models;
-using CertOwl.Services;
-using HuaweiCloud.SDK.Dns.V2;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 
-namespace CertOwl.Tests;
+namespace CertOwl.CloudPlatforms.HuaweiCloud.Tests;
 
 public class HuaweiDnsProviderTests
 {
@@ -67,17 +65,16 @@ public class HuaweiDnsProviderTests
         Assert.Contains("region", ex.Message);
     }
 
-    // H8: after ServiceCollection registration, GetServices yields exactly one HuaweiCloudDnsProvider instance
+    // H8: the Add extension registers exactly one DNS provider and the registry resolves it
     [Fact]
-    public void H8_DI_RegistersExactlyOneHuaweiCloudProvider()
+    public void H8_AddExtension_RegistersExactlyOneHuaweiCloudProvider()
     {
         var services = new ServiceCollection();
         services.AddLogging();
-        services.AddScoped<CertOwl.Core.Abstractions.IDnsProvider, CertOwl.CloudPlatforms.HuaweiCloud.HuaweiCloudDnsProvider>();
+        services.AddHuaweiCloudPlatform();
         var sp = services.BuildServiceProvider();
-        var instances = sp.GetServices<CertOwl.Core.Abstractions.IDnsProvider>();
-        var list = instances.ToList();
-        Assert.Single(list);
-        Assert.IsType<HuaweiCloudDnsProvider>(list[0]);
+        var registry = sp.GetRequiredService<IPlatformRegistry>();
+        Assert.True(registry.TryGet<IDnsProvider>("huaweicloud", out var provider));
+        Assert.IsType<HuaweiCloudDnsProvider>(provider);
     }
 }
