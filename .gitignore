@@ -10,6 +10,6 @@ obj/
 .vs/
 .vscode/
 
-# 部署运行时：密钥与数据目录不入库
+# Deployment runtime: secrets and data directories stay out of the repository
 deploy/.env
 deploy/data/

@@ -8,6 +8,6 @@ node_modules/
 docs/
 tasks/
 agents/
-# 运行时数据与密钥不进入构建上下文
+# Runtime data and secrets never enter the build context
 deploy/data/
 deploy/.env

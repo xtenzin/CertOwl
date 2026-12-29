@@ -1,9 +1,10 @@
-# 部署与配置类文本统一 LF：防止 Windows 下 CRLF 让 .env 值尾带 \r、脚本无法执行
+# Deployment and config texts use LF everywhere: on Windows a CRLF would leave a trailing \r in .env values and break scripts
 *.yml    text eol=lf
 *.yaml   text eol=lf
 *.json   text eol=lf
 *.sh     text eol=lf
 *.env.example text eol=lf
+.env.example_zh-CN text eol=lf
 .gitignore text eol=lf
 .gitattributes text eol=lf
 .dockerignore text eol=lf
@@ -17,7 +18,7 @@ Dockerfile text eol=lf
 *.csproj text eol=lf
 *.slnx   text eol=lf
 *.md     text eol=lf
-# 二进制
+# Binary
 *.png binary
 *.jpg binary
 *.ico binary
