@@ -1,28 +1,33 @@
-# CertOwl 多阶段构建（P2-02 规则 18：只发布 Docker 镜像）。
-# 构建上下文为仓库根目录（compose 中 context: ..），因此下面 COPY 路径都相对仓库根。
+# Multi-stage build for CertOwl (P2-02 rule 18: the container image is the only
+# release artifact). The build context is the repository root (compose: context: ..),
+# so all COPY paths below are relative to the repository root.
 
-# ---- 构建阶段 ----
+# ---- Build stage ----
 FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
 WORKDIR /src
-# 先只拷工程文件做还原，源码不变时可命中层缓存
-COPY CertOwl.slnx ./
-COPY src/CertOwl/CertOwl.csproj src/CertOwl/
-COPY tests/CertOwl.Tests/CertOwl.Tests.csproj tests/CertOwl.Tests/
-RUN dotnet restore src/CertOwl/CertOwl.csproj
-COPY . .
-RUN dotnet publish src/CertOwl/CertOwl.csproj -c Release -o /app/publish --no-restore
+# The solution is modular and the project list keeps growing (v0.5.0 added five
+# projects at once). Copying the whole src/ tree and letting publish restore keeps
+# this file correct without maintaining a per-project csproj list; the manual list
+# silently missed the new projects and broke the image build (NETSDK1004). The
+# repository is small, so dropping the restore-cache layer costs nothing.
+COPY src/ src/
+RUN dotnet publish src/CertOwl/CertOwl.csproj -c Release -o /app/publish
 
-# ---- 运行阶段 ----
+# ---- Runtime stage ----
 FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS final
 WORKDIR /app
-# 健康探测需要 curl：aspnet 基础镜像基于 Ubuntu 24.04，实测不含 curl/wget/nc/ping
+# The health probe needs curl: the aspnet base image is Ubuntu 24.04 based and
+# ships without curl/wget/nc/ping (verified).
 RUN apt-get update \
     && apt-get install -y --no-install-recommends curl \
     && rm -rf /var/lib/apt/lists/*
 COPY --from=build /app/publish ./
 
-# 应用监听容器内 80（标准 HTTP 端口，容器以 root 运行可直接绑定）；对外端口由 compose 的 HOST_PORT 映射。
-# 数据（SQLite 库、签发机构账户密钥、证书目录）统一放在 /data，由 compose 以相对路径 bind 挂载。
+# The app listens on port 80 inside the container (the standard HTTP port; the
+# container runs as root, so it can bind directly); the external port is mapped by
+# compose's HOST_PORT.
+# Data (SQLite database, issuer account keys, certificate directory) lives under
+# /data and is bind-mounted via a relative path by compose.
 ENV ASPNETCORE_URLS=http://+:80 \
     DOTNET_EnableDiagnostics=0
 EXPOSE 80
