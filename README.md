@@ -39,8 +39,10 @@ docker run -d --name certowl \
 
 Open `http://localhost:18090/ui` and sign in with the API key. Certificates,
 the ACME account key and the SQLite database all live in the `./data` volume.
-Add `-e Issuance__Staging=true` to exercise the full flow against the CA
-staging environment (no production quota consumed); the default is production.
+The certificate issuer (Let's Encrypt production or staging) is selected per
+domain in the UI; when upgrading an existing database, set
+`-e Issuance__Staging=true|false` once so the domains created before the issuer
+selection existed are bound to the matching authority.
 For compose-based deployment and every configuration option see
 [`deploy/`](deploy/) and [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md).
 
@@ -49,8 +51,9 @@ For compose-based deployment and every configuration option see
 - Domain management for single-domain and wildcard certificates.
 - DNS-01 validation through cloud DNS APIs. **Providers: Huawei Cloud,
   Alibaba Cloud, Tencent Cloud**, each built on its official SDK.
-- Issuance through Let's Encrypt, with a configurable staging/production
-  switch (staging validates the full flow without consuming production quota).
+- Issuance through Let's Encrypt, with the issuer selected per domain:
+  production or staging (staging validates the full flow without consuming
+  production quota).
 - Scheduled automatic renewal with retry handling.
 - Push certificates to cloud certificate hosting (Huawei Cloud SCM, Alibaba
   Cloud CAS, Tencent Cloud SSL) and update CDN accelerated-domain HTTPS

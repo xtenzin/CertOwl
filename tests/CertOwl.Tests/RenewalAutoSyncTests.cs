@@ -23,6 +23,7 @@ public class RenewalAutoSyncTests : System.IDisposable
 
     private sealed class FakeIssuer : IIssuer
     {
+        public string ProviderType => "faketest";
         public Task<IssueOutcome> IssueAsync(IssueRequest request, CancellationToken ct = default) =>
             Task.FromResult(new IssueOutcome(true, null, "fake-fullchain", "fake-key", DateTime.UtcNow.AddDays(90)));
     }
@@ -73,7 +74,8 @@ public class RenewalAutoSyncTests : System.IDisposable
         }).Build();
         var scm = new RecordingScm();
         var issuance = new IssuanceService(
-            NullLogger<IssuanceService>.Instance, config, new FakeIssuer(), new PlatformRegistry(new[] { new FakeProvider(providerType) }));
+            NullLogger<IssuanceService>.Instance, config,
+            new PlatformRegistry(new IProviderComponent[] { new FakeIssuer(), new FakeProvider(providerType) }));
         var svc = new CertificateService(
             db, issuance,
             new CertificateSyncService(new PlatformRegistry(new[] { scm }), NullLogger<CertificateSyncService>.Instance),
@@ -101,6 +103,7 @@ public class RenewalAutoSyncTests : System.IDisposable
             Name = "autosync.example.com",
             Type = "Single",
             DnsAuthConfigId = cfg.Id,
+            Issuer = "faketest",
             Status = "Issued",
             CreatedAt = DateTime.UtcNow,
             UpdatedAt = DateTime.UtcNow,

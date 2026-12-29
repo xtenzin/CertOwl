@@ -6,6 +6,7 @@ using System.Net.Sockets;
 using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
+using CertOwl.CertsIssuers.LetsEncrypt;
 using CertOwl.CloudPlatforms.HuaweiCloud;
 using CertOwl.Core.Abstractions;
 using CertOwl.Core.Models;
@@ -52,7 +53,6 @@ public class WebPageTests : System.IDisposable
         builder.Services.AddSingleton<CertOwl.Services.ISecretCipher, CertOwl.Services.SecretCipher>();
         builder.Services.AddRazorPages();
         builder.Services.AddSingleton<ILogger<ApiKeyAuthenticationMiddleware>, NullLogger<ApiKeyAuthenticationMiddleware>>();
-        builder.Services.AddScoped<CertOwl.Core.Abstractions.IIssuer, CertOwl.Services.CertesIssuer>();
         builder.Services.AddScoped<CertOwl.Services.IssuanceService>();
         builder.Services.AddScoped<CertOwl.Services.CertificateService>();
         builder.Services.AddScoped<CertOwl.Core.Abstractions.IScmClient, CertOwl.CloudPlatforms.HuaweiCloud.HuaweiCloudScmClient>();
@@ -60,11 +60,18 @@ public class WebPageTests : System.IDisposable
         builder.Services.AddScoped<CertOwl.Core.Abstractions.ICdnClient, CertOwl.CloudPlatforms.HuaweiCloud.HuaweiCloudCdnClient>();
         builder.Services.AddScoped<CertOwl.Services.CertificateCdnService>();
         builder.Services.AddScoped<CertOwl.Core.Abstractions.IDnsProvider, DnsCheckTests.RecordingProvider>();
-        builder.Services.AddScoped<IPlatformRegistry>(sp => new PlatformRegistry(new IProviderComponent[] {
-            sp.GetRequiredService<IScmClient>(),
-            sp.GetRequiredService<ICdnClient>(),
-            sp.GetRequiredService<IDnsProvider>(),
-        }));
+        builder.Services.AddLetsEncryptIssuers();
+        builder.Services.AddScoped<IPlatformRegistry>(sp =>
+        {
+            var components = new List<IProviderComponent>
+            {
+                sp.GetRequiredService<IScmClient>(),
+                sp.GetRequiredService<ICdnClient>(),
+                sp.GetRequiredService<IDnsProvider>(),
+            };
+            components.AddRange(sp.GetServices<IProviderComponent>());
+            return new PlatformRegistry(components);
+        });
         builder.Services.AddScoped<CertOwl.Services.DnsCheckService>();
 
         var app = builder.Build();

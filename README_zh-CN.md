@@ -39,8 +39,10 @@ docker run -d --name certowl \
 ```
 
 打开 `http://localhost:18090/ui`，用 API KEY 登录。证书、ACME 账户密钥与
-SQLite 数据库都存放在 `./data` 卷中。加 `-e Issuance__Staging=true` 可对
-CA 沙箱环境走全流程验证（不消耗生产配额），默认使用生产 CA。compose 部署
+SQLite 数据库都存放在 `./data` 卷中。签发机构（Let's Encrypt 生产/测试）
+在界面上按域名选择；升级存量数据库时，一次性设置
+`-e Issuance__Staging=true|false`，把签发方字段出现之前创建的域名绑定到
+对应机构。compose 部署
 与全部配置项见 [`deploy/`](deploy/) 与
 [`docs/DEPLOYMENT_zh-CN.md`](docs/DEPLOYMENT_zh-CN.md)。
 
@@ -49,8 +51,8 @@ CA 沙箱环境走全流程验证（不消耗生产配额），默认使用生�
 - 域名管理，支持单域名与通配符证书。
 - 通过云 DNS API 完成 DNS-01 验证。**服务商：华为云、阿里云、腾讯云**，
   各自基于官方 SDK 实现。
-- 经 Let's Encrypt 签发，可切换测试/生产机构（测试机构走完整流程、
-  不消耗生产配额）。
+- 经 Let's Encrypt 签发，按域名选择签发方：生产或测试机构
+  （测试机构走完整流程、不消耗生产配额）。
 - 定时自动续签，带重试处理。
 - 证书同步到云托管（华为云 SCM、阿里云 CAS、腾讯云 SSL）、CDN 加速域名
   HTTPS 证书更新（华为云、阿里云、腾讯云 CDN）。续签后自动同步托管，

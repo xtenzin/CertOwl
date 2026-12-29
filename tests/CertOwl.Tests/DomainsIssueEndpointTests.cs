@@ -57,7 +57,6 @@ public class DomainsIssueEndpointTests : System.IDisposable
         builder.Services.AddSingleton<ISecretCipher, SecretCipher>();
         builder.Services.AddRazorPages();
         builder.Services.AddSingleton<ILogger<ApiKeyAuthenticationMiddleware>, NullLogger<ApiKeyAuthenticationMiddleware>>();
-        builder.Services.AddScoped<CertOwl.Core.Abstractions.IIssuer, CertOwl.Services.CertesIssuer>();
         builder.Services.AddScoped<CertOwl.Services.IssuanceService>();
         builder.Services.AddScoped<CertOwl.Services.CertificateService>();
         builder.Services.AddScoped<CertOwl.Core.Abstractions.IScmClient, CertOwl.CloudPlatforms.HuaweiCloud.HuaweiCloudScmClient>();

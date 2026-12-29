@@ -312,7 +312,6 @@ public class CertificateSyncEndpointTests : IDisposable
         builder.Services.AddUnifiedApiErrors();
         builder.Services.AddRazorPages();
         builder.Services.AddSingleton<ILogger<ApiKeyAuthenticationMiddleware>, NullLogger<ApiKeyAuthenticationMiddleware>>();
-        builder.Services.AddScoped<IIssuer, CertesIssuer>();
         builder.Services.AddScoped<IssuanceService>();
         builder.Services.AddScoped<CertificateService>();
         builder.Services.AddSingleton<IScmClient>(new FakeOkScm());

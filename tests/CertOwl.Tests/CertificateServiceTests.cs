@@ -49,7 +49,6 @@ public class CertificateServiceTests : System.IDisposable
         builder.Services.AddSingleton<ISecretCipher, SecretCipher>();
         builder.Services.AddRazorPages();
         builder.Services.AddSingleton<ILogger<ApiKeyAuthenticationMiddleware>, NullLogger<ApiKeyAuthenticationMiddleware>>();
-        builder.Services.AddScoped<CertOwl.Core.Abstractions.IIssuer, CertOwl.Services.CertesIssuer>();
         builder.Services.AddScoped<IssuanceService>();
         builder.Services.AddScoped<CertificateService>();
         builder.Services.AddScoped<IScmClient, HuaweiCloudScmClient>();

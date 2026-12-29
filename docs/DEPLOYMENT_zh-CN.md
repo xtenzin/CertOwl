@@ -41,7 +41,7 @@ docker compose up -d --build
 | --- | --- | --- |
 | `CERTOWL_API_KEY` | 必填。API/UI 登录密钥，逗号分隔可多个。未设置则 compose 报错 | 无 |
 | `CERTOWL_CREDENTIAL_KEY` | 必填。随机 16 字节中段密钥段的 base64；与随密文一同存储的随机首尾字节合成 32 字节 AES-256 密钥，用于 DNS 凭证 Secret 的静态加密。未设置时应用拒绝启动。生成：`openssl rand -base64 16`。丢失即无法还原已存 Secret（需重新录入云凭证）；更换后旧密文无法解密——请与 `.env` 一起备份 | 无 |
-| `STAGING_CA` | `true` 用 Let's Encrypt staging 测试机构（证书不被浏览器信任，不耗生产配额），`false` 签发真实生产证书。示例默认 `true`，生产部署务必显式改 `false` | compose 兜底 `false` |
+| `STAGING_CA` | 一次性升级输入（签发方改为域名级选择后不再是运行时配置）：升级存量数据库时，决定签发方字段出现之前创建的域名绑定到哪个机构——`true` 绑 Let's Encrypt staging 测试机构（证书不被浏览器信任，不耗生产配额），`false` 绑生产机构。示例默认 `true`，生产升级务必显式改 `false`。首次升级启动后即失效 | compose 兜底 `false` |
 | `DNS_PROPAGATION_SECONDS` | DNS TXT 下发后等待秒数 | `20` |
 | `CONTAINER_NAME` | 容器名；共享服务器并行部署时带上账号标识 | `certowl` |
 | `HOST_PORT` | 宿主发布端口（容器内固定监听 80） | `18090` |
@@ -72,5 +72,5 @@ tar czf certowl-data-backup.tar.gz -C deploy data
 在共享/测试服务器上并行部署时，每次部署独立一个目录
 `/data/docker/services/{账号}/certowl/{任务标识}/`，各自放自己的 compose 与 `.env`。
 在 `.env` 里把 `CONTAINER_NAME` 设为带账号标识的名字、`HOST_PORT` 设为未占用的端口，启动前核对端口占用。
-测试服务器上 `STAGING_CA` 保持 `true`：只走 staging 机构，不消耗 Let's Encrypt 生产配额。
+测试服务器上按域名选择测试签发方（或升级时一次性 `STAGING_CA=true`）：只走 staging 机构，不消耗 Let's Encrypt 生产配额。
 密钥不进仓库，也不进命令行参数。

@@ -5,7 +5,6 @@ namespace CertOwl.Core.Models;
 /// <summary>All inputs for one certificate issuance request.</summary>
 /// <param name="DnsNames">Domains the certificate covers: 1 entry for a single domain, 2 for a wildcard (main domain plus the * prefix).</param>
 /// <param name="ContactEmail">Contact email for certificate issuance.</param>
-/// <param name="UseStagingCa">true to use the Let's Encrypt staging directory (testing does not consume production limits).</param>
 /// <param name="AccountKeyPath">Persistence path of the account key PEM; must live inside the /data volume.</param>
 /// <param name="DnsProvider">DNS provider that performs the TXT challenge.</param>
 /// <param name="DnsCredential">DNS access credentials (AK/SK, Region).</param>
@@ -13,7 +12,6 @@ namespace CertOwl.Core.Models;
 public sealed record IssueRequest(
     IReadOnlyList<string> DnsNames,
     string ContactEmail,
-    bool UseStagingCa,
     string AccountKeyPath,
     IDnsProvider DnsProvider,
     DnsAuthConfig DnsCredential,

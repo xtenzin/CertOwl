@@ -1,5 +1,6 @@
 using System.Linq;
 using System.Threading.Tasks;
+using CertOwl.Core.Abstractions;
 using CertOwl.Core.Models;
 using CertOwl.Data;
 using CertOwl.Services;
@@ -16,13 +17,15 @@ public class DomainsController : ControllerBase
     private readonly ILogger<DomainsController> _logger;
     private readonly CertificateService _certService;
     private readonly ISecretCipher _secretCipher;
+    private readonly IPlatformRegistry _registry;
 
-    public DomainsController(AppDbContext db, ILogger<DomainsController> logger, CertificateService certService, ISecretCipher secretCipher)
+    public DomainsController(AppDbContext db, ILogger<DomainsController> logger, CertificateService certService, ISecretCipher secretCipher, IPlatformRegistry registry)
     {
         _db = db;
         _logger = logger;
         _certService = certService;
         _secretCipher = secretCipher;
+        _registry = registry;
     }
 
     // POST /v1/api/Domains
@@ -40,12 +43,21 @@ public class DomainsController : ControllerBase
         if (dnsConfig == null)
             return BadRequest(new { code = 400, message = Rcodes.Msg(Rcodes.DnsConfigNotFound, "dns auth config not found."), data = new { field = "dns_auth_config_id" } });
 
+        // The issuer choice is mandatory from now on: an omitted value falls back to the first
+        // registered issuer (rule 39); an unknown value is rejected instead of silently ignored.
+        var issuer = string.IsNullOrWhiteSpace(dto.Issuer) ? _registry.Providers<IIssuer>().FirstOrDefault() : dto.Issuer.Trim();
+        if (string.IsNullOrEmpty(issuer))
+            return BadRequest(new { code = 400, message = Rcodes.Msg(Rcodes.FieldRequired, "issuer is required."), data = new { field = "issuer" } });
+        if (!_registry.TryGet<IIssuer>(issuer, out _))
+            return BadRequest(new { code = 400, message = Rcodes.Msg(Rcodes.ProviderUnsupported, $"Unsupported certificate issuer: '{issuer}'."), data = new { field = "issuer" } });
+
         var entity = new Domain
         {
             Name = dto.Name.Trim(),
             Type = dto.Type.Trim(),
             DnsAuthConfigId = dto.DnsAuthConfigId,
             ContactEmail = string.IsNullOrWhiteSpace(dto.ContactEmail) ? null : dto.ContactEmail.Trim(),
+            Issuer = issuer,
             Status = "Pending",
             CreatedAt = DateTime.UtcNow,
             UpdatedAt = DateTime.UtcNow
@@ -79,6 +91,13 @@ public class DomainsController : ControllerBase
         entity.Type = dto.Type.Trim();
         entity.DnsAuthConfigId = dto.DnsAuthConfigId;
         entity.ContactEmail = string.IsNullOrWhiteSpace(dto.ContactEmail) ? null : dto.ContactEmail.Trim();
+        if (!string.IsNullOrWhiteSpace(dto.Issuer))
+        {
+            var issuer = dto.Issuer.Trim();
+            if (!_registry.TryGet<IIssuer>(issuer, out _))
+                return BadRequest(new { code = 400, message = Rcodes.Msg(Rcodes.ProviderUnsupported, $"Unsupported certificate issuer: '{issuer}'."), data = new { field = "issuer" } });
+            entity.Issuer = issuer;
+        }
         entity.UpdatedAt = DateTime.UtcNow;
         await _db.SaveChangesAsync();
         _logger.LogInformation("Updated Domain id={Id}", id);
@@ -154,7 +173,7 @@ public class DomainsController : ControllerBase
 
     private static dynamic MapToResponse(Domain e)
     {
-        return new { e.Id, e.Name, e.Type, e.DnsAuthConfigId, e.ContactEmail, e.Status, e.CreatedAt, e.UpdatedAt };
+        return new { e.Id, e.Name, e.Type, e.DnsAuthConfigId, e.ContactEmail, e.Issuer, e.Status, e.CreatedAt, e.UpdatedAt };
     }
 }
 
@@ -162,5 +181,6 @@ public record CreateOrUpdateDomainRequest(
     string Name,
     string Type,
     int DnsAuthConfigId,
-    string? ContactEmail = null
+    string? ContactEmail = null,
+    string? Issuer = null
 );

@@ -302,6 +302,12 @@
         return typeof e === 'string' ? e : null;
     }
 
+    /** Localized label for a certificate issuer key; null when unknown (callers fall back to the key itself). */
+    function issuerLabel(key) {
+        var e = MSGS['issuer.' + key];
+        return typeof e === 'string' ? e : null;
+    }
+
     /** Fill a template with args, HTML-escaping every substituted value (args may contain raw provider errors). */
     function fill(tpl, args) {
         return tpl.replace(/\{(\w+)\}/g, function (_, k) {
@@ -443,7 +449,7 @@
         del: function (path) { return request('DELETE', path); },
         h: h, parseUtc: parseUtc, fmt: fmt, fmtDate: fmtDate, maskKey: maskKey,
         statusBadge: statusBadge, resultBadge: resultBadge, showAlert: showAlert, tableError: tableError,
-        providerLabel: providerLabel, renderDnsCheckReport: renderDnsCheckReport, withBusy: withBusy,
+        providerLabel: providerLabel, issuerLabel: issuerLabel, renderDnsCheckReport: renderDnsCheckReport, withBusy: withBusy,
         pager: pager, pagerState: pagerState,
         localizeErrorText: localizeErrorText,
         lang: function () { return lang; }, t: t, ready: ready, applyI18n: applyI18n, setLang: setLang

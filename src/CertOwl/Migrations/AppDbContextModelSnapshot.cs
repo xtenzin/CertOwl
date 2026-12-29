@@ -231,6 +231,10 @@ namespace CertOwl.Migrations
                     b.Property<int>("DnsAuthConfigId")
                         .HasColumnType("INTEGER");
 
+                    b.Property<string>("Issuer")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasColumnType("TEXT");

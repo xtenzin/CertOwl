@@ -5,6 +5,7 @@ using System.Text;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
+using CertOwl.CertsIssuers.LetsEncrypt;
 using CertOwl.CloudPlatforms.HuaweiCloud;
 using CertOwl.Core.Abstractions;
 using CertOwl.Core.Models;
@@ -62,13 +63,16 @@ public class DomainsControllerTests : IDisposable
 
         // API KEY authentication middleware
         builder.Services.AddSingleton<ILogger<ApiKeyAuthenticationMiddleware>, NullLogger<ApiKeyAuthenticationMiddleware>>();
-        builder.Services.AddScoped<CertOwl.Core.Abstractions.IIssuer, CertOwl.Services.CertesIssuer>();
+        builder.Services.AddLetsEncryptIssuers();
         builder.Services.AddScoped<CertOwl.Services.IssuanceService>();
         builder.Services.AddScoped<CertOwl.Services.CertificateService>();
         builder.Services.AddScoped<CertOwl.Core.Abstractions.IScmClient, CertOwl.CloudPlatforms.HuaweiCloud.HuaweiCloudScmClient>();
-        builder.Services.AddScoped<IPlatformRegistry>(sp => new PlatformRegistry(new IProviderComponent[] {
-            sp.GetRequiredService<IScmClient>(),
-        }));
+        builder.Services.AddScoped<IPlatformRegistry>(sp =>
+        {
+            var components = new List<IProviderComponent> { sp.GetRequiredService<IScmClient>() };
+            components.AddRange(sp.GetServices<IProviderComponent>());
+            return new PlatformRegistry(components);
+        });
         builder.Services.AddScoped<CertOwl.Services.CertificateSyncService>();
 
         var app = builder.Build();
@@ -186,6 +190,81 @@ public class DomainsControllerTests : IDisposable
         var doc = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
         Assert.Equal(400, doc.RootElement.GetProperty("code").GetInt32());
         Assert.StartsWith("[RCODE:BODY_MALFORMED]", doc.RootElement.GetProperty("message").GetString());
+    }
+
+    [Fact]
+    public async Task POST_Create_OmittedIssuer_DefaultsToProduction()
+    {
+        // Rule 39: the issuer choice is per domain; an omitted value falls back to the first
+        // registered issuer, which is the production Let's Encrypt directory.
+        var dnsId = await CreateIssuerTestDnsConfigAsync();
+        var json = $$"""{"name":"default-issuer.com","type":"Single","dns_auth_config_id":{{dnsId}}}""";
+        var response = await CreateClient("your-api-key-here").PostAsync("/v1/api/Domains", new StringContent(json, Encoding.UTF8, "application/json"));
+        Assert.True(response.StatusCode == HttpStatusCode.Created || response.StatusCode == HttpStatusCode.OK);
+        var doc = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        Assert.Equal("letsencrypt-prod", doc.RootElement.GetProperty("data").GetProperty("issuer").GetString());
+    }
+
+    [Fact]
+    public async Task POST_Create_ExplicitTestIssuer_IsAccepted()
+    {
+        var dnsId = await CreateIssuerTestDnsConfigAsync();
+        var json = $$"""{"name":"test-issuer.com","type":"Single","dns_auth_config_id":{{dnsId}},"issuer":"letsencrypt-test"}""";
+        var response = await CreateClient("your-api-key-here").PostAsync("/v1/api/Domains", new StringContent(json, Encoding.UTF8, "application/json"));
+        Assert.True(response.StatusCode == HttpStatusCode.Created || response.StatusCode == HttpStatusCode.OK);
+        var doc = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        Assert.Equal("letsencrypt-test", doc.RootElement.GetProperty("data").GetProperty("issuer").GetString());
+    }
+
+    [Fact]
+    public async Task POST_Create_UnknownIssuer_Returns400()
+    {
+        var dnsId = await CreateIssuerTestDnsConfigAsync();
+        var json = $$"""{"name":"bad-issuer.com","type":"Single","dns_auth_config_id":{{dnsId}},"issuer":"some-other-ca"}""";
+        var response = await CreateClient("your-api-key-here").PostAsync("/v1/api/Domains", new StringContent(json, Encoding.UTF8, "application/json"));
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        var doc = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        Assert.Equal(400, doc.RootElement.GetProperty("code").GetInt32());
+        Assert.StartsWith("[RCODE:PROVIDER_UNSUPPORTED]", doc.RootElement.GetProperty("message").GetString());
+        Assert.Equal("issuer", doc.RootElement.GetProperty("data").GetProperty("field").GetString());
+    }
+
+    [Fact]
+    public async Task PUT_Update_Issuer_SwitchesAndPersistsWhenOmitted()
+    {
+        var dnsId = await CreateIssuerTestDnsConfigAsync();
+
+        var createJson = $$"""{"name":"issuer-switch.com","type":"Single","dns_auth_config_id":{{dnsId}}}""";
+        var createResp = await CreateClient("your-api-key-here").PostAsync("/v1/api/Domains", new StringContent(createJson, Encoding.UTF8, "application/json"));
+        var createDoc = JsonDocument.Parse(await createResp.Content.ReadAsStringAsync());
+        var data = createDoc.RootElement.GetProperty("data");
+        var id = data.TryGetProperty("Id", out var idProp) ? idProp.GetInt32() : data.TryGetProperty("id", out var idLower) ? idLower.GetInt32() : 0;
+        Assert.NotEqual(0, id);
+
+        // An explicit issuer switches the choice.
+        var switchJson = $$"""{"name":"issuer-switch.com","type":"Single","dns_auth_config_id":{{dnsId}},"issuer":"letsencrypt-test"}""";
+        var switchResp = await CreateClient("your-api-key-here").PutAsync($"/v1/api/Domains/{id}", new StringContent(switchJson, Encoding.UTF8, "application/json"));
+        Assert.Equal(HttpStatusCode.OK, switchResp.StatusCode);
+        var switchDoc = JsonDocument.Parse(await switchResp.Content.ReadAsStringAsync());
+        Assert.Equal("letsencrypt-test", switchDoc.RootElement.GetProperty("data").GetProperty("issuer").GetString());
+
+        // Omitting the issuer keeps the current choice (old clients never send the field).
+        var keepJson = $$"""{"name":"issuer-switch.com","type":"Single","dns_auth_config_id":{{dnsId}}}""";
+        var keepResp = await CreateClient("your-api-key-here").PutAsync($"/v1/api/Domains/{id}", new StringContent(keepJson, Encoding.UTF8, "application/json"));
+        Assert.Equal(HttpStatusCode.OK, keepResp.StatusCode);
+        var keepDoc = JsonDocument.Parse(await keepResp.Content.ReadAsStringAsync());
+        Assert.Equal("letsencrypt-test", keepDoc.RootElement.GetProperty("data").GetProperty("issuer").GetString());
+    }
+
+    private async Task<int> CreateIssuerTestDnsConfigAsync()
+    {
+        var dnsJson = """{"provider_type":"HuaweiCloud","access_key_id":"AK123","access_key_secret":"SK456","region":"cn-north-4","name":"签发方测试"}""";
+        var dnsResp = await CreateClient("your-api-key-here").PostAsync("/v1/api/DnsAuthConfigs", new StringContent(dnsJson, Encoding.UTF8, "application/json"));
+        var dnsBody = await dnsResp.Content.ReadAsStringAsync();
+        Assert.True(dnsResp.StatusCode == HttpStatusCode.OK || dnsResp.StatusCode == HttpStatusCode.Created, dnsBody);
+        var dnsDoc = JsonDocument.Parse(dnsBody);
+        var dnsData = dnsDoc.RootElement.GetProperty("data");
+        return dnsData.TryGetProperty("Id", out var d1) ? d1.GetInt32() : dnsData.TryGetProperty("id", out var d2) ? d2.GetInt32() : 0;
     }
 
     [Fact]

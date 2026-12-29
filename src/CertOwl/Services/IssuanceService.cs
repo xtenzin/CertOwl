@@ -1,5 +1,3 @@
-using System.Security.Cryptography;
-using System.Text;
 using CertOwl.Core.Abstractions;
 using CertOwl.Core.Models;
 
@@ -10,15 +8,13 @@ public class IssuanceService
 {
     private readonly ILogger<IssuanceService> _logger;
     private readonly IConfiguration _config;
-    private readonly IIssuer _issuer;
     private readonly IPlatformRegistry _registry;
 
     /// <summary>Constructor.</summary>
-    public IssuanceService(ILogger<IssuanceService> logger, IConfiguration config, IIssuer issuer, IPlatformRegistry registry)
+    public IssuanceService(ILogger<IssuanceService> logger, IConfiguration config, IPlatformRegistry registry)
     {
         _logger = logger;
         _config = config;
-        _issuer = issuer;
         _registry = registry;
     }
 
@@ -32,18 +28,22 @@ public class IssuanceService
         if (!_registry.TryGet<IDnsProvider>(dnsConfig.ProviderType, out var provider))
             return new IssuanceResult(false, Rcodes.Msg(Rcodes.ProviderUnsupported, $"Unsupported DNS provider: '{dnsConfig.ProviderType}'."));
 
+        // The issuer is a per-domain choice (rule 39), resolved through the registry; an empty or
+        // unknown selection is a clear error, never a silent fallback to some global CA.
+        if (!_registry.TryGet<IIssuer>(domain.Issuer, out var issuer))
+            return new IssuanceResult(false, Rcodes.Msg(Rcodes.ProviderUnsupported, $"Unsupported certificate issuer: '{domain.Issuer}'."));
+
         var accountEmail = ResolveEmail(domain);
 
         var request = new IssueRequest(
             GetDnsNames(domain.Name, domain.Type),
             accountEmail,
-            _config.GetValue("Issuance:Staging", false),
             _config["Issuance:AccountKeyPath"] ?? "/data/issuance-account.key",
             provider,
             dnsConfig,
             _config.GetValue("Issuance:DnsPropagationSeconds", 20));
 
-        var outcome = await _issuer.IssueAsync(request, ct);
+        var outcome = await issuer.IssueAsync(request, ct);
         if (!outcome.Success || outcome.FullchainPem == null || outcome.KeyPem == null)
             return new IssuanceResult(false, Rcodes.Msg(Rcodes.IssuanceFailed, outcome.Error ?? "Issuance failed."));
 
@@ -94,23 +94,6 @@ public class IssuanceService
         return type == "Wildcard"
             ? new[] { baseDomain, "*." + baseDomain }
             : new[] { domain };
-    }
-
-    /// <summary>Computes the TXT record name for the DNS-01 challenge.</summary>
-    /// <param name="domain">Domain name (may carry the * prefix).</param>
-    /// <returns>In the form _acme-challenge.example.com.</returns>
-    public static string GetTxtRecordName(string domain)
-    {
-        return "_acme-challenge." + GetBaseDomain(domain);
-    }
-
-    /// <summary>Computes the TXT value per RFC 8555: base64url of the SHA-256 digest of keyAuthorization (= padding stripped).</summary>
-    /// <param name="keyAuthz">The challenge's KeyAuthorization.</param>
-    /// <returns>TXT record value.</returns>
-    public static string GetTxtValue(string keyAuthz)
-    {
-        var hash = SHA256.HashData(Encoding.UTF8.GetBytes(keyAuthz));
-        return Convert.ToBase64String(hash).TrimEnd('=').Replace('+', '-').Replace('/', '_');
     }
 
     /// <summary>Splits the fullchain PEM: the first certificate block is the leaf certificate, the rest is the intermediate chain.</summary>

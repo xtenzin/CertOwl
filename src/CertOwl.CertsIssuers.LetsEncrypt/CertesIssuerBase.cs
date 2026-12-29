@@ -1,48 +1,57 @@
 using System.Security.Cryptography.X509Certificates;
 using Certes;
 using Certes.Acme;
+using CertOwl.Core;
 using CertOwl.Core.Abstractions;
 using CertOwl.Core.Models;
+using Microsoft.Extensions.Logging;
 
-namespace CertOwl.Services;
+namespace CertOwl.CertsIssuers.LetsEncrypt;
 
-/// <summary>Real issuance implementation based on Certes (DNS-01 domain validation, Let's Encrypt production/staging directories).</summary>
+/// <summary>
+/// Shared Certes-based DNS-01 issuance flow. Each concrete issuer pins its own ACME directory
+/// (CI13-004: the directory address is owned by the implementation, never hardcoded upstream)
+/// and its own provider string; the flow itself lives here once.
+/// </summary>
 /// <remarks>
 /// Shapes verified by reflection (Certes 4.1.0): AcmeContext(Uri, IKey), NewAccount(string, bool) (extension method),
 /// NewOrder(IList&lt;string&gt;), authz.Dns() → KeyAuthz/Validate(), Generate(CsrInfo, IKey) → CertificateChain.ToPem(),
 /// KeyFactory.NewKey/FromPem; IKey extends IEncodable, hence ToPem() exists.
 /// </remarks>
-public class CertesIssuer : IIssuer
+internal abstract class CertesIssuerBase : IIssuer
 {
-    private readonly ILogger<CertesIssuer> _logger;
+    private readonly ILogger _logger;
 
     /// <summary>Constructor.</summary>
-    /// <param name="logger">Logger.</param>
-    public CertesIssuer(ILogger<CertesIssuer> logger)
+    /// <param name="logger">Logger for failure diagnostics.</param>
+    protected CertesIssuerBase(ILogger logger)
     {
         _logger = logger;
     }
 
+    /// <summary>The ACME directory this issuer talks to; owned by the concrete implementation.</summary>
+    protected abstract Uri AcmeServer { get; }
+
+    /// <inheritdoc />
+    public abstract string ProviderType { get; }
+
     /// <inheritdoc />
     public async Task<IssueOutcome> IssueAsync(IssueRequest request, CancellationToken ct = default)
     {
-        var baseDomain = IssuanceService.GetBaseDomain(request.DnsNames[0]);
-        var recordName = IssuanceService.GetTxtRecordName(baseDomain);
+        var baseDomain = DomainNames.GetBaseDomain(request.DnsNames[0]);
+        var recordName = AcmeDns01.GetTxtRecordName(baseDomain);
         var addedValues = new List<string>();
         try
         {
             var accountKey = LoadOrCreateAccountKey(request.AccountKeyPath);
-            var server = request.UseStagingCa
-                ? WellKnownServers.LetsEncryptStagingV2
-                : WellKnownServers.LetsEncryptV2;
-            var ctx = new AcmeContext(server, accountKey);
+            var ctx = new AcmeContext(AcmeServer, accountKey);
             await ctx.NewAccount(request.ContactEmail, true);
             var order = await ctx.NewOrder(request.DnsNames.ToList());
 
             foreach (var authz in await order.Authorizations())
             {
                 var challenge = await authz.Dns();
-                var value = IssuanceService.GetTxtValue(challenge.KeyAuthz);
+                var value = AcmeDns01.GetTxtValue(challenge.KeyAuthz);
                 await request.DnsProvider.AddTxtAsync(baseDomain, recordName, value, request.DnsCredential, ct);
                 addedValues.Add(value);
                 await Task.Delay(TimeSpan.FromSeconds(request.DnsPropagationSeconds), ct);
@@ -150,4 +159,38 @@ public class CertesIssuer : IIssuer
         File.WriteAllText(path, key.ToPem());
         return key;
     }
+}
+
+/// <summary>The production Let's Encrypt issuer (RFC 8555 directory V2).</summary>
+internal sealed class LetsEncryptProductionIssuer : CertesIssuerBase
+{
+    /// <summary>Constructor.</summary>
+    /// <param name="logger">Logger for failure diagnostics.</param>
+    public LetsEncryptProductionIssuer(ILogger<LetsEncryptProductionIssuer> logger)
+        : base(logger)
+    {
+    }
+
+    /// <inheritdoc />
+    public override string ProviderType => LetsEncryptIssuerIds.Production;
+
+    /// <inheritdoc />
+    protected override Uri AcmeServer => WellKnownServers.LetsEncryptV2;
+}
+
+/// <summary>The staging (testing) Let's Encrypt issuer; issuing here does not consume production rate limits.</summary>
+internal sealed class LetsEncryptTestIssuer : CertesIssuerBase
+{
+    /// <summary>Constructor.</summary>
+    /// <param name="logger">Logger for failure diagnostics.</param>
+    public LetsEncryptTestIssuer(ILogger<LetsEncryptTestIssuer> logger)
+        : base(logger)
+    {
+    }
+
+    /// <inheritdoc />
+    public override string ProviderType => LetsEncryptIssuerIds.Test;
+
+    /// <inheritdoc />
+    protected override Uri AcmeServer => WellKnownServers.LetsEncryptStagingV2;
 }

@@ -14,6 +14,10 @@
         </select>
     </div>
     <div class="mb-3">
+        <label for="Issuer" class="form-label" data-i18n="domains.form.labelIssuer"></label>
+        <select id="Issuer" class="form-select"><option value="" data-i18n="domains.form.loading"></option></select>
+    </div>
+    <div class="mb-3">
         <label for="DnsAuthConfigId" class="form-label" data-i18n="domains.form.labelDns"></label>
         <select id="DnsAuthConfigId" class="form-select"><option value="" data-i18n="domains.form.loading"></option></select>
     </div>
@@ -28,7 +32,7 @@
 <script>
 window.DomainForm = {
     // dropdown shows "name (masked AK)", never the raw AK
-    fill: function (providers, configs, d) {
+    fill: function (providers, configs, issuers, d) {
         var names = {};
         providers.forEach(function (p) { names[p.name] = CertOwl.providerLabel(p.name) || p.display_name; });
         var sel = document.getElementById('DnsAuthConfigId');
@@ -36,11 +40,16 @@ window.DomainForm = {
             var label = (c.name || names[c.provider_type] || c.provider_type) + ' (' + CertOwl.maskKey(c.access_key_id) + ')';
             return '<option value="' + c.id + '">' + CertOwl.h(label) + '</option>';
         }).join('');
+        var isel = document.getElementById('Issuer');
+        isel.innerHTML = issuers.map(function (i) {
+            return '<option value="' + CertOwl.h(i.name) + '">' + CertOwl.h(CertOwl.issuerLabel(i.name) || i.name) + '</option>';
+        }).join('');
         if (d) {
             document.getElementById('Name').value = d.name || '';
             document.getElementById('Type').value = d.type || '';
             sel.value = String(d.dns_auth_config_id);
             document.getElementById('ContactEmail').value = d.contact_email || '';
+            isel.value = d.issuer || (isel.options.length ? isel.options[0].value : '');
         }
         DomainForm.updateHint();
     },
@@ -58,9 +67,10 @@ window.DomainForm = {
                 name: document.getElementById('Name').value.trim(),
                 type: document.getElementById('Type').value,
                 dns_auth_config_id: parseInt(document.getElementById('DnsAuthConfigId').value, 10) || 0,
-                contact_email: document.getElementById('ContactEmail').value.trim() || null
+                contact_email: document.getElementById('ContactEmail').value.trim() || null,
+                issuer: document.getElementById('Issuer').value
             };
-            if (!d.name || !d.type || d.dns_auth_config_id <= 0) {
+            if (!d.name || !d.type || d.dns_auth_config_id <= 0 || !d.issuer) {
                 CertOwl.showAlert(errorBox, 'danger', CertOwl.t('domains.form.required'));
                 return;
             }

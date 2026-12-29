@@ -54,7 +54,6 @@ public class PaginationTests : IDisposable
         builder.Services.AddUnifiedApiErrors();
         builder.Services.AddSingleton<ISecretCipher, SecretCipher>();
         builder.Services.AddSingleton<ILogger<ApiKeyAuthenticationMiddleware>, NullLogger<ApiKeyAuthenticationMiddleware>>();
-        builder.Services.AddScoped<IIssuer, CertesIssuer>();
         builder.Services.AddScoped<IssuanceService>();
         builder.Services.AddScoped<CertificateService>();
         builder.Services.AddScoped<IScmClient, HuaweiCloudScmClient>();

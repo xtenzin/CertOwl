@@ -39,7 +39,7 @@ Then open `http://<host>:18090/ui` and log in with the `CERTOWL_API_KEY` from `.
 | --- | --- | --- |
 | `CERTOWL_API_KEY` | Required. API/UI login key(s); comma-separated for several. compose fails with an error when unset | none |
 | `CERTOWL_CREDENTIAL_KEY` | Required. Base64 of a random 16-byte middle key segment; together with the random per-record prefix/suffix stored beside the ciphertext it forms the 32-byte AES-256 key that encrypts DNS credential secrets at rest. The app refuses to start when unset. Generate with `openssl rand -base64 16`. Losing the key makes stored secrets unrecoverable (re-enter the cloud credentials); changing it makes existing ciphertext undecryptable — keep a backup together with `.env` | none |
-| `STAGING_CA` | `true` uses the Let's Encrypt staging authority (certs not trusted by browsers, no production quota consumed); `false` issues real production certificates. The example defaults to `true`; production deployments must explicitly set `false` | `false` (compose fallback) |
+| `STAGING_CA` | One-time upgrade input (since the per-domain issuer selection, no longer a runtime item): when upgrading an existing database it decides which authority the domains created before the issuer field existed are bound to — `true` the Let's Encrypt staging authority (certs not trusted by browsers, no production quota consumed), `false` production. The example defaults to `true`; production upgrades must explicitly set `false`. Inert after the first upgrade start | `false` (compose fallback) |
 | `DNS_PROPAGATION_SECONDS` | Seconds to wait after the DNS TXT record is written | `20` |
 | `CONTAINER_NAME` | Container name; on shared servers include an account tag for parallel deployments | `certowl` |
 | `HOST_PORT` | Host port published by the container (the container itself always listens on 80) | `18090` |
@@ -70,5 +70,6 @@ tar czf certowl-data-backup.tar.gz -C deploy data
 On shared/staging servers, give each deployment its own directory
 `/data/docker/services/{account}/certowl/{task-tag}/` with its own compose file and `.env`.
 In `.env`, set `CONTAINER_NAME` to a name tagged with the account and `HOST_PORT` to a free port, and check
-port usage before starting. Keep `STAGING_CA=true` on test servers: only the staging authority is used, so no
-Let's Encrypt production quota is consumed. Never put secrets in the repository or in command-line arguments.
+port usage before starting. On test servers select the staging issuer per domain (or upgrade with
+`STAGING_CA=true` once): only the staging authority is used, so no Let's Encrypt production quota is
+consumed. Never put secrets in the repository or in command-line arguments.

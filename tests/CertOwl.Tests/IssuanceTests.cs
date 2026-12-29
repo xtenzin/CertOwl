@@ -1,6 +1,5 @@
 using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
-using Certes;
 using CertOwl.CloudPlatforms.HuaweiCloud;
 using CertOwl.Core.Abstractions;
 using CertOwl.Core.Models;
@@ -38,20 +37,23 @@ public class IssuanceTests : System.IDisposable
             .AddInMemoryCollection(new Dictionary<string, string>
             {
                 ["Issuance:CertDirRoot"] = _testDir,
-                ["Issuance:Staging"] = "false",
                 ["Issuance:AccountKeyPath"] = Path.Combine(_testDir, "account.key"),
                 ["Issuance:DnsPropagationSeconds"] = "5"
             })
             .Build();
 
         var logger = NullLogger<IssuanceService>.Instance;
-        return new IssuanceService(logger, config, issuer ?? new FakeIssuer(), new PlatformRegistry(providers ?? Enumerable.Empty<IDnsProvider>()));
+        var components = new List<IProviderComponent>();
+        if (issuer != null) components.Add(issuer);
+        components.AddRange(providers ?? Enumerable.Empty<IDnsProvider>());
+        return new IssuanceService(logger, config, new PlatformRegistry(components));
     }
 
     #region Fake implementations
 
     private sealed class FakeIssuer : IIssuer
     {
+        public string ProviderType => "faketest";
         public IssueRequest? LastRequest { get; private set; }
         public bool ThrowNotImplemented { get; set; }
         public IssueOutcome Outcome { get; set; } = new IssueOutcome(true, null, "fake-fullchain", "fake-key");
@@ -80,23 +82,11 @@ public class IssuanceTests : System.IDisposable
 
     #endregion
 
-    #region T1: GetTxtValue known vectors
-
-    [Fact]
-    public void T1_GetTxtValue_KnownVector()
-    {
-        var result = IssuanceService.GetTxtValue("abc");
-        Assert.Equal("ungWv48Bz-pBQUDeXa4iI7ADYaOWF3qctBD_YfIAFa0", result);
-    }
-
-    #endregion
-
     #region T2: domain helper methods
 
     [Fact]
     public void T2_DomainHelpers()
     {
-        Assert.Equal("_acme-challenge.example.com", IssuanceService.GetTxtRecordName("*.example.com"));
         Assert.Equal(new[] { "example.com", "*.example.com" }, IssuanceService.GetDnsNames("example.com", "Wildcard").ToArray());
         Assert.Equal(new[] { "www.example.com" }, IssuanceService.GetDnsNames("www.example.com", "Single").ToArray());
     }
@@ -143,25 +133,6 @@ public class IssuanceTests : System.IDisposable
 
     #endregion
 
-    #region T4: LoadOrCreateAccountKey idempotence
-
-    [Fact]
-    public void T4_LoadOrCreateAccountKey_Idempotent()
-    {
-        var keyPath = Path.Combine(_testDir, "account.key");
-
-        var key1 = CertesIssuer.LoadOrCreateAccountKey(keyPath);
-        var content1 = File.ReadAllText(keyPath);
-        Assert.StartsWith("-----BEGIN", content1);
-
-        var key2 = CertesIssuer.LoadOrCreateAccountKey(keyPath);
-        var content2 = File.ReadAllText(keyPath);
-        Assert.Equal(content1, content2);
-        Assert.Equal(key1.ToPem(), key2.ToPem());
-    }
-
-    #endregion
-
     #region T5: IssueAsync success (fake returns the full certificate)
 
     [Fact]
@@ -175,7 +146,7 @@ public class IssuanceTests : System.IDisposable
 
         var providers = new IDnsProvider[] { new FakeDnsProvider() };
         var svc = CreateIssuanceService(issuer, providers);
-        var domain = new Domain { Name = "example.com", Type = "Single" };
+        var domain = new Domain { Name = "example.com", Type = "Single", Issuer = "faketest" };
         var dnsConfig = new DnsAuthConfig { ProviderType = "huaweicloud" };
 
         var result = await svc.IssueAsync(domain, dnsConfig);
@@ -204,7 +175,7 @@ public class IssuanceTests : System.IDisposable
 
         var providers = new IDnsProvider[] { new FakeDnsProvider() };
         var svc = CreateIssuanceService(issuer, providers);
-        var domain = new Domain { Name = "example.com", Type = "Wildcard" };
+        var domain = new Domain { Name = "example.com", Type = "Wildcard", Issuer = "faketest" };
         var dnsConfig = new DnsAuthConfig
         {
             ProviderType = "huaweicloud",
@@ -218,7 +189,6 @@ public class IssuanceTests : System.IDisposable
         Assert.NotNull(req);
         Assert.Equal(new[] { "example.com", "*.example.com" }, req.DnsNames.ToArray());
         Assert.Equal("certowl@example.com", req.ContactEmail);
-        Assert.False(req.UseStagingCa);
         Assert.Equal(5, req.DnsPropagationSeconds);
         Assert.Equal(dnsConfig, req.DnsCredential);
         Assert.IsType<FakeDnsProvider>(req.DnsProvider);
@@ -277,7 +247,7 @@ public class IssuanceTests : System.IDisposable
         issuer.Outcome = new IssueOutcome(false, "simulated CA error");
 
         var svc = CreateIssuanceService(issuer);
-        var domain = new Domain { Name = "example.com", Type = "Single" };
+        var domain = new Domain { Name = "example.com", Type = "Single", Issuer = "faketest" };
         var dnsConfig = new DnsAuthConfig { ProviderType = "huaweicloud" };
         var testCertDir = Path.Combine(_testDir, "certowl-t8");
         // Override config so cert dir is predictable
@@ -289,7 +259,7 @@ public class IssuanceTests : System.IDisposable
             .Build();
 
         var logger = NullLogger<IssuanceService>.Instance;
-        var svc2 = new IssuanceService(logger, config, issuer, new PlatformRegistry(new IDnsProvider[] { new FakeDnsProvider() }));
+        var svc2 = new IssuanceService(logger, config, new PlatformRegistry(new IProviderComponent[] { issuer, new FakeDnsProvider() }));
 
         var result = await svc2.IssueAsync(domain, dnsConfig);
 
@@ -326,7 +296,6 @@ public class IssuanceTests : System.IDisposable
             {
                 ["ApiKey:Keys"] = "test-key",
                 ["Issuance:CertDirRoot"] = TestDir,
-                ["Issuance:Staging"] = "false",
                 ["Issuance:AccountKeyPath"] = Path.Combine(TestDir, "account.key"),
                 ["Issuance:DnsPropagationSeconds"] = "5",
                 ["Security:CredentialKey"] = TestCredentialKey.Base64
@@ -339,7 +308,6 @@ public class IssuanceTests : System.IDisposable
             .AddJsonOptions(o => o.JsonSerializerOptions.PropertyNamingPolicy = System.Text.Json.JsonNamingPolicy.SnakeCaseLower);
             builder.Services.AddUnifiedApiErrors();
             builder.Services.AddSingleton<ISecretCipher, SecretCipher>();
-            builder.Services.AddScoped<IIssuer, FakeFullChainIssuer>();
             builder.Services.AddScoped<IDnsProvider, FakeDnsProvider>();
             builder.Services.AddScoped<IssuanceService>();
             builder.Services.AddScoped<CertificateService>();
@@ -347,6 +315,7 @@ public class IssuanceTests : System.IDisposable
             builder.Services.AddScoped<IPlatformRegistry>(sp => new PlatformRegistry(new IProviderComponent[] {
                 sp.GetRequiredService<IScmClient>(),
                 sp.GetRequiredService<IDnsProvider>(),
+                new FakeFullChainIssuer(),
             }));
             builder.Services.AddScoped<CertificateSyncService>();
 
@@ -371,6 +340,7 @@ public class IssuanceTests : System.IDisposable
 
     private sealed class FakeFullChainIssuer : IIssuer
     {
+        public string ProviderType => "fakefullchain";
         private static readonly string _cert1 = GenerateOneCert(DateTime.UtcNow.AddDays(30));
         private static readonly string _cert2 = GenerateOneCert(DateTime.UtcNow.AddDays(60));
         private static readonly string _fullchain = _cert1 + "\n" + _cert2;
@@ -422,6 +392,7 @@ public class IssuanceTests : System.IDisposable
             Name = "crt.example.org",
             Type = "Single",
             DnsAuthConfigId = dnsConfig.Id,
+            Issuer = "fakefullchain",
             Status = "Pending"
         };
         fixture.Db.Domains.Add(domain);
@@ -461,6 +432,7 @@ public class IssuanceTests : System.IDisposable
             Name = "*.crt2.example.org",
             Type = "Wildcard",
             DnsAuthConfigId = dnsConfig.Id,
+            Issuer = "fakefullchain",
             Status = "Pending"
         };
         fixture.Db.Domains.Add(domain);

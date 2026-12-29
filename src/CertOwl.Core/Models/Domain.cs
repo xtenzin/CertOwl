@@ -20,6 +20,10 @@ public class Domain
     /// <summary>Contact email for certificate issuance (optional). When empty, issuance auto-generates certowl@{root domain}.</summary>
     public string? ContactEmail { get; set; }
 
+    /// <summary>Issuer selection: the provider string of the issuer implementation this domain uses (rule 39).
+    /// Empty means unbound; existing rows are bound once at startup according to the legacy CA switch.</summary>
+    public string Issuer { get; set; } = string.Empty;
+
     /// <summary>Status: Pending/Issued/Renewing/RenewFailed/Expired.</summary>
     public string Status { get; set; } = "Pending";
 

@@ -1,3 +1,4 @@
+using CertOwl.CertsIssuers.LetsEncrypt;
 using CertOwl.CloudPlatforms.Aliyun;
 using CertOwl.CloudPlatforms.HuaweiCloud;
 using CertOwl.CloudPlatforms.TencentCloud;
@@ -40,7 +41,6 @@ public class Program
     });
         builder.Services.AddUnifiedApiErrors();
         builder.Services.AddRazorPages();
-        builder.Services.AddScoped<CertOwl.Core.Abstractions.IIssuer, CertOwl.Services.CertesIssuer>();
         builder.Services.AddScoped<CertOwl.Services.IssuanceService>();
         builder.Services.AddScoped<CertOwl.Services.CertificateService>();
         // Cloud platform implementations come from their own libraries (R19/R20): each Add call
@@ -48,6 +48,9 @@ public class Program
         builder.Services.AddAliyunCloudPlatform();
         builder.Services.AddTencentCloudPlatform();
         builder.Services.AddHuaweiCloudPlatform();
+        // Certificate issuer implementations come from their own library too (R21): both the
+        // production and the staging Let's Encrypt issuers join the platform registry.
+        builder.Services.AddLetsEncryptIssuers();
         builder.Services.AddScoped<CertOwl.Services.DnsCheckService>();
         builder.Services.AddScoped<CertOwl.Services.CertificateSyncService>();
         builder.Services.AddScoped<CertOwl.Services.CertificateCdnService>();
@@ -89,6 +92,27 @@ public class Program
             {
                 db.SaveChanges();
                 app.Logger.LogInformation("Migrated {Count} DNS credential secret(s) from plaintext to encrypted storage.", legacy.Count);
+            }
+        }
+
+        // One-time migration for the per-domain issuer selection (rule 39): domains created before
+        // the issuer field existed carry an empty issuer; bind them to the implementation matching
+        // the legacy global CA switch (Issuance:Staging) so upgrade does not change issuance
+        // behaviour. The switch is read here and nowhere else — it is no longer a runtime item.
+        using (var scope = app.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            var staging = builder.Configuration.GetValue("Issuance:Staging", false);
+            var target = staging ? LetsEncryptIssuerIds.Test : LetsEncryptIssuerIds.Production;
+            var unbound = db.Domains.Where(d => d.Issuer == string.Empty).ToList();
+            foreach (var row in unbound)
+            {
+                row.Issuer = target;
+            }
+            if (unbound.Count > 0)
+            {
+                db.SaveChanges();
+                app.Logger.LogInformation("Bound {Count} domain(s) to issuer {Issuer} from the legacy CA switch.", unbound.Count, target);
             }
         }
 

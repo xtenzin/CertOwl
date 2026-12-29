@@ -38,6 +38,8 @@ services:
       ApiKey__Keys: "${CERTOWL_API_KEY:?请先在 deploy/.env 设置 CERTOWL_API_KEY}"
       Issuance__AccountKeyPath: "/data/issuance-account.key"
       Issuance__CertDirRoot: "/data/certs"
+      # 一次性升级输入：v0.5.0 前创建的存量域名签发方为空，启动时按此开关绑定到
+      # 生产/测试 Let's Encrypt 机构；绑定完成后不再是运行时配置项。
       Issuance__Staging: "${STAGING_CA:-false}"
       Issuance__DnsPropagationSeconds: "${DNS_PROPAGATION_SECONDS:-20}"
       # 凭证加密密钥：随机 16 字节中段密钥段的 base64，与随库存放的随机首尾字节合成 32 字节 AES-256 密钥；
