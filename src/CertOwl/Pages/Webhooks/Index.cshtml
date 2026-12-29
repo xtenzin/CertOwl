@@ -1,26 +1,9 @@
 @page
 @{ ViewData["PageId"] = "webhooks"; }
 
-<h2 data-i18n="webhooks.index.title"></h2>
-
-<div class="card mb-3">
-    <div class="card-body">
-        <h6 class="card-title" data-i18n="webhooks.settings.title"></h6>
-        <div id="settingsError"></div>
-        <div class="row g-2 align-items-end">
-            <div class="col-auto">
-                <label for="Th1" class="form-label mb-1" data-i18n="webhooks.settings.thresholds"></label>
-                <input id="Th1" type="number" min="1" class="form-control form-control-sm" style="width: 6rem;" />
-            </div>
-            <div class="col-auto"><input id="Th2" type="number" min="1" class="form-control form-control-sm" style="width: 6rem;" aria-label="tier 2" /></div>
-            <div class="col-auto"><input id="Th3" type="number" min="1" class="form-control form-control-sm" style="width: 6rem;" aria-label="tier 3" /></div>
-            <div class="col-auto">
-                <button type="button" class="btn btn-sm btn-primary" id="saveSettingsBtn" data-i18n="webhooks.settings.save"></button>
-            </div>
-        </div>
-        <div class="form-text" data-i18n="webhooks.settings.thresholdHint"></div>
-        <div id="settingsResult"></div>
-    </div>
+<div class="d-flex align-items-center gap-2 mb-3">
+    <h2 data-i18n="webhooks.index.title" class="mb-0"></h2>
+    <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-toggle="modal" data-bs-target="#settingsModal" data-i18n="webhooks.settings.title"></button>
 </div>
 
 <p><a href="/ui/Webhooks/Create" class="btn btn-primary" data-i18n="webhooks.index.create"></a></p>
@@ -38,6 +21,41 @@
     </thead>
     <tbody id="hookRows"><tr><td colspan="6" class="text-muted" data-i18n="webhooks.index.loading"></td></tr></tbody>
 </table>
+
+<div class="modal fade" id="settingsModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" data-i18n="webhooks.settings.title"></h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="" data-i18n-aria-label="webhooks.settings.close"></button>
+            </div>
+            <div class="modal-body">
+                <div id="settingsError"></div>
+                <div class="row g-2 align-items-center mb-2">
+                    <label for="Th1" class="col-auto col-form-label col-form-label-sm mb-0" data-i18n="webhooks.settings.tier1"></label>
+                    <div class="col-auto"><input id="Th1" type="number" min="1" class="form-control form-control-sm" style="width: 6rem;" /></div>
+                    <div class="col-auto mb-0" data-i18n="webhooks.settings.unit"></div>
+                </div>
+                <div class="row g-2 align-items-center mb-2">
+                    <label for="Th2" class="col-auto col-form-label col-form-label-sm mb-0" data-i18n="webhooks.settings.tier2"></label>
+                    <div class="col-auto"><input id="Th2" type="number" min="1" class="form-control form-control-sm" style="width: 6rem;" /></div>
+                    <div class="col-auto mb-0" data-i18n="webhooks.settings.unit"></div>
+                </div>
+                <div class="row g-2 align-items-center mb-2">
+                    <label for="Th3" class="col-auto col-form-label col-form-label-sm mb-0" data-i18n="webhooks.settings.tier3"></label>
+                    <div class="col-auto"><input id="Th3" type="number" min="1" class="form-control form-control-sm" style="width: 6rem;" /></div>
+                    <div class="col-auto mb-0" data-i18n="webhooks.settings.unit"></div>
+                </div>
+                <div class="form-text" data-i18n="webhooks.settings.thresholdHint"></div>
+                <div id="settingsResult"></div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal" data-i18n="webhooks.settings.close"></button>
+                <button type="button" class="btn btn-primary" id="saveSettingsBtn" data-i18n="webhooks.settings.save"></button>
+            </div>
+        </div>
+    </div>
+</div>
 
 @section Scripts {
 <script>
@@ -80,7 +98,7 @@ CertOwl.ready(async function () {
         try {
             var rows = (await C.get('/webhook-configs')).data.items;
             tbody.innerHTML = rows.length ? rows.map(function (k) {
-                return '<tr><td>' + C.h(k.name) + '</td><td>' + C.h(k.url) + '</td><td>' + eventLabels(k.events) + '</td><td>'
+                return '<tr><td>' + C.h(k.name) + '</td><td class="certowl-url-trunc" title="' + C.h(k.url) + '">' + C.h(k.url) + '</td><td>' + eventLabels(k.events) + '</td><td>'
                     + (k.enabled ? '<span class="badge bg-success">' + C.h(C.t('webhooks.index.enabled')) + '</span>'
                                  : '<span class="badge bg-secondary">' + C.h(C.t('webhooks.index.disabled')) + '</span>') + '</td><td>'
                     + C.h(C.fmt(k.updated_at)) + '</td><td>'

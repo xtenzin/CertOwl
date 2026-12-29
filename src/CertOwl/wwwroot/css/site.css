@@ -24,3 +24,11 @@
     --bs-btn-disabled-border-color: #2e5079;
     --bs-btn-focus-shadow-rgb: 46, 80, 121;
 }
+
+/* Delivery URLs in table cells: single line, ellipsis beyond the column cap. */
+.certowl-url-trunc {
+    max-width: 22rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}

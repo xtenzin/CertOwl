@@ -648,12 +648,16 @@
   "webhooks.index.enabled": "已启用",
   "webhooks.index.loading": "加载中…",
   "webhooks.index.title": "Webhook 通知",
-  "webhooks.settings.loadFailed": "设置加载失败：",
+    "webhooks.settings.close": "关闭",
+  "webhooks.settings.tier1": "第一档（临期）",
+  "webhooks.settings.tier2": "第二档",
+  "webhooks.settings.tier3": "第三档",
+  "webhooks.settings.unit": "天",
+"webhooks.settings.loadFailed": "设置加载失败：",
   "webhooks.settings.save": "保存设置",
   "webhooks.settings.saveFailed": "保存失败：",
   "webhooks.settings.saved": "通知设置已保存。",
   "webhooks.settings.saving": "保存中…",
-  "webhooks.settings.thresholds": "证书临期通知档位（天，从大到小）",
   "webhooks.settings.thresholdHint": "证书到期前首次进入任一档位时通知一次，同一档位不重复通知。",
   "webhooks.settings.title": "通知设置"
 }

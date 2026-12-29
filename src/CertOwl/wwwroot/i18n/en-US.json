@@ -648,12 +648,16 @@
   "webhooks.index.enabled": "Enabled",
   "webhooks.index.loading": "Loading…",
   "webhooks.index.title": "Webhooks",
-  "webhooks.settings.loadFailed": "Failed to load settings: ",
+    "webhooks.settings.close": "Close",
+  "webhooks.settings.tier1": "Tier 1 (expiring soon)",
+  "webhooks.settings.tier2": "Tier 2",
+  "webhooks.settings.tier3": "Tier 3",
+  "webhooks.settings.unit": "days",
+"webhooks.settings.loadFailed": "Failed to load settings: ",
   "webhooks.settings.save": "Save settings",
   "webhooks.settings.saveFailed": "Save failed: ",
   "webhooks.settings.saved": "Notification settings saved.",
   "webhooks.settings.saving": "Saving…",
-  "webhooks.settings.thresholds": "Expiring tiers (days, descending)",
   "webhooks.settings.thresholdHint": "Each certificate is notified once when it first enters a tier; tiers are never repeated.",
   "webhooks.settings.title": "Notification settings"
 }
