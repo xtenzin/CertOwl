@@ -11,15 +11,15 @@ public class IssuanceService
     private readonly ILogger<IssuanceService> _logger;
     private readonly IConfiguration _config;
     private readonly IIssuer _issuer;
-    private readonly IEnumerable<IDnsProvider> _providers;
+    private readonly IPlatformRegistry _registry;
 
     /// <summary>Constructor.</summary>
-    public IssuanceService(ILogger<IssuanceService> logger, IConfiguration config, IIssuer issuer, IEnumerable<IDnsProvider> providers)
+    public IssuanceService(ILogger<IssuanceService> logger, IConfiguration config, IIssuer issuer, IPlatformRegistry registry)
     {
         _logger = logger;
         _config = config;
         _issuer = issuer;
-        _providers = providers;
+        _registry = registry;
     }
 
     /// <summary>Issues a certificate for the domain using the DNS credential config; on success writes the cert/chain/fullchain/key PEM files to the certificate directory.</summary>
@@ -29,8 +29,7 @@ public class IssuanceService
     /// <returns>Issuance result.</returns>
     public async Task<IssuanceResult> IssueAsync(Domain domain, DnsAuthConfig dnsConfig, CancellationToken ct = default)
     {
-        var provider = _providers.FirstOrDefault(p => p.ProviderType == dnsConfig.ProviderType);
-        if (provider == null)
+        if (!_registry.TryGet<IDnsProvider>(dnsConfig.ProviderType, out var provider))
             return new IssuanceResult(false, Rcodes.Msg(Rcodes.ProviderUnsupported, $"Unsupported DNS provider: '{dnsConfig.ProviderType}'."));
 
         var accountEmail = ResolveEmail(domain);

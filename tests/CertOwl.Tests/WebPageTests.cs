@@ -6,6 +6,7 @@ using System.Net.Sockets;
 using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
+using CertOwl.CloudPlatforms.HuaweiCloud;
 using CertOwl.Core.Abstractions;
 using CertOwl.Core.Models;
 using CertOwl.Data;
@@ -54,11 +55,16 @@ public class WebPageTests : System.IDisposable
         builder.Services.AddScoped<CertOwl.Core.Abstractions.IIssuer, CertOwl.Services.CertesIssuer>();
         builder.Services.AddScoped<CertOwl.Services.IssuanceService>();
         builder.Services.AddScoped<CertOwl.Services.CertificateService>();
-        builder.Services.AddScoped<CertOwl.Core.Abstractions.IScmClient, CertOwl.Services.HuaweiCloudScmClient>();
+        builder.Services.AddScoped<CertOwl.Core.Abstractions.IScmClient, CertOwl.CloudPlatforms.HuaweiCloud.HuaweiCloudScmClient>();
         builder.Services.AddScoped<CertOwl.Services.CertificateSyncService>();
-        builder.Services.AddScoped<CertOwl.Core.Abstractions.ICdnClient, CertOwl.Services.HuaweiCloudCdnClient>();
+        builder.Services.AddScoped<CertOwl.Core.Abstractions.ICdnClient, CertOwl.CloudPlatforms.HuaweiCloud.HuaweiCloudCdnClient>();
         builder.Services.AddScoped<CertOwl.Services.CertificateCdnService>();
         builder.Services.AddScoped<CertOwl.Core.Abstractions.IDnsProvider, DnsCheckTests.RecordingProvider>();
+        builder.Services.AddScoped<IPlatformRegistry>(sp => new PlatformRegistry(new IProviderComponent[] {
+            sp.GetRequiredService<IScmClient>(),
+            sp.GetRequiredService<ICdnClient>(),
+            sp.GetRequiredService<IDnsProvider>(),
+        }));
         builder.Services.AddScoped<CertOwl.Services.DnsCheckService>();
 
         var app = builder.Build();

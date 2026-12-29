@@ -3,6 +3,7 @@ using System.Net.Sockets;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
+using CertOwl.CloudPlatforms.HuaweiCloud;
 using CertOwl.Core.Abstractions;
 using CertOwl.Core.Models;
 using CertOwl.Data;
@@ -105,7 +106,7 @@ public class SyncTests
         ExpiresAt = new DateTime(2027, 3, 1, 0, 0, 0, DateTimeKind.Utc),
     };
 
-    private static CertificateSyncService Svc(FakeScm scm) => new(new[] { scm }, NullLogger<CertificateSyncService>.Instance);
+    private static CertificateSyncService Svc(FakeScm scm) => new(new PlatformRegistry(new[] { scm }), NullLogger<CertificateSyncService>.Instance);
 
     private static ServiceResponseException Forbidden(string action) =>
         new(403, new SdkError { ErrorCode = "APIGW.0301", ErrorMsg = $"not authorized to perform: {action} on resource: scm::x:certificate:*" });
@@ -317,6 +318,10 @@ public class CertificateSyncEndpointTests : IDisposable
         builder.Services.AddSingleton<IScmClient>(new FakeOkScm());
         builder.Services.AddScoped<CertificateSyncService>();
         builder.Services.AddScoped<ICdnClient, HuaweiCloudCdnClient>();
+        builder.Services.AddScoped<IPlatformRegistry>(sp => new PlatformRegistry(new IProviderComponent[] {
+            sp.GetRequiredService<IScmClient>(),
+            sp.GetRequiredService<ICdnClient>(),
+        }));
         builder.Services.AddScoped<CertificateCdnService>();
 
         var app = builder.Build();

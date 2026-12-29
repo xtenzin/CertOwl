@@ -2,11 +2,13 @@ using Aliyun.Acs.Alidns.Model.V20150109;
 using Aliyun.Acs.Core;
 using Aliyun.Acs.Core.Exceptions;
 using Aliyun.Acs.Core.Profile;
+using CertOwl.Core;
 using CertOwl.Core.Abstractions;
 using CertOwl.Core.Models;
+using Microsoft.Extensions.Logging;
 using CoreHttpRequest = Aliyun.Acs.Core.Http.HttpRequest;
 
-namespace CertOwl.Services;
+namespace CertOwl.CloudPlatforms.Aliyun;
 
 /// <summary>
 /// TXT challenge record operations on Alibaba Cloud DNS (official SDK aliyun-net-sdk-alidns,
@@ -25,7 +27,7 @@ namespace CertOwl.Services;
 /// Check results carry business codes plus args only (see <see cref="DnsCheckCodes"/>); the UI
 /// owns the wording.
 /// </summary>
-public class AliyunDnsProvider : IDnsProvider, IDnsRecordOperator
+internal class AliyunDnsProvider : IDnsProvider, IDnsRecordOperator
 {
     // Alidns enforces a 600-86400s TTL range and rejects 300; 600 is the minimum,
     // the same value the Tencent Cloud provider uses for its 600s-minimum zones.
@@ -91,7 +93,7 @@ public class AliyunDnsProvider : IDnsProvider, IDnsRecordOperator
             var resp = Send<AddDomainRecordResponse>(credential, new AddDomainRecordRequest
             {
                 DomainName = zone,
-                RR = RecordPrefix(recordName, zone),
+                RR = DomainNames.RecordPrefix(recordName, zone),
                 Type = "TXT",
                 _Value = value,
                 TTL = TxtTtl,
@@ -151,7 +153,7 @@ public class AliyunDnsProvider : IDnsProvider, IDnsRecordOperator
                 steps.AddRange(codes.Select(c => new DnsCheckStep(c, DnsCheckStatus.Skipped)));
 
             // 1. locate the hosted zone by walking labels upwards
-            var candidates = HuaweiCloudDnsProvider.ZoneCandidates(domain);
+            var candidates = DomainNames.ZoneCandidates(domain);
             string? zone;
             try
             {
@@ -202,7 +204,7 @@ public class AliyunDnsProvider : IDnsProvider, IDnsRecordOperator
             }
 
             // 3. add a test TXT row (random name, never hits an existing record or _acme-challenge)
-            var recordName = $"_certowl-check-{Guid.NewGuid().ToString("N")[..8]}.{IssuanceService.GetBaseDomain(domain)}";
+            var recordName = $"_certowl-check-{Guid.NewGuid().ToString("N")[..8]}.{DomainNames.GetBaseDomain(domain)}";
             var value = $"certowl-check-{DateTime.UtcNow:yyyyMMddHHmmss}";
             string rowId;
             try
@@ -210,7 +212,7 @@ public class AliyunDnsProvider : IDnsProvider, IDnsRecordOperator
                 var add = Send<AddDomainRecordResponse>(credential, new AddDomainRecordRequest
                 {
                     DomainName = zone,
-                    RR = RecordPrefix(recordName, zone),
+                    RR = DomainNames.RecordPrefix(recordName, zone),
                     Type = "TXT",
                     _Value = value,
                     TTL = TxtTtl,
@@ -287,7 +289,7 @@ public class AliyunDnsProvider : IDnsProvider, IDnsRecordOperator
         return Task.Run(() =>
         {
             var zone = FindZoneDomain(credential, domain);
-            var prefix = RecordPrefix(recordName, zone);
+            var prefix = DomainNames.RecordPrefix(recordName, zone);
             var rows = new List<DnsRecordRow>();
             var page = 1L;
             const long size = 500;
@@ -304,7 +306,7 @@ public class AliyunDnsProvider : IDnsProvider, IDnsRecordOperator
                     PageSize = size,
                 });
                 var pageRows = resp.DomainRecords ?? new List<DescribeDomainRecordsResponse.DescribeDomainRecords_Record>();
-                foreach (var r in pageRows.Where(r => HuaweiCloudDnsProvider.SameName(r.RR, prefix)))
+                foreach (var r in pageRows.Where(r => DomainNames.SameName(r.RR, prefix)))
                     rows.Add(new DnsRecordRow(recordName, r.Type ?? string.Empty, new[] { r._Value ?? string.Empty }, r.RecordId ?? string.Empty));
                 if (page * size >= (resp.TotalCount ?? 0) || pageRows.Count == 0)
                     break;
@@ -324,7 +326,7 @@ public class AliyunDnsProvider : IDnsProvider, IDnsRecordOperator
             if (values.Count == 0)
                 throw new ArgumentException("At least one record value is required.", nameof(values));
             var zone = FindZoneDomain(credential, domain);
-            var rr = RecordPrefix(recordName, zone);
+            var rr = DomainNames.RecordPrefix(recordName, zone);
             // Alidns models one row per value: each value gets its own row.
             foreach (var value in values)
             {
@@ -355,7 +357,7 @@ public class AliyunDnsProvider : IDnsProvider, IDnsRecordOperator
             Send<UpdateDomainRecordResponse>(credential, new UpdateDomainRecordRequest
             {
                 RecordId = recordId,
-                RR = RecordPrefix(recordName, zone),
+                RR = DomainNames.RecordPrefix(recordName, zone),
                 Type = type,
                 _Value = values[0],
                 TTL = IpRecordTtl,
@@ -399,7 +401,7 @@ public class AliyunDnsProvider : IDnsProvider, IDnsRecordOperator
                 PageSize = 10,
                 PageNumber = 1,
             });
-            var hit = resp.Domains?.FirstOrDefault(d => HuaweiCloudDnsProvider.SameName(d.DomainName, candidate));
+            var hit = resp.Domains?.FirstOrDefault(d => DomainNames.SameName(d.DomainName, candidate));
             if (hit != null)
                 return hit.DomainName;
         }
@@ -408,7 +410,7 @@ public class AliyunDnsProvider : IDnsProvider, IDnsRecordOperator
 
     private string FindZoneDomain(DnsAuthConfig credential, string domain)
     {
-        var candidates = HuaweiCloudDnsProvider.ZoneCandidates(domain);
+        var candidates = DomainNames.ZoneCandidates(domain);
         var zone = FindZone(credential, candidates);
         if (zone == null)
             throw new InvalidOperationException($"No hosted zone found on Alibaba Cloud for {domain}: tried {string.Join(", ", candidates)} (check the zone exists in this account)");
@@ -421,7 +423,7 @@ public class AliyunDnsProvider : IDnsProvider, IDnsRecordOperator
     // for TXT records narrowed by the RR prefix (EXACT) and match the RR client-side.
     internal List<DescribeDomainRecordsResponse.DescribeDomainRecords_Record> ListTxtRows(DnsAuthConfig credential, string zone, string recordName)
     {
-        var prefix = RecordPrefix(recordName, zone);
+        var prefix = DomainNames.RecordPrefix(recordName, zone);
         var rows = new List<DescribeDomainRecordsResponse.DescribeDomainRecords_Record>();
         var page = 1L;
         const long size = 500;
@@ -437,27 +439,12 @@ public class AliyunDnsProvider : IDnsProvider, IDnsRecordOperator
                 PageSize = size,
             });
             var pageRows = resp.DomainRecords ?? new List<DescribeDomainRecordsResponse.DescribeDomainRecords_Record>();
-            rows.AddRange(pageRows.Where(r => HuaweiCloudDnsProvider.SameName(r.RR, prefix)));
+            rows.AddRange(pageRows.Where(r => DomainNames.SameName(r.RR, prefix)));
             if (page * size >= (resp.TotalCount ?? 0) || pageRows.Count == 0)
                 break;
             page++;
         }
         return rows;
-    }
-
-    /// <summary>RR prefix of a record name inside a zone: _acme-challenge.example.com in example.com → _acme-challenge; the apex itself → @.</summary>
-    /// <param name="recordName">Full record name.</param>
-    /// <param name="zone">Zone (root domain).</param>
-    /// <returns>The RR value Alibaba Cloud expects.</returns>
-    public static string RecordPrefix(string recordName, string zone)
-    {
-        var name = recordName.Trim().TrimEnd('.').ToLowerInvariant();
-        var root = zone.Trim().TrimEnd('.').ToLowerInvariant();
-        if (name == root)
-            return "@";
-        if (name.EndsWith("." + root))
-            return name[..(name.Length - root.Length - 1)];
-        throw new InvalidOperationException($"Record {recordName} does not belong to zone {zone}");
     }
 
     /// <summary>Compares TXT values (Alibaba Cloud stores them verbatim; tolerate stray quotes from either side).</summary>

@@ -76,21 +76,21 @@ public class DdnsService
 
     private readonly AppDbContext _db;
     private readonly IpSourceService _ipSourceService;
-    private readonly IEnumerable<IDnsRecordOperator> _operators;
+    private readonly IPlatformRegistry _registry;
     private readonly ISecretCipher _secretCipher;
     private readonly ILogger<DdnsService> _logger;
 
     /// <summary>Constructor.</summary>
     /// <param name="db">Database context.</param>
     /// <param name="ipSourceService">Fetches and parses the current public IP.</param>
-    /// <param name="operators">The registered cloud record operators, resolved by provider type.</param>
+    /// <param name="registry">Platform registry; resolves the record operator by provider type.</param>
     /// <param name="secretCipher">Decrypts the DNS credential secret at call time.</param>
     /// <param name="logger">Logger.</param>
-    public DdnsService(AppDbContext db, IpSourceService ipSourceService, IEnumerable<IDnsRecordOperator> operators, ISecretCipher secretCipher, ILogger<DdnsService> logger)
+    public DdnsService(AppDbContext db, IpSourceService ipSourceService, IPlatformRegistry registry, ISecretCipher secretCipher, ILogger<DdnsService> logger)
     {
         _db = db;
         _ipSourceService = ipSourceService;
-        _operators = operators;
+        _registry = registry;
         _secretCipher = secretCipher;
         _logger = logger;
     }
@@ -205,8 +205,7 @@ public class DdnsService
             && record.CurrentIp.Length > 0 && ip == record.CurrentIp)
             return new RunOutcome(RunKind.Skipped, ip, null);
 
-        var op = _operators.FirstOrDefault(o => string.Equals(o.ProviderType, credential.ProviderType, StringComparison.OrdinalIgnoreCase));
-        if (op == null)
+        if (!_registry.TryGet<IDnsRecordOperator>(credential.ProviderType, out var op))
             return new RunOutcome(RunKind.Failed, ip, $"provider '{credential.ProviderType}' has no DDNS record operator.");
 
         try

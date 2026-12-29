@@ -6,6 +6,7 @@ using System.Net.Sockets;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
+using CertOwl.CloudPlatforms.HuaweiCloud;
 using CertOwl.Core.Abstractions;
 using CertOwl.Core.Models;
 using CertOwl.Data;
@@ -57,6 +58,9 @@ public class PaginationTests : IDisposable
         builder.Services.AddScoped<IssuanceService>();
         builder.Services.AddScoped<CertificateService>();
         builder.Services.AddScoped<IScmClient, HuaweiCloudScmClient>();
+        builder.Services.AddScoped<IPlatformRegistry>(sp => new PlatformRegistry(new IProviderComponent[] {
+            sp.GetRequiredService<IScmClient>(),
+        }));
         builder.Services.AddScoped<CertificateSyncService>();
 
         var app = builder.Build();

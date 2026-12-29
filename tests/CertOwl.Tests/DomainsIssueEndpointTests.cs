@@ -4,6 +4,7 @@ using System.Net.Sockets;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
+using CertOwl.CloudPlatforms.HuaweiCloud;
 using CertOwl.Core.Abstractions;
 using CertOwl.Core.Models;
 using CertOwl.Data;
@@ -59,7 +60,10 @@ public class DomainsIssueEndpointTests : System.IDisposable
         builder.Services.AddScoped<CertOwl.Core.Abstractions.IIssuer, CertOwl.Services.CertesIssuer>();
         builder.Services.AddScoped<CertOwl.Services.IssuanceService>();
         builder.Services.AddScoped<CertOwl.Services.CertificateService>();
-        builder.Services.AddScoped<CertOwl.Core.Abstractions.IScmClient, CertOwl.Services.HuaweiCloudScmClient>();
+        builder.Services.AddScoped<CertOwl.Core.Abstractions.IScmClient, CertOwl.CloudPlatforms.HuaweiCloud.HuaweiCloudScmClient>();
+        builder.Services.AddScoped<IPlatformRegistry>(sp => new PlatformRegistry(new IProviderComponent[] {
+            sp.GetRequiredService<IScmClient>(),
+        }));
         builder.Services.AddScoped<CertOwl.Services.CertificateSyncService>();
 
         var app = builder.Build();

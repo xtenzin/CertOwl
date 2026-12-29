@@ -1,3 +1,5 @@
+using CertOwl.CloudPlatforms.HuaweiCloud;
+using CertOwl.Core;
 using CertOwl.Core.Abstractions;
 using CertOwl.Core.Models;
 using CertOwl.Services;
@@ -19,7 +21,7 @@ public class DnsCheckTests
     [InlineData(" Test.Example.com ", new[] { "Test.Example.com", "Example.com" })]
     public void D1_ZoneCandidates_WalksUpToRootDomain(string domain, string[] expected)
     {
-        Assert.Equal(expected, HuaweiCloudDnsProvider.ZoneCandidates(domain));
+        Assert.Equal(expected, DomainNames.ZoneCandidates(domain));
     }
 
     [Fact]
@@ -27,9 +29,9 @@ public class DnsCheckTests
     {
         Assert.Equal("_acme-challenge.example.com.", HuaweiCloudDnsProvider.Fqdn("_acme-challenge.example.com"));
         Assert.Equal("_acme-challenge.example.com.", HuaweiCloudDnsProvider.Fqdn("_acme-challenge.example.com."));
-        Assert.True(HuaweiCloudDnsProvider.SameName("Example.com.", "example.com"));
-        Assert.False(HuaweiCloudDnsProvider.SameName("test.example.com.", "example.com"));
-        Assert.False(HuaweiCloudDnsProvider.SameName(null, "example.com"));
+        Assert.True(DomainNames.SameName("Example.com.", "example.com"));
+        Assert.False(DomainNames.SameName("test.example.com.", "example.com"));
+        Assert.False(DomainNames.SameName(null, "example.com"));
         Assert.Equal("\"abc\"", HuaweiCloudDnsProvider.QuoteTxt("abc"));
         Assert.Equal("\"abc\"", HuaweiCloudDnsProvider.QuoteTxt("\"abc\""));
     }
@@ -103,7 +105,7 @@ public class DnsCheckTests
     [Fact]
     public async Task D8_Service_UnknownProvider_ReturnsFailedReport()
     {
-        var svc = new DnsCheckService(Array.Empty<IDnsProvider>());
+        var svc = new DnsCheckService(new PlatformRegistry(Array.Empty<IDnsProvider>()));
         var report = await svc.CheckCredentialAsync(new DnsAuthConfig { Id = 7, ProviderType = "aliyun" });
         Assert.False(report.Success);
         Assert.Equal(DnsCheckCodes.CheckCredential, report.Code);
@@ -118,7 +120,7 @@ public class DnsCheckTests
     public async Task D9_Service_PassesBaseDomainToProviderAndSetsCodeArgs()
     {
         var fake = new RecordingProvider();
-        var svc = new DnsCheckService(new IDnsProvider[] { fake });
+        var svc = new DnsCheckService(new PlatformRegistry(new IDnsProvider[] { fake }));
         var config = new DnsAuthConfig { Id = 2, Name = "华为主域", ProviderType = "huaweicloud" };
         var report = await svc.CheckDomainAsync(new Domain { Name = "*.test.example.com", DnsAuthConfig = config });
         Assert.Equal("test.example.com", fake.LastDomain);
@@ -131,7 +133,7 @@ public class DnsCheckTests
     [Fact]
     public async Task D10_Service_DomainWithoutDnsConfig_ReturnsFailedReport()
     {
-        var svc = new DnsCheckService(new IDnsProvider[] { new RecordingProvider() });
+        var svc = new DnsCheckService(new PlatformRegistry(new IDnsProvider[] { new RecordingProvider() }));
         var report = await svc.CheckDomainAsync(new Domain { Name = "example.com", DnsAuthConfig = null! });
         Assert.False(report.Success);
         Assert.Equal(DnsCheckCodes.CheckDomain, report.Code);

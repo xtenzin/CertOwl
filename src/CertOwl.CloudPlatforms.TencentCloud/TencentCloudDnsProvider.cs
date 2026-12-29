@@ -1,12 +1,14 @@
 using System.Globalization;
+using CertOwl.Core;
 using CertOwl.Core.Abstractions;
 using CertOwl.Core.Models;
+using Microsoft.Extensions.Logging;
 using TencentCloud.Common;
 using TencentCloud.Common.Profile;
 using TencentCloud.Dnspod.V20210323;
 using TencentCloud.Dnspod.V20210323.Models;
 
-namespace CertOwl.Services;
+namespace CertOwl.CloudPlatforms.TencentCloud;
 
 /// <summary>
 /// TXT challenge record operations on Tencent Cloud DNSPod (official SDK TencentCloudSDK.DnsPod,
@@ -22,7 +24,7 @@ namespace CertOwl.Services;
 /// Check results carry business codes plus args only (see <see cref="DnsCheckCodes"/>); the UI
 /// owns the wording.
 /// </summary>
-public class TencentCloudDnsProvider : IDnsProvider, IDnsRecordOperator
+internal class TencentCloudDnsProvider : IDnsProvider, IDnsRecordOperator
 {
     // DNSPod free zones enforce a 600s minimum TTL (LimitExceeded.RecordTtlLimit);
     // 600 is also accepted by the paid plans, so one value covers every zone.
@@ -90,7 +92,7 @@ public class TencentCloudDnsProvider : IDnsProvider, IDnsRecordOperator
         var resp = await Send<CreateRecordResponse>(credential, new CreateRecordRequest
         {
             Domain = zone,
-            SubDomain = AliyunDnsProvider.RecordPrefix(recordName, zone),
+            SubDomain = DomainNames.RecordPrefix(recordName, zone),
             RecordType = "TXT",
             Value = value,
             TTL = TxtTtl,
@@ -141,7 +143,7 @@ public class TencentCloudDnsProvider : IDnsProvider, IDnsRecordOperator
             steps.AddRange(codes.Select(c => new DnsCheckStep(c, DnsCheckStatus.Skipped)));
 
         // 1. locate the hosted zone by walking labels upwards
-        var candidates = HuaweiCloudDnsProvider.ZoneCandidates(domain);
+        var candidates = DomainNames.ZoneCandidates(domain);
         string? zone;
         try
         {
@@ -189,7 +191,7 @@ public class TencentCloudDnsProvider : IDnsProvider, IDnsRecordOperator
 
         // 3. add a test TXT row (random name, never hits an existing record or _acme-challenge)
         var prefix = $"_certowl-check-{Guid.NewGuid().ToString("N")[..8]}";
-        var recordName = $"{prefix}.{IssuanceService.GetBaseDomain(domain)}";
+        var recordName = $"{prefix}.{DomainNames.GetBaseDomain(domain)}";
         var value = $"certowl-check-{DateTime.UtcNow:yyyyMMddHHmmss}";
         ulong rowId;
         try
@@ -273,7 +275,7 @@ public class TencentCloudDnsProvider : IDnsProvider, IDnsRecordOperator
     public async Task<List<DnsRecordRow>> ListRecordsAsync(string domain, string recordName, DnsAuthConfig credential, CancellationToken ct = default)
     {
         var zone = await FindZoneDomainAsync(credential, domain, ct);
-        var prefix = AliyunDnsProvider.RecordPrefix(recordName, zone);
+        var prefix = DomainNames.RecordPrefix(recordName, zone);
         var rows = new List<DnsRecordRow>();
         ulong offset = 0;
         const ulong size = 200;
@@ -297,7 +299,7 @@ public class TencentCloudDnsProvider : IDnsProvider, IDnsRecordOperator
                 break; // no row matches: DNSPod answers an empty match with a business error
             }
             var page = resp.RecordList ?? Array.Empty<RecordListItem>();
-            foreach (var r in page.Where(r => HuaweiCloudDnsProvider.SameName(r.Name, prefix)))
+            foreach (var r in page.Where(r => DomainNames.SameName(r.Name, prefix)))
             {
                 // DNSPod row ids are 64-bit unsigned integers; the shared row shape carries them as text.
                 var id = (r.RecordId ?? 0).ToString(CultureInfo.InvariantCulture);
@@ -316,7 +318,7 @@ public class TencentCloudDnsProvider : IDnsProvider, IDnsRecordOperator
         if (values.Count == 0)
             throw new ArgumentException("At least one record value is required.", nameof(values));
         var zone = await FindZoneDomainAsync(credential, domain, ct);
-        var prefix = AliyunDnsProvider.RecordPrefix(recordName, zone);
+        var prefix = DomainNames.RecordPrefix(recordName, zone);
         // DNSPod models one row per value: each value gets its own row.
         foreach (var value in values)
         {
@@ -329,7 +331,7 @@ public class TencentCloudDnsProvider : IDnsProvider, IDnsRecordOperator
                 TTL = IpRecordTtl,
                 RecordLine = TxtRecordLine,
                 // Remark carries the record description; null leaves the field unset (rule 33).
-                Remark = DnsRecordDescription.Clip(description, DnsRecordDescription.CapFor(ProviderType)),
+                Remark = DnsRecordDescription.Clip(description, DnsRecordDescription.CloudLimit),
             }, ct);
         }
         _logger.LogInformation("Tencent Cloud DDNS record created: {Record} ({Type}, {Count} rows)", recordName, type, values.Count);
@@ -347,13 +349,13 @@ public class TencentCloudDnsProvider : IDnsProvider, IDnsRecordOperator
         {
             Domain = zone,
             RecordId = id,
-            SubDomain = AliyunDnsProvider.RecordPrefix(recordName, zone),
+            SubDomain = DomainNames.RecordPrefix(recordName, zone),
             RecordType = type,
             Value = values[0],
             TTL = IpRecordTtl,
             RecordLine = TxtRecordLine,
             // An empty Remark clears the note on the cloud side (rule 33).
-            Remark = DnsRecordDescription.Clip(description, DnsRecordDescription.CapFor(ProviderType)) ?? string.Empty,
+            Remark = DnsRecordDescription.Clip(description, DnsRecordDescription.CloudLimit) ?? string.Empty,
         }, ct);
         _logger.LogInformation("Tencent Cloud DDNS record updated: {Record} ({Type}, id={RecordId})", recordName, type, recordId);
     }
@@ -421,7 +423,7 @@ public class TencentCloudDnsProvider : IDnsProvider, IDnsRecordOperator
         foreach (var candidate in candidates)
         {
             var resp = await Send<DescribeDomainListResponse>(credential, new DescribeDomainListRequest { Keyword = candidate, Limit = 20, Offset = 0 }, ct);
-            var hit = resp.DomainList?.FirstOrDefault(d => HuaweiCloudDnsProvider.SameName(d.Name, candidate));
+            var hit = resp.DomainList?.FirstOrDefault(d => DomainNames.SameName(d.Name, candidate));
             if (hit != null)
                 return hit.Name;
         }
@@ -430,7 +432,7 @@ public class TencentCloudDnsProvider : IDnsProvider, IDnsRecordOperator
 
     private async Task<string> FindZoneDomainAsync(DnsAuthConfig credential, string domain, CancellationToken ct)
     {
-        var candidates = HuaweiCloudDnsProvider.ZoneCandidates(domain);
+        var candidates = DomainNames.ZoneCandidates(domain);
         var zone = await FindZoneAsync(credential, candidates, ct);
         if (zone == null)
             throw new InvalidOperationException($"No hosted zone found on Tencent Cloud for {domain}: tried {string.Join(", ", candidates)} (check the zone exists in this account)");
@@ -445,7 +447,7 @@ public class TencentCloudDnsProvider : IDnsProvider, IDnsRecordOperator
     // ResourceNotFound.NoDataOfRecord, which reads as an empty result here.
     internal async Task<List<RecordListItem>> ListTxtRowsAsync(DnsAuthConfig credential, string zone, string recordName, CancellationToken ct)
     {
-        var prefix = AliyunDnsProvider.RecordPrefix(recordName, zone);
+        var prefix = DomainNames.RecordPrefix(recordName, zone);
         var rows = new List<RecordListItem>();
         ulong offset = 0;
         const ulong size = 200;
@@ -468,7 +470,7 @@ public class TencentCloudDnsProvider : IDnsProvider, IDnsRecordOperator
                 break; // no row matches: DNSPod answers an empty match with a business error
             }
             var page = resp.RecordList ?? Array.Empty<RecordListItem>();
-            rows.AddRange(page.Where(r => HuaweiCloudDnsProvider.SameName(r.Name, prefix)));
+            rows.AddRange(page.Where(r => DomainNames.SameName(r.Name, prefix)));
             if ((ulong)page.Length < size)
                 break;
             offset += size;

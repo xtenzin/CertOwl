@@ -12,7 +12,7 @@ public interface IPlatformRegistry
     /// <param name="providerType">Provider string from the credential config, e.g. huaweicloud; matched case-insensitively.</param>
     /// <param name="capability">The implementation when the provider has one; null otherwise.</param>
     /// <returns>True when the provider has an implementation for this capability.</returns>
-    bool TryGet<TCapability>(string providerType, out TCapability? capability)
+    bool TryGet<TCapability>(string providerType, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out TCapability? capability)
         where TCapability : class, IProviderComponent;
 
     /// <summary>Lists the providers registered for one capability.</summary>

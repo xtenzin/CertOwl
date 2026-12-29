@@ -1,11 +1,12 @@
 using CertOwl.Core.Abstractions;
 using CertOwl.Core.Models;
+using Microsoft.Extensions.Logging;
 using TencentCloud.Common;
 using TencentCloud.Common.Profile;
 using TencentCloud.Ssl.V20191205;
 using TencentCloud.Ssl.V20191205.Models;
 
-namespace CertOwl.Services;
+namespace CertOwl.CloudPlatforms.TencentCloud;
 
 /// <summary>
 /// Tencent Cloud certificate hosting ("certificate 2.0" store) client on the official SDK
@@ -21,7 +22,7 @@ namespace CertOwl.Services;
 /// The client profile pins Language=EN_US so provider errors come back in English, and the shared
 /// Tencent exception mapping in <see cref="TencentCloudDnsProvider.DescribeError"/> applies.
 /// </summary>
-public class TencentSslScmClient : IScmClient
+internal class TencentSslScmClient : IScmClient
 {
     private const string ServiceRegion = "ap-guangzhou";
 

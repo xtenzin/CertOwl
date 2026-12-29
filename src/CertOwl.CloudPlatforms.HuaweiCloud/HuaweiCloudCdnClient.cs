@@ -7,7 +7,7 @@ using HuaweiCloud.SDK.Core.Auth;
 using CdnClientV2 = HuaweiCloud.SDK.Cdn.V2.CdnClient;
 using CdnV2 = HuaweiCloud.SDK.Cdn.V2.Model;
 
-namespace CertOwl.Services;
+namespace CertOwl.CloudPlatforms.HuaweiCloud;
 
 /// <summary>
 /// Huawei Cloud CDN client on the official SDK (HuaweiCloud.SDK.Cdn 3.1.216).
@@ -26,7 +26,7 @@ namespace CertOwl.Services;
 /// https://cdn.myhuaweicloud.com — verified working end to end. The v1.0 APIs take
 /// GlobalCredentials — no project id, no IAM.
 /// </summary>
-public class HuaweiCloudCdnClient : ICdnClient
+internal class HuaweiCloudCdnClient : ICdnClient
 {
     /// <summary>China-wide CDN service region (global CDN; the credential's DNS region is irrelevant here).</summary>
     public const string CdnServiceRegion = "cn-north-1";

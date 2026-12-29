@@ -1,3 +1,6 @@
+using CertOwl.CloudPlatforms.Aliyun;
+using CertOwl.CloudPlatforms.HuaweiCloud;
+using CertOwl.CloudPlatforms.TencentCloud;
 using CertOwl.Core.Abstractions;
 using CertOwl.Data;
 using CertOwl.Middleware;
@@ -40,20 +43,13 @@ public class Program
         builder.Services.AddScoped<CertOwl.Core.Abstractions.IIssuer, CertOwl.Services.CertesIssuer>();
         builder.Services.AddScoped<CertOwl.Services.IssuanceService>();
         builder.Services.AddScoped<CertOwl.Services.CertificateService>();
-        builder.Services.AddScoped<CertOwl.Core.Abstractions.IDnsProvider, CertOwl.Services.HuaweiCloudDnsProvider>();
-        builder.Services.AddScoped<CertOwl.Core.Abstractions.IDnsProvider, CertOwl.Services.AliyunDnsProvider>();
-        builder.Services.AddScoped<CertOwl.Core.Abstractions.IDnsProvider, CertOwl.Services.TencentCloudDnsProvider>();
-        builder.Services.AddScoped<CertOwl.Core.Abstractions.IDnsRecordOperator, CertOwl.Services.HuaweiCloudDnsProvider>();
-        builder.Services.AddScoped<CertOwl.Core.Abstractions.IDnsRecordOperator, CertOwl.Services.AliyunDnsProvider>();
-        builder.Services.AddScoped<CertOwl.Core.Abstractions.IDnsRecordOperator, CertOwl.Services.TencentCloudDnsProvider>();
+        // Cloud platform implementations come from their own libraries (R19/R20): each Add call
+        // registers the vendor DI services and their platform registry entries.
+        builder.Services.AddAliyunCloudPlatform();
+        builder.Services.AddTencentCloudPlatform();
+        builder.Services.AddHuaweiCloudPlatform();
         builder.Services.AddScoped<CertOwl.Services.DnsCheckService>();
-        builder.Services.AddScoped<CertOwl.Core.Abstractions.IScmClient, CertOwl.Services.HuaweiCloudScmClient>();
-        builder.Services.AddScoped<CertOwl.Core.Abstractions.IScmClient, CertOwl.Services.AliyunCasScmClient>();
-        builder.Services.AddScoped<CertOwl.Core.Abstractions.IScmClient, CertOwl.Services.TencentSslScmClient>();
         builder.Services.AddScoped<CertOwl.Services.CertificateSyncService>();
-        builder.Services.AddScoped<CertOwl.Core.Abstractions.ICdnClient, CertOwl.Services.HuaweiCloudCdnClient>();
-        builder.Services.AddScoped<CertOwl.Core.Abstractions.ICdnClient, CertOwl.Services.AliyunCdnClient>();
-        builder.Services.AddScoped<CertOwl.Core.Abstractions.ICdnClient, CertOwl.Services.TencentCdnClient>();
         builder.Services.AddScoped<CertOwl.Services.CertificateCdnService>();
         builder.Services.AddHostedService<CertOwl.Services.CertRenewalHostedService>();
         builder.Services.AddHostedService<CertOwl.Services.DdnsHostedService>();

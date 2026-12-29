@@ -1,4 +1,7 @@
 using AlibabaCloud.SDK.Cas20200407.Models;
+using CertOwl.CloudPlatforms.Aliyun;
+using CertOwl.CloudPlatforms.HuaweiCloud;
+using CertOwl.CloudPlatforms.TencentCloud;
 using CertOwl.Core.Abstractions;
 using CertOwl.Core.Models;
 using CertOwl.Services;

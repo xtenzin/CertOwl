@@ -29,6 +29,7 @@ public class DdnsHostedServiceTests : IDisposable
         services.AddDbContext<AppDbContext>(o => o.UseSqlite(_sqlite.ConnString));
         services.AddSingleton<IIpFetcher>(_fetcher);
         services.AddSingleton<IDnsRecordOperator>(_operator);
+        services.AddSingleton<IPlatformRegistry>(new PlatformRegistry(new IProviderComponent[] { _operator }));
         services.AddSingleton<ISecretCipher>(TestCredentialKey.Cipher);
         // Singleton with the simulated clock: mirrors production (the rule-34 cache is shared
         // across scopes) and lets the cache expire together with the simulated time.

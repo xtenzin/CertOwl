@@ -13,7 +13,7 @@ public sealed class PlatformRegistry : IPlatformRegistry
     }
 
     /// <inheritdoc />
-    public bool TryGet<TCapability>(string providerType, out TCapability? capability)
+    public bool TryGet<TCapability>(string providerType, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out TCapability? capability)
         where TCapability : class, IProviderComponent
     {
         var match = _components.OfType<TCapability>()

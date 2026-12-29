@@ -1,3 +1,4 @@
+using CertOwl.CloudPlatforms.HuaweiCloud;
 using CertOwl.Core.Abstractions;
 using CertOwl.Core.Models;
 using CertOwl.Services;
@@ -72,7 +73,7 @@ public class HuaweiDnsProviderTests
     {
         var services = new ServiceCollection();
         services.AddLogging();
-        services.AddScoped<CertOwl.Core.Abstractions.IDnsProvider, CertOwl.Services.HuaweiCloudDnsProvider>();
+        services.AddScoped<CertOwl.Core.Abstractions.IDnsProvider, CertOwl.CloudPlatforms.HuaweiCloud.HuaweiCloudDnsProvider>();
         var sp = services.BuildServiceProvider();
         var instances = sp.GetServices<CertOwl.Core.Abstractions.IDnsProvider>();
         var list = instances.ToList();

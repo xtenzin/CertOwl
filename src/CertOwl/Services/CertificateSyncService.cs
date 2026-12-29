@@ -15,25 +15,24 @@ namespace CertOwl.Services;
 /// </summary>
 public class CertificateSyncService
 {
-    private readonly IEnumerable<IScmClient> _clients;
+    private readonly IPlatformRegistry _registry;
     private readonly ILogger<CertificateSyncService> _logger;
 
     /// <summary>Constructor.</summary>
-    /// <param name="clients">Registered certificate hosting clients, one per supported provider.</param>
+    /// <param name="registry">Platform registry; resolves the hosting client by provider type.</param>
     /// <param name="logger">Logger.</param>
-    public CertificateSyncService(IEnumerable<IScmClient> clients, ILogger<CertificateSyncService> logger)
+    public CertificateSyncService(IPlatformRegistry registry, ILogger<CertificateSyncService> logger)
     {
-        _clients = clients;
+        _registry = registry;
         _logger = logger;
     }
 
     /// <summary>Provider types with hosting support; callers use it to gate auto-sync attempts.</summary>
-    public IEnumerable<string> SupportedProviders => _clients.Select(c => c.ProviderType);
+    public IEnumerable<string> SupportedProviders => _registry.Providers<IScmClient>();
 
     /// <summary>True when a provider has a registered hosting client.</summary>
     /// <param name="providerType">DnsAuthConfig.ProviderType value.</param>
-    public bool IsSupported(string providerType) =>
-        _clients.Any(c => string.Equals(c.ProviderType, providerType, StringComparison.OrdinalIgnoreCase));
+    public bool IsSupported(string providerType) => _registry.TryGet<IScmClient>(providerType, out _);
 
     /// <summary>Syncs one certificate to the hosting of its domain's bound provider.</summary>
     /// <param name="cert">Certificate entity (PEM contents loaded).</param>
@@ -91,8 +90,7 @@ public class CertificateSyncService
         args["config_name"] = string.IsNullOrWhiteSpace(config.Name) ? $"#{config.Id}" : config.Name;
         args["provider_key"] = config.ProviderType;
         args["provider"] = DnsProviderRegistry.GetDisplayName(config.ProviderType);
-        var scm = _clients.FirstOrDefault(c => string.Equals(c.ProviderType, config.ProviderType, StringComparison.OrdinalIgnoreCase));
-        if (scm == null)
+        if (!_registry.TryGet<IScmClient>(config.ProviderType, out var scm))
         {
             steps.Add(new DnsCheckStep(DnsCheckCodes.StepProvider, DnsCheckStatus.Failed, new Dictionary<string, string>
             {

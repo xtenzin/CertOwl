@@ -2,7 +2,7 @@ using AlibabaCloud.SDK.Cdn20180510.Models;
 using CertOwl.Core.Abstractions;
 using CertOwl.Core.Models;
 
-namespace CertOwl.Services;
+namespace CertOwl.CloudPlatforms.Aliyun;
 
 /// <summary>
 /// Alibaba Cloud CDN client on the official V2 SDK (AlibabaCloud.SDK.Cdn20180510). Request and
@@ -18,7 +18,7 @@ namespace CertOwl.Services;
 /// (cn-hangzhou: the CAS central region). The RAM action prefix for CDN is cdn.
 /// Errors surface as Tea exceptions; mapping lives in <see cref="AliyunTeaErrors"/>.
 /// </summary>
-public class AliyunCdnClient : ICdnClient
+internal class AliyunCdnClient : ICdnClient
 {
     private const string Endpoint = "cdn.aliyuncs.com";
 

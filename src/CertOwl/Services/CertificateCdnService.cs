@@ -22,24 +22,23 @@ namespace CertOwl.Services;
 public class CertificateCdnService
 {
     private readonly CertificateSyncService _sync;
-    private readonly IEnumerable<ICdnClient> _clients;
+    private readonly IPlatformRegistry _registry;
     private readonly ILogger<CertificateCdnService> _logger;
 
     /// <summary>Constructor.</summary>
     /// <param name="sync">Hosting sync service (CDN vendors that bind hosted certificates need it first).</param>
-    /// <param name="clients">Registered CDN clients, one per supported provider.</param>
+    /// <param name="registry">Platform registry; resolves the CDN client by provider type.</param>
     /// <param name="logger">Logger.</param>
-    public CertificateCdnService(CertificateSyncService sync, IEnumerable<ICdnClient> clients, ILogger<CertificateCdnService> logger)
+    public CertificateCdnService(CertificateSyncService sync, IPlatformRegistry registry, ILogger<CertificateCdnService> logger)
     {
         _sync = sync;
-        _clients = clients;
+        _registry = registry;
         _logger = logger;
     }
 
     /// <summary>True when a provider has a registered CDN client.</summary>
     /// <param name="providerType">DnsAuthConfig.ProviderType value.</param>
-    public bool IsSupported(string providerType) =>
-        _clients.Any(c => string.Equals(c.ProviderType, providerType, StringComparison.OrdinalIgnoreCase));
+    public bool IsSupported(string providerType) => _registry.TryGet<ICdnClient>(providerType, out _);
 
     /// <summary>Runs the CDN HTTPS update for one certificate against its domain's bound provider.</summary>
     /// <param name="cert">Certificate entity (PEM contents loaded).</param>
@@ -83,8 +82,7 @@ public class CertificateCdnService
         args["config_name"] = string.IsNullOrWhiteSpace(config.Name) ? $"#{config.Id}" : config.Name;
         args["provider_key"] = config.ProviderType;
         args["provider"] = DnsProviderRegistry.GetDisplayName(config.ProviderType);
-        var cdn = _clients.FirstOrDefault(c => string.Equals(c.ProviderType, config.ProviderType, StringComparison.OrdinalIgnoreCase));
-        if (cdn == null)
+        if (!_registry.TryGet<ICdnClient>(config.ProviderType, out var cdn))
         {
             steps.Add(new DnsCheckStep(DnsCheckCodes.StepProvider, DnsCheckStatus.Failed, new Dictionary<string, string>
             {

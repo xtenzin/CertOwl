@@ -5,7 +5,7 @@ using CertOwl.Core.Models;
 using HuaweiCloud.SDK.Core;
 using HuaweiCloud.SDK.Core.Auth;
 
-namespace CertOwl.Services;
+namespace CertOwl.CloudPlatforms.HuaweiCloud;
 
 /// <summary>
 /// Huawei Cloud SCM (certificate hosting) client over signed REST. Signing reuses the official
@@ -18,7 +18,7 @@ namespace CertOwl.Services;
 /// SCM has no "update" call, so a sync imports the new version and deletes the old one.
 /// Errors surface as ServiceResponseException so the shared DescribeError mapping applies.
 /// </summary>
-public class HuaweiCloudScmClient : IScmClient
+internal class HuaweiCloudScmClient : IScmClient
 {
     private static readonly HttpClient Http = new() { Timeout = TimeSpan.FromSeconds(60) };
 
@@ -121,7 +121,7 @@ public class HuaweiCloudScmClient : IScmClient
     private static async Task<string> SendAsync(DnsAuthConfig credential, string method, string path, string? jsonBody, CancellationToken ct)
     {
         var url = BuildEndpoint(credential.Region) + path;
-        var request = new HuaweiCloud.SDK.Core.HttpRequest(
+        var request = new global::HuaweiCloud.SDK.Core.HttpRequest(
             method,
             "application/json",
             new Uri(url),

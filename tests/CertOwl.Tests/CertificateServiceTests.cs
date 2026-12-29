@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Sockets;
 using System.Threading;
 using System.Threading.Tasks;
+using CertOwl.CloudPlatforms.HuaweiCloud;
 using CertOwl.Core.Abstractions;
 using CertOwl.Core.Models;
 using CertOwl.Data;
@@ -54,6 +55,10 @@ public class CertificateServiceTests : System.IDisposable
         builder.Services.AddScoped<IScmClient, HuaweiCloudScmClient>();
         builder.Services.AddScoped<CertificateSyncService>();
         builder.Services.AddScoped<ICdnClient, HuaweiCloudCdnClient>();
+        builder.Services.AddScoped<IPlatformRegistry>(sp => new PlatformRegistry(new IProviderComponent[] {
+            sp.GetRequiredService<IScmClient>(),
+            sp.GetRequiredService<ICdnClient>(),
+        }));
         builder.Services.AddScoped<CertificateCdnService>();
 
         var app = builder.Build();

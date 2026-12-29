@@ -2,7 +2,7 @@ using AlibabaCloud.SDK.Cas20200407.Models;
 using CertOwl.Core.Abstractions;
 using CertOwl.Core.Models;
 
-namespace CertOwl.Services;
+namespace CertOwl.CloudPlatforms.Aliyun;
 
 /// <summary>
 /// Alibaba Cloud certificate hosting (CAS "upload certificate" store) client on the official V2
@@ -20,7 +20,7 @@ namespace CertOwl.Services;
 /// Errors surface as Tea.TeaException (dotted Code, StatusCode) or TeaUnretryableException
 /// (network); the mapping lives in DescribeError.
 /// </summary>
-public class AliyunCasScmClient : IScmClient
+internal class AliyunCasScmClient : IScmClient
 {
     private const string Endpoint = "cas.aliyuncs.com";
 

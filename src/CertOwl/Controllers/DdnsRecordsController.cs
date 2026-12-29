@@ -1,4 +1,5 @@
 using System.Text.Json;
+using CertOwl.Core;
 using CertOwl.Core.Models;
 using CertOwl.Data;
 using CertOwl.Services;

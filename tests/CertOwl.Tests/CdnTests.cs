@@ -1,6 +1,7 @@
 using System.Net.Http;
 using System.Threading;
 using System.Threading.Tasks;
+using CertOwl.CloudPlatforms.HuaweiCloud;
 using CertOwl.Core.Abstractions;
 using CertOwl.Core.Models;
 using CertOwl.Services;
@@ -89,7 +90,7 @@ public class CdnTests
         new() { Id = 1, Name = name, Type = name.StartsWith("*.") ? "Wildcard" : "Single", DnsAuthConfig = Config() };
 
     private static CertificateCdnService Svc(FakeCdn cdn) =>
-        new(new CertificateSyncService(new[] { new OkScm() }, NullLogger<CertificateSyncService>.Instance), new[] { cdn }, NullLogger<CertificateCdnService>.Instance);
+        new(new CertificateSyncService(new PlatformRegistry(new[] { new OkScm() }), NullLogger<CertificateSyncService>.Instance), new PlatformRegistry(new[] { cdn }), NullLogger<CertificateCdnService>.Instance);
 
     [Theory]
     [InlineData("example.com", "example.com", true)]
@@ -118,8 +119,8 @@ public class CdnTests
         other.Id = 2;
         other.Name = "other-ak";
         var svc = new CertificateCdnService(
-            new CertificateSyncService(new[] { new OkScm() }, NullLogger<CertificateSyncService>.Instance),
-            new[] { cdn }, NullLogger<CertificateCdnService>.Instance);
+            new CertificateSyncService(new PlatformRegistry(new[] { new OkScm() }), NullLogger<CertificateSyncService>.Instance),
+            new PlatformRegistry(new[] { cdn }), NullLogger<CertificateCdnService>.Instance);
         var domain = Domain("example.com");
         domain.DnsAuthConfig = bound;
         var report = await svc.UpdateCdnAsync(Cert(), domain, other);
@@ -134,8 +135,8 @@ public class CdnTests
         var cert = Cert();
         cert.KeyPem = "";
         var svc = new CertificateCdnService(
-            new CertificateSyncService(new[] { new OkScm() }, NullLogger<CertificateSyncService>.Instance),
-            new[] { new FakeCdn() }, NullLogger<CertificateCdnService>.Instance);
+            new CertificateSyncService(new PlatformRegistry(new[] { new OkScm() }), NullLogger<CertificateSyncService>.Instance),
+            new PlatformRegistry(new[] { new FakeCdn() }), NullLogger<CertificateCdnService>.Instance);
         var report = await svc.UpdateCdnAsync(cert, Domain("example.com"));
         Assert.False(report.Success);
         Assert.Equal(SyncCodes.SyncCdn, report.Code);

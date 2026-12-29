@@ -1,6 +1,6 @@
 using CertOwl.Core.Models;
 
-namespace CertOwl.Services;
+namespace CertOwl.CloudPlatforms.Aliyun;
 
 /// <summary>
 /// Shared mapping from Alibaba Cloud V2 (Tea SDK) exceptions to the project's business error
@@ -9,7 +9,7 @@ namespace CertOwl.Services;
 /// StatusCode; TeaUnretryableException/TeaRetryableException wrap network failures.
 /// All wording lives in the UI message table.
 /// </summary>
-public static class AliyunTeaErrors
+internal static class AliyunTeaErrors
 {
     /// <summary>Maps one Tea exception to the shared code plus args.</summary>
     /// <param name="e">Exception.</param>

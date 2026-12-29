@@ -2,6 +2,9 @@ using Aliyun.Acs.Alidns.Model.V20150109;
 using Aliyun.Acs.Core;
 using Aliyun.Acs.Core.Exceptions;
 using Aliyun.Acs.Core.Http;
+using CertOwl.CloudPlatforms.Aliyun;
+using CertOwl.CloudPlatforms.HuaweiCloud;
+using CertOwl.Core;
 using CertOwl.Core.Abstractions;
 using CertOwl.Core.Models;
 using CertOwl.Services;
@@ -87,21 +90,21 @@ public class AliyunDnsProviderTests
     [Fact]
     public void A1_RecordPrefix_Subdomain_ReturnsPrefix()
     {
-        Assert.Equal("_acme-challenge.www", AliyunDnsProvider.RecordPrefix("_acme-challenge.www.example.com", "example.com"));
+        Assert.Equal("_acme-challenge.www", DomainNames.RecordPrefix("_acme-challenge.www.example.com", "example.com"));
     }
 
     // A2: RecordPrefix for the apex itself returns @
     [Fact]
     public void A2_RecordPrefix_Apex_ReturnsAt()
     {
-        Assert.Equal("@", AliyunDnsProvider.RecordPrefix("example.com", "example.com"));
+        Assert.Equal("@", DomainNames.RecordPrefix("example.com", "example.com"));
     }
 
     // A3: RecordPrefix throws when the record is not inside the zone
     [Fact]
     public void A3_RecordPrefix_ForeignRecord_Throws()
     {
-        Assert.Throws<InvalidOperationException>(() => AliyunDnsProvider.RecordPrefix("_acme-challenge.other.com", "example.com"));
+        Assert.Throws<InvalidOperationException>(() => DomainNames.RecordPrefix("_acme-challenge.other.com", "example.com"));
     }
 
     // A4: SameValue tolerates quotes stored on the provider side

@@ -1,12 +1,14 @@
 using System.Text.RegularExpressions;
+using CertOwl.Core;
 using CertOwl.Core.Abstractions;
 using CertOwl.Core.Models;
 using HuaweiCloud.SDK.Core;
 using HuaweiCloud.SDK.Core.Auth;
 using HuaweiCloud.SDK.Dns.V2;
 using HuaweiCloud.SDK.Dns.V2.Model;
+using Microsoft.Extensions.Logging;
 
-namespace CertOwl.Services;
+namespace CertOwl.CloudPlatforms.HuaweiCloud;
 
 /// <summary>
 /// TXT challenge record operations on Huawei Cloud DNS (official .NET SDK, AK/SK signing).
@@ -25,7 +27,7 @@ namespace CertOwl.Services;
 /// so blocking a thread-pool thread is acceptable.
 /// Check results carry business codes plus args only (see <see cref="DnsCheckCodes"/>); the UI owns the wording.
 /// </summary>
-public class HuaweiCloudDnsProvider : IDnsProvider, IDnsRecordOperator
+internal class HuaweiCloudDnsProvider : IDnsProvider, IDnsRecordOperator
 {
     private const int TxtTtl = 300;
 
@@ -196,7 +198,7 @@ public class HuaweiCloudDnsProvider : IDnsProvider, IDnsRecordOperator
             }
 
             // 3. Add a test TXT record (random name, never hits an existing record or _acme-challenge)
-            var recordName = Fqdn($"_certowl-check-{Guid.NewGuid().ToString("N")[..8]}.{IssuanceService.GetBaseDomain(domain)}");
+            var recordName = Fqdn($"_certowl-check-{Guid.NewGuid().ToString("N")[..8]}.{DomainNames.GetBaseDomain(domain)}");
             var value = $"certowl-check-{DateTime.UtcNow:yyyyMMddHHmmss}";
             string? recordId;
             try
@@ -274,7 +276,7 @@ public class HuaweiCloudDnsProvider : IDnsProvider, IDnsRecordOperator
                     Offset = offset,
                 });
                 var sets = resp.Recordsets ?? new List<ListRecordSets>();
-                foreach (var set in sets.Where(s => SameName(s.Name, recordName)))
+                foreach (var set in sets.Where(s => DomainNames.SameName(s.Name, recordName)))
                 {
                     var values = (set.Records ?? new List<string>()).Select(x => x.Trim('"')).Where(x => x.Length > 0).ToList();
                     rows.Add(new DnsRecordRow(recordName, set.Type ?? string.Empty, values, set.Id ?? string.Empty));
@@ -296,7 +298,7 @@ public class HuaweiCloudDnsProvider : IDnsProvider, IDnsRecordOperator
     /// <param name="description">The record description as stored locally.</param>
     /// <returns>The description to send to the API.</returns>
     private string DescriptionFor(string? description)
-        => DnsRecordDescription.Clip(description, DnsRecordDescription.CapFor(ProviderType)) ?? DefaultDescription;
+        => DnsRecordDescription.Clip(description, DnsRecordDescription.CloudLimit) ?? DefaultDescription;
 
     public Task CreateRecordAsync(string domain, string recordName, string type, IReadOnlyList<string> values, DnsAuthConfig credential, string? description = null, CancellationToken ct = default)
     {
@@ -398,20 +400,6 @@ public class HuaweiCloudDnsProvider : IDnsProvider, IDnsRecordOperator
         }
     }
 
-    /// <summary>
-    /// Lists candidate zone names from a full domain upwards: a.test.example.com → a.test.example.com, test.example.com, example.com.
-    /// The * prefix and trailing dot are removed; at least two labels are kept.
-    /// </summary>
-    /// <param name="domain">Domain.</param>
-    /// <returns>Candidate zone names (no trailing dot), longest first.</returns>
-    public static List<string> ZoneCandidates(string domain)
-    {
-        var labels = IssuanceService.GetBaseDomain(domain.Trim()).TrimEnd('.').Split('.', StringSplitOptions.RemoveEmptyEntries);
-        if (labels.Length <= 2)
-            return new List<string> { string.Join('.', labels) };
-        return Enumerable.Range(0, labels.Length - 1).Select(i => string.Join('.', labels[i..])).ToList();
-    }
-
     /// <summary>Walks labels upwards to find the zone; returns the zone (null when not found) and the candidates tried.</summary>
     /// <param name="client">DNS client.</param>
     /// <param name="domain">Domain (may be a subdomain).</param>
@@ -419,11 +407,11 @@ public class HuaweiCloudDnsProvider : IDnsProvider, IDnsRecordOperator
     public static (PublicZoneResp? Zone, List<string> Tried) FindZone(DnsClient client, string domain)
     {
         var tried = new List<string>();
-        foreach (var candidate in ZoneCandidates(domain))
+        foreach (var candidate in DomainNames.ZoneCandidates(domain))
         {
             tried.Add(candidate);
             var resp = client.ListPublicZones(new ListPublicZonesRequest { Name = Fqdn(candidate), SearchMode = "equal" });
-            var zone = resp.Zones?.FirstOrDefault(z => SameName(z.Name, candidate));
+            var zone = resp.Zones?.FirstOrDefault(z => DomainNames.SameName(z.Name, candidate));
             if (zone?.Id != null)
                 return (zone, tried);
         }
@@ -457,20 +445,13 @@ public class HuaweiCloudDnsProvider : IDnsProvider, IDnsRecordOperator
             Type = "TXT",
             SearchMode = "equal",
         });
-        return resp.Recordsets?.FirstOrDefault(r => SameName(r.Name, recordName));
+        return resp.Recordsets?.FirstOrDefault(r => DomainNames.SameName(r.Name, recordName));
     }
 
     /// <summary>Normalizes to a fully qualified name with trailing dot (Huawei Cloud's format).</summary>
     /// <param name="name">Domain or record name.</param>
     /// <returns>e.g. _acme-challenge.example.com.</returns>
     public static string Fqdn(string name) => name.Trim().TrimEnd('.') + ".";
-
-    /// <summary>Compares two domain names, ignoring case and the trailing dot.</summary>
-    /// <param name="a">Name a.</param>
-    /// <param name="b">Name b.</param>
-    /// <returns>True when equal.</returns>
-    public static bool SameName(string? a, string? b) =>
-        a != null && b != null && string.Equals(a.Trim().TrimEnd('.'), b.Trim().TrimEnd('.'), StringComparison.OrdinalIgnoreCase);
 
     /// <summary>Quotes a TXT value (Huawei Cloud requires quoted TXT values; existing quotes are stripped first).</summary>
     /// <param name="value">TXT value.</param>

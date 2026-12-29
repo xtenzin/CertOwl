@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
 using Certes;
+using CertOwl.CloudPlatforms.HuaweiCloud;
 using CertOwl.Core.Abstractions;
 using CertOwl.Core.Models;
 using CertOwl.Data;
@@ -44,7 +45,7 @@ public class IssuanceTests : System.IDisposable
             .Build();
 
         var logger = NullLogger<IssuanceService>.Instance;
-        return new IssuanceService(logger, config, issuer ?? new FakeIssuer(), providers ?? Enumerable.Empty<IDnsProvider>());
+        return new IssuanceService(logger, config, issuer ?? new FakeIssuer(), new PlatformRegistry(providers ?? Enumerable.Empty<IDnsProvider>()));
     }
 
     #region Fake implementations
@@ -288,7 +289,7 @@ public class IssuanceTests : System.IDisposable
             .Build();
 
         var logger = NullLogger<IssuanceService>.Instance;
-        var svc2 = new IssuanceService(logger, config, issuer, new IDnsProvider[] { new FakeDnsProvider() });
+        var svc2 = new IssuanceService(logger, config, issuer, new PlatformRegistry(new IDnsProvider[] { new FakeDnsProvider() }));
 
         var result = await svc2.IssueAsync(domain, dnsConfig);
 
@@ -343,6 +344,10 @@ public class IssuanceTests : System.IDisposable
             builder.Services.AddScoped<IssuanceService>();
             builder.Services.AddScoped<CertificateService>();
             builder.Services.AddScoped<IScmClient, HuaweiCloudScmClient>();
+            builder.Services.AddScoped<IPlatformRegistry>(sp => new PlatformRegistry(new IProviderComponent[] {
+                sp.GetRequiredService<IScmClient>(),
+                sp.GetRequiredService<IDnsProvider>(),
+            }));
             builder.Services.AddScoped<CertificateSyncService>();
 
             App = builder.Build();

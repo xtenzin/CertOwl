@@ -1,29 +1,15 @@
-using CertOwl.Services;
+using CertOwl.Core;
 using Xunit;
 
 namespace CertOwl.Tests;
 
-// Rule 33: per-provider description caps and clipping behaviour.
+// Rule 33: the uniform description cap and clipping behaviour (per-vendor caps now live in the platform libraries).
 public class DnsRecordDescriptionTests
 {
     [Fact]
-    public void CapFor_KnownProviders_ReturnsTheUnifiedCap()
+    public void Clip_TruncatesToTheCloudLimit()
     {
-        Assert.Equal(48, DnsRecordDescription.CapFor("huaweicloud"));
-        Assert.Equal(48, DnsRecordDescription.CapFor("tencentcloud"));
-    }
-
-    [Fact]
-    public void CapFor_ProviderWithoutDescriptionField_ReturnsNull()
-    {
-        Assert.Null(DnsRecordDescription.CapFor("aliyun"));
-        Assert.Null(DnsRecordDescription.CapFor(null));
-    }
-
-    [Fact]
-    public void Clip_TruncatesToTheProviderCap()
-    {
-        var clipped = DnsRecordDescription.Clip(new string('D', 300), DnsRecordDescription.CapFor("huaweicloud"));
+        var clipped = DnsRecordDescription.Clip(new string('D', 300), DnsRecordDescription.CloudLimit);
         Assert.Equal(new string('D', 48), clipped);
     }
 

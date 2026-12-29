@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
+using CertOwl.CloudPlatforms.HuaweiCloud;
 using CertOwl.Core.Abstractions;
 using CertOwl.Core.Models;
 using CertOwl.Data;
@@ -72,10 +73,10 @@ public class RenewalAutoSyncTests : System.IDisposable
         }).Build();
         var scm = new RecordingScm();
         var issuance = new IssuanceService(
-            NullLogger<IssuanceService>.Instance, config, new FakeIssuer(), new[] { new FakeProvider(providerType) });
+            NullLogger<IssuanceService>.Instance, config, new FakeIssuer(), new PlatformRegistry(new[] { new FakeProvider(providerType) }));
         var svc = new CertificateService(
             db, issuance,
-            new CertificateSyncService(new[] { scm }, NullLogger<CertificateSyncService>.Instance),
+            new CertificateSyncService(new PlatformRegistry(new[] { scm }), NullLogger<CertificateSyncService>.Instance),
             TestCredentialKey.Cipher,
             NullLogger<CertificateService>.Instance);
         return (svc, db, scm);

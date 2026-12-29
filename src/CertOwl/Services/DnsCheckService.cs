@@ -10,13 +10,13 @@ namespace CertOwl.Services;
 /// </summary>
 public class DnsCheckService
 {
-    private readonly IEnumerable<IDnsProvider> _providers;
+    private readonly IPlatformRegistry _registry;
 
     /// <summary>Constructor.</summary>
-    /// <param name="providers">Registered DNS provider implementations.</param>
-    public DnsCheckService(IEnumerable<IDnsProvider> providers)
+    /// <param name="registry">Platform registry; resolves the DNS provider by provider type.</param>
+    public DnsCheckService(IPlatformRegistry registry)
     {
-        _providers = providers;
+        _registry = registry;
     }
 
     /// <summary>Checks a DNS config's AK identity (does not prove DNS operation permissions).</summary>
@@ -57,7 +57,7 @@ public class DnsCheckService
     }
 
     private IDnsProvider? FindProvider(DnsAuthConfig config) =>
-        _providers.FirstOrDefault(p => p.ProviderType == config.ProviderType);
+        _registry.TryGet<IDnsProvider>(config.ProviderType, out var provider) ? provider : null;
 
     private static Dictionary<string, string> ConfigArgs(DnsAuthConfig config)
     {

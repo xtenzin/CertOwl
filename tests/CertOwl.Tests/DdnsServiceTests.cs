@@ -105,7 +105,7 @@ public class DdnsServiceTests : IDisposable
 
     // Overload for the cache tests: several runs must share one IpSourceService instance.
     private DdnsService Service(IpSourceService ipSource, FakeRecordOperator op) =>
-        new(new AppDbContext(_options), ipSource, new[] { op }, TestCredentialKey.Cipher, NullLogger<DdnsService>.Instance);
+        new(new AppDbContext(_options), ipSource, new PlatformRegistry(new[] { op }), TestCredentialKey.Cipher, NullLogger<DdnsService>.Instance);
 
     // Seeds a credential (encrypted secret), an ipv4/ipv6 source and one DDNS record; returns the record id.
     private async Task<int> SeedRecordAsync(string domain = "ddns.example.com", string family = "ipv4",

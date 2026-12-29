@@ -1,11 +1,13 @@
+using CertOwl.Core;
 using CertOwl.Core.Abstractions;
 using CertOwl.Core.Models;
+using Microsoft.Extensions.Logging;
 using TencentCloud.Cdn.V20180606;
 using TencentCloud.Cdn.V20180606.Models;
 using TencentCloud.Common;
 using TencentCloud.Common.Profile;
 
-namespace CertOwl.Services;
+namespace CertOwl.CloudPlatforms.TencentCloud;
 
 /// <summary>
 /// Tencent Cloud CDN client on the official SDK (TencentCloudSDK.Cdn, API version 2018-06-06).
@@ -25,7 +27,7 @@ namespace CertOwl.Services;
 /// The RAM (CAM) action prefix for CDN is cdn. Errors surface as TencentCloudSDKException;
 /// the shared mapping in <see cref="TencentCloudDnsProvider.DescribeError"/> applies.
 /// </summary>
-public class TencentCdnClient : ICdnClient
+internal class TencentCdnClient : ICdnClient
 {
     private const string ServiceRegion = "ap-guangzhou";
 
@@ -132,7 +134,7 @@ public class TencentCdnClient : ICdnClient
                 Offset = 0,
                 Limit = 1,
             });
-            var detail = cfg.Domains?.FirstOrDefault(d => HuaweiCloudDnsProvider.SameName(d.Domain, host));
+            var detail = cfg.Domains?.FirstOrDefault(d => DomainNames.SameName(d.Domain, host));
             if (detail == null)
             {
                 results.Add((host, "failed", "domain not found on Tencent Cloud CDN"));
