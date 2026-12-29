@@ -13,11 +13,13 @@ Only Docker images are published (P2-02 rule 18). Deployment assets live in the 
 
 ```
 deploy/
-├── Dockerfile          # multi-stage build (.NET 10 SDK build → aspnet runtime)
-├── docker-compose.yml  # service definition: restart policy, log rotation, healthcheck, relative-path bind mounts
-├── .env.example        # environment variable template (copy to .env and fill in real values)
-├── .env                # real secrets, never committed
-└── data/               # runtime data, bind-mounted to /data in the container, never committed
+├── Dockerfile                # multi-stage build (.NET 10 SDK build → aspnet runtime)
+├── docker-compose.yml        # service definition: restart policy, log rotation, healthcheck, relative-path bind mounts
+├── docker-compose_zh-CN.yml  # Chinese annotated copy of the compose file (identical configuration)
+├── .env.example              # environment variable template (copy to .env and fill in real values)
+├── .env.example_zh-CN        # Chinese annotated copy of the env sample (identical variables)
+├── .env                      # real secrets, never committed
+└── data/                     # runtime data, bind-mounted to /data in the container, never committed
 ```
 
 `data/` holds: the SQLite database `certowl.db`, the issuance authority account key `issuance-account.key`, and the certificate directory `certs/`.

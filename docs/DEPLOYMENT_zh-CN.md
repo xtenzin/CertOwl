@@ -15,11 +15,13 @@
 
 ```
 deploy/
-├── Dockerfile          # 多阶段构建（.NET 10 SDK 构建 → aspnet 运行）
-├── docker-compose.yml  # 服务定义：重启策略、日志轮转、健康探测、相对路径挂载
-├── .env.example        # 环境变量示例（复制为 .env 后填真实值）
-├── .env                # 真实密钥，不进仓库
-└── data/               # 运行时数据，bind 挂载到容器 /data，不进仓库
+├── Dockerfile                # 多阶段构建（.NET 10 SDK 构建 → aspnet 运行）
+├── docker-compose.yml        # 服务定义：重启策略、日志轮转、健康探测、相对路径挂载
+├── docker-compose_zh-CN.yml  # compose 文件的中文注释译本（配置项与英文一致）
+├── .env.example              # 环境变量示例（复制为 .env 后填真实值）
+├── .env.example_zh-CN        # 环境变量示例的中文注释译本（配置项与英文一致）
+├── .env                      # 真实密钥，不进仓库
+└── data/                     # 运行时数据，bind 挂载到容器 /data，不进仓库
 ```
 
 `data/` 内含：SQLite 库 `certowl.db`、签发机构账户密钥 `issuance-account.key`、证书目录 `certs/`。
