@@ -11,5 +11,6 @@
   <Project Path="src/CertOwl.CloudPlatforms.Aliyun/CertOwl.CloudPlatforms.Aliyun.csproj" />
   <Project Path="src/CertOwl.CloudPlatforms.TencentCloud/CertOwl.CloudPlatforms.TencentCloud.csproj" />
   <Project Path="src/CertOwl.CloudPlatforms.HuaweiCloud/CertOwl.CloudPlatforms.HuaweiCloud.csproj" />
+  <Project Path="src/CertOwl.CertsIssuers.LetsEncrypt/CertOwl.CertsIssuers.LetsEncrypt.csproj" />
   <Project Path="src/CertOwl/CertOwl.csproj" />
 </Solution>
