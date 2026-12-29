@@ -22,13 +22,13 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<AliyunDnsProvider>(sp => new AliyunDnsProvider(sp.GetRequiredService<ILogger<AliyunDnsProvider>>()));
         services.AddSingleton<IDnsProvider>(sp => sp.GetRequiredService<AliyunDnsProvider>());
         services.AddSingleton<IDnsRecordOperator>(sp => sp.GetRequiredService<AliyunDnsProvider>());
-        services.AddSingleton<IProviderComponent>(sp => sp.GetRequiredService<IDnsProvider>());
+        services.AddSingleton<IProviderComponent>(sp => sp.GetRequiredService<AliyunDnsProvider>());
         services.AddSingleton<AliyunCasScmClient>(_ => new AliyunCasScmClient());
         services.AddSingleton<IScmClient>(sp => sp.GetRequiredService<AliyunCasScmClient>());
-        services.AddSingleton<IProviderComponent>(sp => sp.GetRequiredService<IScmClient>());
+        services.AddSingleton<IProviderComponent>(sp => sp.GetRequiredService<AliyunCasScmClient>());
         services.AddSingleton<AliyunCdnClient>(_ => new AliyunCdnClient());
         services.AddSingleton<ICdnClient>(sp => sp.GetRequiredService<AliyunCdnClient>());
-        services.AddSingleton<IProviderComponent>(sp => sp.GetRequiredService<ICdnClient>());
+        services.AddSingleton<IProviderComponent>(sp => sp.GetRequiredService<AliyunCdnClient>());
         return services;
     }
 }

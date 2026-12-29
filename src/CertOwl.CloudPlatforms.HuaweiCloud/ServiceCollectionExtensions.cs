@@ -22,13 +22,13 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<HuaweiCloudDnsProvider>(sp => new HuaweiCloudDnsProvider(sp.GetRequiredService<ILogger<HuaweiCloudDnsProvider>>()));
         services.AddSingleton<IDnsProvider>(sp => sp.GetRequiredService<HuaweiCloudDnsProvider>());
         services.AddSingleton<IDnsRecordOperator>(sp => sp.GetRequiredService<HuaweiCloudDnsProvider>());
-        services.AddSingleton<IProviderComponent>(sp => sp.GetRequiredService<IDnsProvider>());
+        services.AddSingleton<IProviderComponent>(sp => sp.GetRequiredService<HuaweiCloudDnsProvider>());
         services.AddSingleton<HuaweiCloudScmClient>(_ => new HuaweiCloudScmClient());
         services.AddSingleton<IScmClient>(sp => sp.GetRequiredService<HuaweiCloudScmClient>());
-        services.AddSingleton<IProviderComponent>(sp => sp.GetRequiredService<IScmClient>());
+        services.AddSingleton<IProviderComponent>(sp => sp.GetRequiredService<HuaweiCloudScmClient>());
         services.AddSingleton<HuaweiCloudCdnClient>(_ => new HuaweiCloudCdnClient());
         services.AddSingleton<ICdnClient>(sp => sp.GetRequiredService<HuaweiCloudCdnClient>());
-        services.AddSingleton<IProviderComponent>(sp => sp.GetRequiredService<ICdnClient>());
+        services.AddSingleton<IProviderComponent>(sp => sp.GetRequiredService<HuaweiCloudCdnClient>());
         return services;
     }
 }

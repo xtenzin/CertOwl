@@ -22,13 +22,13 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<TencentCloudDnsProvider>(sp => new TencentCloudDnsProvider(sp.GetRequiredService<ILogger<TencentCloudDnsProvider>>()));
         services.AddSingleton<IDnsProvider>(sp => sp.GetRequiredService<TencentCloudDnsProvider>());
         services.AddSingleton<IDnsRecordOperator>(sp => sp.GetRequiredService<TencentCloudDnsProvider>());
-        services.AddSingleton<IProviderComponent>(sp => sp.GetRequiredService<IDnsProvider>());
+        services.AddSingleton<IProviderComponent>(sp => sp.GetRequiredService<TencentCloudDnsProvider>());
         services.AddSingleton<TencentSslScmClient>(_ => new TencentSslScmClient());
         services.AddSingleton<IScmClient>(sp => sp.GetRequiredService<TencentSslScmClient>());
-        services.AddSingleton<IProviderComponent>(sp => sp.GetRequiredService<IScmClient>());
+        services.AddSingleton<IProviderComponent>(sp => sp.GetRequiredService<TencentSslScmClient>());
         services.AddSingleton<TencentCdnClient>(_ => new TencentCdnClient());
         services.AddSingleton<ICdnClient>(sp => sp.GetRequiredService<TencentCdnClient>());
-        services.AddSingleton<IProviderComponent>(sp => sp.GetRequiredService<ICdnClient>());
+        services.AddSingleton<IProviderComponent>(sp => sp.GetRequiredService<TencentCdnClient>());
         return services;
     }
 }
