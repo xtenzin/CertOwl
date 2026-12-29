@@ -82,6 +82,9 @@ public static class Rcodes
     public const string CertExpiringThresholdsInvalid = "CERT_EXPIRING_THRESHOLDS_INVALID";
     public const string DdnsDescriptionTooLong = "DDNS_DESCRIPTION_TOO_LONG";
 
+    /// <summary>400: the webhook delivery URL is not an absolute http(s) URL; <c>data.field</c> is url.</summary>
+    public const string WebhookUrlInvalid = "WEBHOOK_URL_INVALID";
+
     /// <summary>Builds the message value in the P1-08 form: <c>[RCODE:&lt;code&gt;] &lt;text&gt;</c>.</summary>
     /// <param name="code">One of the constants above.</param>
     /// <param name="text">English hint text for humans; not a machine interface.</param>

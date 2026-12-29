@@ -181,6 +181,28 @@ public class WebhookConfigsControllerTests : IDisposable
         Assert.Equal(404, missing);
     }
 
+    [Fact]
+    public async Task Create_UrlNotAbsoluteHttp_IsRejected()
+    {
+        var (status, root) = await CallAsync(HttpMethod.Post, "/v1/api/webhook-configs",
+            new { name = "bad", url = "not-a-url" });
+        Assert.Equal(400, status);
+        Assert.StartsWith("[RCODE:WEBHOOK_URL_INVALID]", root.GetProperty("message").GetString());
+        Assert.Equal("url", root.GetProperty("data").GetProperty("field").GetString());
+    }
+
+    [Fact]
+    public async Task Update_UrlWithNonHttpScheme_IsRejected()
+    {
+        var (_, created) = await CallAsync(HttpMethod.Post, "/v1/api/webhook-configs",
+            new { name = "ok", url = "https://example.com/hook" });
+        var id = created.GetProperty("data").GetProperty("id").GetInt32();
+        var (status, root) = await CallAsync(HttpMethod.Put, "/v1/api/webhook-configs/" + id,
+            new { name = "ok", url = "ftp://example.com/hook" });
+        Assert.Equal(400, status);
+        Assert.StartsWith("[RCODE:WEBHOOK_URL_INVALID]", root.GetProperty("message").GetString());
+    }
+
     public void Dispose()
     {
         try { _app.StopAsync(CancellationToken.None).GetAwaiter().GetResult(); } catch { }

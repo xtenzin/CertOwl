@@ -126,6 +126,10 @@ public class WebhookConfigsController : ControllerBase
             return BadRequest(new { code = 400, message = Rcodes.Msg(Rcodes.FieldRequired, "name is required."), data = new { field = "name" } });
         if (string.IsNullOrWhiteSpace(dto.Url))
             return BadRequest(new { code = 400, message = Rcodes.Msg(Rcodes.FieldRequired, "url is required."), data = new { field = "url" } });
+        // The delivery target must be an absolute http(s) URL; anything else can never be delivered.
+        if (!Uri.TryCreate(dto.Url.Trim(), UriKind.Absolute, out var url)
+            || (url.Scheme != Uri.UriSchemeHttp && url.Scheme != Uri.UriSchemeHttps))
+            return BadRequest(new { code = 400, message = Rcodes.Msg(Rcodes.WebhookUrlInvalid, "the webhook URL must be an absolute http(s) URL."), data = new { field = "url" } });
         return null;
     }
 

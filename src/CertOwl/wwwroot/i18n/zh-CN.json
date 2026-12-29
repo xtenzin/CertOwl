@@ -596,6 +596,7 @@
   "rcode.PROVIDER_UNSUPPORTED": "暂不支持 DNS 服务商「{provider}」。",
   "rcode.REGION_REQUIRED_HUAWEI": "华为云 DNS 必须填写区域（Region）。",
   "rcode.WEBHOOK_CONFIG_NOT_FOUND": "该 Webhook 配置不存在。",
+  "rcode.WEBHOOK_URL_INVALID": "Webhook 推送地址须为绝对的 http(s) 地址。",
   "webhooks.create.title": "新建 Webhook",
   "webhooks.delete.cancel": "取消",
   "webhooks.delete.colEnabled": "状态",

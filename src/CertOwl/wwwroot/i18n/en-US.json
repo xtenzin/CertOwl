@@ -596,6 +596,7 @@
   "rcode.PROVIDER_UNSUPPORTED": "DNS provider \"{provider}\" is not supported yet.",
   "rcode.REGION_REQUIRED_HUAWEI": "A region is required for Huawei Cloud DNS.",
   "rcode.WEBHOOK_CONFIG_NOT_FOUND": "The webhook configuration does not exist.",
+  "rcode.WEBHOOK_URL_INVALID": "The webhook delivery URL must be an absolute http(s) URL.",
   "webhooks.create.title": "New Webhook",
   "webhooks.delete.cancel": "Cancel",
   "webhooks.delete.colEnabled": "Status",
