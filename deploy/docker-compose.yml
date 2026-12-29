@@ -1,20 +1,25 @@
+# English canonical; docker-compose_zh-CN.yml carries the same configuration with Chinese comments.
 name: certowl
 
 services:
   certowl:
     build:
-      # 上下文是仓库根目录（本文件在 deploy/ 下），Dockerfile 中 COPY 路径据此相对根目录
+      # The context is the repository root (this file lives under deploy/); COPY paths in the
+      # Dockerfile are relative to it.
       context: ..
       dockerfile: deploy/Dockerfile
-      # 构建期代理：默认空（直连环境无需设置）；服务器需翻墙构建时在 .env 填 BUILD_HTTP_PROXY
+      # Build-time proxy: empty by default (no setup needed when the host has direct access);
+      # set BUILD_HTTP_PROXY in .env when the build host needs a proxy to reach NuGet/Docker Hub.
       args:
         HTTP_PROXY: "${BUILD_HTTP_PROXY:-}"
         HTTPS_PROXY: "${BUILD_HTTP_PROXY:-}"
         NO_PROXY: "${BUILD_NO_PROXY:-localhost,127.0.0.1,::1}"
     image: certowl:latest
-    # 容器名可经 .env 的 CONTAINER_NAME 覆盖：共享服务器上并行部署时带上账号标识
+    # The container name can be overridden via CONTAINER_NAME in .env: carry an account identifier
+    # when running several instances side by side on a shared server.
     container_name: ${CONTAINER_NAME:-certowl}
-    # 容器随策略重启；日志用 local 驱动本地轮转，避免无限增长
+    # The container follows the restart policy; logs use the local driver with rotation so they
+    # cannot grow without bound.
     restart: unless-stopped
     logging:
       driver: "local"
@@ -22,9 +27,10 @@ services:
         max-file: "3"
         max-size: "10m"
     ports:
-      # 宿主端口经 .env 的 HOST_PORT 配置，默认 18090；容器内监听 80
+      # Host port via HOST_PORT in .env, default 18090; the container listens on 80.
       - "${HOST_PORT:-18090}:80"
-    # 健康探测：认证只覆盖 /v1/api，/ui/Index 匿名可访问；curl 随 Dockerfile 运行层安装
+    # Health probe: authentication only covers /v1/api and /ui/Index is anonymously reachable;
+    # curl is installed in the Dockerfile runtime layer.
     healthcheck:
       test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://127.0.0.1/ui/Index"]
       interval: 30s
@@ -34,17 +40,20 @@ services:
     environment:
       ASPNETCORE_ENVIRONMENT: Production
       Database__ConnectionString: "Data Source=/data/certowl.db"
-      # API 密钥从 deploy/.env 注入，不进仓库
-      ApiKey__Keys: "${CERTOWL_API_KEY:?请先在 deploy/.env 设置 CERTOWL_API_KEY}"
+      # The API key is injected from deploy/.env and never committed.
+      ApiKey__Keys: "${CERTOWL_API_KEY:?set CERTOWL_API_KEY in deploy/.env first}"
       Issuance__AccountKeyPath: "/data/issuance-account.key"
       Issuance__CertDirRoot: "/data/certs"
-      # 一次性升级输入：v0.5.0 前创建的存量域名签发方为空，启动时按此开关绑定到
-      # 生产/测试 Let's Encrypt 机构；绑定完成后不再是运行时配置项。
+      # One-time upgrade input: domains created before v0.5.0 have no issuer bound; at startup this
+      # switch binds them to the production or staging Let's Encrypt issuer. After the backfill it
+      # is no longer a runtime setting.
       Issuance__Staging: "${STAGING_CA:-false}"
       Issuance__DnsPropagationSeconds: "${DNS_PROPAGATION_SECONDS:-20}"
-      # 凭证加密密钥：随机 16 字节中段密钥段的 base64，与随库存放的随机首尾字节合成 32 字节 AES-256 密钥；
-      # 未设置时应用拒绝启动（fail fast），避免凭证以明文落库
-      Security__CredentialKey: "${CERTOWL_CREDENTIAL_KEY:?请先在 deploy/.env 设置 CERTOWL_CREDENTIAL_KEY}"
+      # Credential encryption key: base64 of the random 16-byte middle key segment; together with
+      # the random leading/trailing bytes stored alongside the ciphertext it forms the 32-byte
+      # AES-256 key. The app refuses to start when it is unset (fail fast) so that credentials
+      # never land in the database as plaintext.
+      Security__CredentialKey: "${CERTOWL_CREDENTIAL_KEY:?set CERTOWL_CREDENTIAL_KEY in deploy/.env first}"
     volumes:
-      # 相对本 compose 文件所在目录挂载，数据落在 ./data
+      # Mounted relative to this compose file's directory; data lands in ./data
       - ./data:/data
