@@ -70,6 +70,14 @@ For compose-based deployment and every configuration option see
   10/15/30/50/100.
 - Web UI served at `/ui`, REST API under `/v1/api`. All data endpoints require
   an API key (`X-API-Key` header or `Authorization: Bearer`).
+- **Webhook notifications**: certificate lifecycle and DDNS outcomes pushed
+  to external endpoints with optional HMAC signing and retry; expiring
+  certificates are notified once per tier.
+- **Activity log retention**: configurable retention period with a daily
+  cleanup pass and an on-demand cleanup action.
+- **Modular architecture**: `CertOwl.Core` plus separate cloud-platform and
+  issuer implementation libraries, each registering behind the core registry
+  with its own tests; new providers do not touch the main project.
 - Activity logging of API calls with API-key masking in logs and UI.
 - SQLite storage; the whole runtime state lives in one data directory that can
   be backed up by copying it.

@@ -6,6 +6,54 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project
 adheres to [Semantic Versioning](https://semver.org/).
 
+## [0.5.0] - 2026-12-29
+
+### Added
+
+- **Webhook notifications**: event-driven HTTP delivery of certificate lifecycle
+  and DDNS outcomes to external endpoints. Eight event types (certificate
+  expiring/issued/issue-failed/renewed/renewal-failed, DDNS updated/update
+  failed, IP source consecutive fetch failure), per-config event subscriptions,
+  optional HMAC-SHA256 request signing (`X-CertOwl-Timestamp` +
+  `X-CertOwl-Signature`), and retry with backoff (three attempts at 1/5/15
+  minutes). Expiring certificates are notified once per tier (three descending
+  day thresholds, editable from the UI); delivery failures only ever land in
+  the activity log and never block the main flow. Webhook signing secrets are
+  stored encrypted at rest with the same self-contained AES-256-GCM scheme as
+  DNS credential secrets. Non-http(s) delivery URLs are rejected at write time
+  (`[RCODE:WEBHOOK_URL_INVALID]`).
+- **Activity log retention**: a configurable retention period (0 means
+  unlimited) stored in the settings table, a daily cleanup pass at 03:00 UTC,
+  and an on-demand "clean up now" action; both the retention value and the
+  immediate cleanup are exposed in the UI and under
+  `POST /v1/api/activity-logs/cleanup`.
+- System settings API (`GET/PUT /v1/api/settings`) and webhook configuration
+  API (`/v1/api/webhook-configs`), with full bilingual UI pages.
+- **Modular architecture**: the codebase is split into `CertOwl.Core` (models,
+  DTOs, capability abstractions, platform registry), three cloud-platform
+  implementation libraries (Alibaba Cloud, Tencent Cloud, Huawei Cloud) and a
+  Let's Encrypt issuer library. Each implementation library registers behind
+  the core registry and ships its own test project with vendor APIs faked;
+  adding a cloud platform or an issuer no longer touches the main project.
+  Entity model properties are `virtual` so downstream layers can extend them.
+- Certificate issuer is selected per domain (production or staging Let's
+  Encrypt), bound once at startup for existing rows.
+
+### Changed
+
+- **Corrective (wire protocol):** all API route segments are now lowercase
+  kebab-case (`/v1/api/dns-auth-configs`, `/v1/api/webhook-configs`, …),
+  completing the P1 wire-protocol unification. The old PascalCase segments were
+  never a stable contract; documentation (P2-05) and code now agree.
+- Activity log and webhook event names follow the uppercase wire-enum
+  convention; database values stay lowercase.
+
+### Fixed
+
+- IP source snapshot state (last fetch time, latest IP, last error) is exposed
+  on the list API and UI, and webhook delivery no longer duplicates or drops
+  notifications across restarts (dedup state persists in the settings table).
+
 ## [0.4.1] - 2026-12-28
 
 ### Added
@@ -224,3 +272,4 @@ adheres to [Semantic Versioning](https://semver.org/).
 [0.3.1]: https://github.com/xtenzin/CertOwl/compare/v0.3.0...v0.3.1
 [0.3.2]: https://github.com/xtenzin/CertOwl/compare/v0.3.1...v0.3.2
 [0.4.0]: https://github.com/xtenzin/CertOwl/compare/v0.3.2...v0.4.0
+[0.5.0]: https://github.com/xtenzin/CertOwl/compare/v0.4.1...v0.5.0

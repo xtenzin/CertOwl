@@ -8,6 +8,42 @@
 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循
 [语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [0.5.0] - 2026-12-29
+
+### 新增
+
+- **Webhook 通知**：事件驱动的对外 HTTP 推送，把证书生命周期与 DDNS 结果
+  投递到外部端点。八类事件（证书临期/签发成功/签发失败/续签成功/续签失败、
+  DDNS 更新成功/更新失败、IP 源连续获取失败），按配置订阅事件，可选
+  HMAC-SHA256 请求签名（`X-CertOwl-Timestamp` + `X-CertOwl-Signature`），
+  失败按 1/5/15 分钟三次重试。证书临期按三档递减阈值（界面可编辑）每档只
+  通知一次；投递失败只写活动日志、绝不阻塞主流程。Webhook 签名密钥与 DNS
+  凭证密钥同用自洽式 AES-256-GCM 加密落库。非 http(s) 推送地址在写入时即
+  拒绝（`[RCODE:WEBHOOK_URL_INVALID]`）。
+- **活动日志保留策略**：可配置保留天数（0 表示不限制）存于系统设置表，
+  每天 03:00（UTC）自动清理，并提供「立即清理」动作；保留值与立即清理均
+  在界面与 `POST /v1/api/activity-logs/cleanup` 暴露。
+- 系统设置 API（`GET/PUT /v1/api/settings`）与 Webhook 配置 API
+  （`/v1/api/webhook-configs`），配套双语界面页面。
+- **模块化架构**：代码拆分为 `CertOwl.Core`（模型、DTO、能力抽象、平台注册
+  表）、三个云平台实现库（阿里云、腾讯云、华为云）与 Let's Encrypt 签发库。
+  各实现库经核心注册表注册并自带测试工程（厂商 API 以替身模拟）；新增云平台
+  或签发方不再触碰主项目。实体模型属性为 `virtual`，便于下游层扩展。
+- 证书签发方按域名选择（Let's Encrypt 生产或测试机构），存量行在启动时
+  一次性绑定。
+
+### 变更
+
+- **修正性（线协议）：** 全部 API 路由段收口为小写 kebab-case
+  （`/v1/api/dns-auth-configs`、`/v1/api/webhook-configs` 等），完成 P1
+  线协议统一。旧 PascalCase 段从来不是稳定契约；文档（P2-05）与代码现已一致。
+- 活动日志与 Webhook 事件名遵循大写线枚举约定；数据库值仍为小写。
+
+### 修复
+
+- IP 源快照状态（上次获取时间、最新 IP、最近错误）在列表 API 与界面暴露；
+  Webhook 去重状态持久化于设置表，重启不重复、不丢通知。
+
 ## [0.4.1] - 2026-12-28
 
 ### 新增
@@ -182,3 +218,4 @@
 [0.3.1]: https://github.com/xtenzin/CertOwl/compare/v0.3.0...v0.3.1
 [0.3.2]: https://github.com/xtenzin/CertOwl/compare/v0.3.1...v0.3.2
 [0.4.0]: https://github.com/xtenzin/CertOwl/compare/v0.3.2...v0.4.0
+[0.5.0]: https://github.com/xtenzin/CertOwl/compare/v0.4.1...v0.5.0
