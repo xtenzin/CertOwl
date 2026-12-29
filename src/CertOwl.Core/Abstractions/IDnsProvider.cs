@@ -3,7 +3,7 @@ using CertOwl.Core.Models;
 namespace CertOwl.Core.Abstractions;
 
 /// <summary>Abstraction for DNS TXT challenge record operations, one implementation per cloud vendor (N1 defines only the interface and a fake implementation; real implementations come in N1b).</summary>
-public interface IDnsProvider
+public interface IDnsProvider : IProviderComponent
 {
     /// <summary>The DnsAuthConfig.ProviderType value this implementation corresponds to, e.g. huaweicloud, aliyun.</summary>
     string ProviderType { get; }

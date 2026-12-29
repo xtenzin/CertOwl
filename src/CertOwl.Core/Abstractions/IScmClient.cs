@@ -7,7 +7,7 @@ namespace CertOwl.Core.Abstractions;
 /// orchestration can be tested without any network: the Huawei Cloud implementation signs REST
 /// calls with the official SDK core (there is no official .NET SDK for SCM on NuGet).
 /// </summary>
-public interface IScmClient
+public interface IScmClient : IProviderComponent
 {
     /// <summary>The DnsAuthConfig.ProviderType value this implementation serves, e.g. huaweicloud.</summary>
     string ProviderType { get; }

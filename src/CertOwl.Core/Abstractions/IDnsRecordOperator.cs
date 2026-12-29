@@ -9,7 +9,7 @@ namespace CertOwl.Core.Abstractions;
 /// must see conflicting record types (rule 32), while the issuance flow keeps its narrow interface.
 /// All methods throw on provider failures; the caller translates exceptions into failed results.
 /// </summary>
-public interface IDnsRecordOperator
+public interface IDnsRecordOperator : IProviderComponent
 {
     /// <summary>The DnsAuthConfig.ProviderType value this implementation corresponds to, e.g. huaweicloud.</summary>
     string ProviderType { get; }

@@ -6,7 +6,7 @@ namespace CertOwl.Core.Abstractions;
 /// CDN operations needed to bind a hosted certificate to accelerated domains, one implementation
 /// per cloud vendor. Abstracted so the update orchestration is testable without network.
 /// </summary>
-public interface ICdnClient
+public interface ICdnClient : IProviderComponent
 {
     /// <summary>The DnsAuthConfig.ProviderType value this implementation serves, e.g. huaweicloud.</summary>
     string ProviderType { get; }
